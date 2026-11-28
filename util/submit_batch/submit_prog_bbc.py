@@ -2464,26 +2464,24 @@ class BBC(Program):
         for suffix_move in SUFFIX_MOVE_LIST :
 
             orig_file = f"{prefix_orig}.{suffix_move}"  
+            move_file = f"{prefix_final}.{suffix_move}"
 
             # BBC output tables have .NPZ extension for NPZ format, 
             # but TEXT tables are not gzipped and hence do not have .gz extension;
-            # hence this hacky suffix extension for NPZ. .xyz
+            # hence this hacky suffix extension for NPZ. 
             # Perhaps later the BBC output FITRES files should be gzipped ?
             if suffix_move == SUFFIX_FITRES and suffix_format == FORMAT_NPZ:
                 orig_file += f".{suffix_format}" 
+                move_file += f".{suffix_format}" 
 
-            move_file = f"{prefix_final}.{suffix_move}"
-            cmd_move  = f"{cddir}; mv {orig_file} ../{version}/{move_file}"
-            cmd_all   = f"{cmd_move}"
+            cmd_move  = f"{cddir};  mv {orig_file} ../{version}/{move_file}"
 
             # prepare gzip, but don't bother gzipping npz file
             skip_gzip = (suffix_format == FORMAT_NPZ) and (suffix_move == SUFFIX_FITRES)
             if not skip_gzip :
-                cmd_gzip  = f"gzip ../{version}/{move_file}"
-                cmd_all  += f" ; {cmd_gzip}"
+                cmd_move  += f" ; gzip ../{version}/{move_file}"
 
-            #print(f" xxx cmd_all = {cmd_all}")
-            os.system(cmd_all)
+            os.system(cmd_move)
 
         # check to move wfit YAML file (don't bother gzipping)
         for i, opt_wfit in enumerate(opt_wfit_list):
@@ -2497,8 +2495,7 @@ class BBC(Program):
 
             move_file = f"{prefix_final}.{suffix_move}"
             cmd_move  = f"{cddir}; mv {orig_file} ../{version}/{move_file}"
-            cmd_all   = f"{cmd_move}"
-            os.system(cmd_all)
+            os.system(cmd_move)
             
         if irow == 9999 :
             sys.exit("\n xxx DEBUG DIE xxx \n")
@@ -2602,14 +2599,17 @@ class BBC(Program):
         args             = self.config_yaml['args']  
         output_dir       = self.config_prep['output_dir']
         submit_info_yaml = self.config_prep['submit_info_yaml']
+        suffix_format    = self.config_prep['suffix_format']
 
         sync_evt         = submit_info_yaml['SYNC_EVT']
         if not sync_evt : return  # Jun 25 2025  ### RESTORE
         
-        VOUT          = f"{output_dir}/{vout}"
-
-        search_pattern  = "FITOPT*MUOPT*.FITRES.gz"
+        VOUT            = f"{output_dir}/{vout}"
+        search_pattern  = f"FITOPT*MUOPT*.FITRES*" 
         fitres_list     = self.get_fflist_accept_summary(VOUT, search_pattern)
+
+        logging.info(f" xxx search_pattern = {search_pattern}")
+        logging.info(f" xxx -> fitres_list = {fitres_list}")
 
         accept_file   = BBC_ACCEPT_SUMMARY_FILE
         ACCEPT_FILE   = f"{VOUT}/{accept_file}"
@@ -2628,7 +2628,9 @@ class BBC(Program):
         # multiple sims (e.g., LOWZ + HIGHZ) with random overlap CIDs
         # If there are duplicate CIDs, write out SURVEY and FIELD in
         # accept/reject file to break degeneracy
-        df_first  = pd.read_csv(first_fitres_file, comment="#", sep=r'\s+')
+
+        # xxx mark del Nov 28 2026 df_first    = pd.read_csv(first_fitres_file, comment="#", sep=r'\s+') # .xyz
+        df_first    = util.read_table_file(first_fitres_file)
         first_cids  = df_first[TABLE_VARNAME_CID]
         first_cids_unique, counts = np.unique(first_cids,return_counts=True)
         n_dupl   = len(counts[counts>1])
@@ -2703,9 +2705,6 @@ class BBC(Program):
         import pandas as pd
 
         args             = self.config_yaml['args']  
-
-        #REFAC_IZBIN      = not LEGACY_IZBIN  # REFAC is default
-
         sep_ucid         = '__'
             
         n_ff        = len(fitres_list)
@@ -2715,7 +2714,8 @@ class BBC(Program):
 
         for ff in fitres_list:
             FF       = f"{VOUT}/{ff}"
-            df       = pd.read_csv(FF, comment="#", sep=r'\s+')
+            # xxx mark delete Nov 28 2026 df  = pd.read_csv(FF, comment="#", sep=r'\s+')
+            df       = util.read_table_file(FF)
 
             if TABLE_VARNAME_IZBIN not in df: df[TABLE_VARNAME_IZBIN] = -9
 
@@ -2795,7 +2795,9 @@ class BBC(Program):
         FITOPT_OUT_LIST = self.config_prep['FITOPT_OUT_LIST'] 
         MUOPT_OUT_LIST  = self.config_prep['MUOPT_OUT_LIST'] 
 
-        fitres_list_all   = sorted(glob.glob1(search_path,search_pattern))
+        # xxx mark delete Nov 28 2026 fitres_list_all   = sorted(glob.glob1(search_path,search_pattern))
+        fitres_list_all   = sorted( glob.glob(f"{search_path}/{search_pattern}") )
+
         fitres_list       = []
         NOREJECT_list     = []
         
@@ -2819,7 +2821,7 @@ class BBC(Program):
             EXCLUDE = False
             for string in NOREJECT_list :
                 if string in ff:  EXCLUDE = True
-            if not EXCLUDE : fitres_list.append(ff)
+            if not EXCLUDE : fitres_list.append( os.path.basename(ff) )
 
         return fitres_list
 

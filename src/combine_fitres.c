@@ -3,6 +3,10 @@
  
   ------------
   
+  Nov 28 2026: To-do on conversion to python: --outfile_text is replaced with --outfile,
+  and user-supplied suffix determines output format
+  
+
   Combine multiple fitres contents into a single table in 
   TEXT/ROOT/HBOOK format. Designed to study correlations
   between different fitres outputs for the same set of SN.
@@ -264,6 +268,7 @@ char  VARNAME_COMBINE[MXVAR_TOT][MXSTRLEN]; // name of each combined variable
 
 struct ROW_VALUES {
   float FLT[MXVAR_TOT] ;  
+  int   INT[MXVAR_TOT] ;        // Nov 28 2026: integer copy of FLT for ICAST_I vars
   char  STR[MXVAR_TOT][MXSTRLEN] ;
   char  CCID[MXSTRLEN_CID];     // added Dec 8 2014
   int   CIDint ;
@@ -1429,6 +1434,12 @@ void WRITE_SNTABLE(void) {
       }
 
     }
+    else if ( ICAST == ICAST_I ) {
+      // Nov 28 2026: write integer columns (e.g., IDSURVEY) as int, not float
+      sprintf(tableVar,"%.*s:I", MXCHAR_VARNAME-5, VARNAME_COMBINE[ivar] );  
+      SNTABLE_ADDCOL(TABLEID_COMBINE, BLOCKVAR, 
+		     &TABLEROW_VALUES.INT[ivar], tableVar, 1) ;
+    }
     else {
       sprintf(tableVar,"%.*s:F", MXCHAR_VARNAME-5, VARNAME_COMBINE[ivar] );  
       SNTABLE_ADDCOL(TABLEID_COMBINE, BLOCKVAR, 
@@ -1483,7 +1494,11 @@ void WRITE_SNTABLE(void) {
 
       }
       else
-	{ TABLEROW_VALUES.FLT[ivar] = FITRES_VALUES.FLT_ALL[ivar][isn];  }
+	{ 
+	  TABLEROW_VALUES.FLT[ivar] = FITRES_VALUES.FLT_ALL[ivar][isn];  
+	  if ( ICAST == ICAST_I ) 
+	    { TABLEROW_VALUES.INT[ivar] = (int)lroundf(TABLEROW_VALUES.FLT[ivar]); }
+	}
       
       /*
       float VAL = TABLEROW_VALUES.FLT[ivar];

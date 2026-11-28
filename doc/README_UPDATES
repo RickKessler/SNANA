@@ -24425,9 +24425,14 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
 
     SALT2mu.c: 
      + CCprior bug fixes; see #1839
-     + beging testing with input NPZ tables.
-
-    Lots of misc changes to handle FITRES table sin NPZ or .gz(text) format/
+     + integrate to work with input NPZ tables. Reading NPZ table and doing the 
+       fit worked easily. The hard part was reworking the output using a
+       new and generic set of "appendcol" functions to append BBC-generated
+       columns for text or NPZ. The outout table header was also modififed
+       to be a more format dictionary that works in text and npz format.
+    
+    submit_prog_bbc.py: 
+      + lots of misc changes to handle TEXT or NPZ format.
 
     submit_prog_lcfit.py:
       + global FORCE_TEXTFILE_PREFIX = False so that user must specify                                      
@@ -24478,18 +24483,6 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
     - PROGRAM_COMBINE and NFILE_COMBINED header keys in 5_MERGE make sense for
       appending predictions.csv, but these keys are stale when BBC stage
       does another merge with sntable_cat.
-
-    - SALT2mu: need to append columns in a uniform way for TEXT and NPZ;
-
-         SNTABLE_APPENDCOL_INIT(VARNAME_IDMASK)
-         SNTABLE_APPENDCOL('CID:C*20, NLIST, CID_LIST)
-         SNTABLE_APPENDCOL('MU:D',    NLIST, MU_LIST)
-         SNTABLE_APPENDCOL('MU:F',    NLIST, MU_LIST)
-         SNTABLE_APPENDCOL('FLAG:I',  NLIST, FLAG_LIST)
-         SNTABLE_APPENDCOL_EXEC(OPTMASK, INPFILE, OUTFILE)
-             OPTMASK=1 -> output only CID_LIST
-             OPTMASK=2 -> output all CID, -888 for undefined append values
-
 
 END:
 

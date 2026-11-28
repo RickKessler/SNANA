@@ -24,6 +24,39 @@ from   submit_params import *
 # =================================================
 
 
+def read_table_file(table_file):
+
+    # read table file into pandas table;
+    # check if reading NPZ, TEXT, gzipped TEXT
+    # Follow what Claude did in sntable_cat.py, but don't need
+    # all the col-length checking. May need to return header at some point?
+
+    import pandas as pd  # import locally to avod crash on envs without pandas
+    import numpy  as np
+
+    if isfile_npz(table_file):
+        z = np.load(table_file, allow_pickle=True)
+        col_dict = {}
+        for key in z.files:  
+            arr  = z[key]
+            if arr.dtype.kind == 'S':  # fix string with b' in front
+                arr = np.char.strip(np.char.decode(arr, 'utf-8'))
+            col_dict[key] = arr
+        df = pd.DataFrame(col_dict)
+    else:
+        compress = 'gzip' if isfile_gz(table_file) else None
+        df       = pd.read_csv(table_file, comment="#", compression=compress, sep=r'\s+')
+
+    return df
+
+
+def isfile_npz(fname):
+    return fname.lower().endswith('.npz')
+
+def isfile_gz(fname):
+    return fname.lower().endswith('.gz')
+
+
 def get_format_suffix(wildcard):
 
     # Created Nov 24 2026 by R.Kessler

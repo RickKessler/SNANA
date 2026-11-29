@@ -38,10 +38,65 @@ def read_table_file(table_file):
         header_dict = read_table_header_npz(table_file)
     else:
         compress = 'gzip' if isfile_gz(table_file) else None
-        df       = pd.read_csv(table_file, comment="#", compression=compress, sep=r'\s+')
+        skiprows = get_skiprows_doc(table_file)  # skip DOCUMENTATION block
+        df       = pd.read_csv(table_file, comment="#", compression=compress,
+                               sep=r'\s+', skiprows=skiprows)
         header_dict = read_table_header_text(table_file)
     # - - - -
     return df, header_dict
+
+def read_table_varnames(table_file):
+    
+    # Determine file format of table_file, then read and return list of variables.
+    # For text format, the list follows VARNAMES key. For NPZ, the list is all
+    # column names. Do not read the table.
+
+    varnames_list = []
+
+    if isfile_npz(table_file):
+        import numpy as np
+        # np.load on NPZ is lazy: only the zip directory is read here,
+        # not the arrays themselves.
+        with np.load(table_file, allow_pickle=True) as z:
+            varnames_list = list(z.files)
+    else:
+        import gzip
+        opener = gzip.open if isfile_gz(table_file) else open
+        with opener(table_file, 'rt') as f:
+            for line in f:
+                body = line.lstrip('#').strip()
+                if body.startswith('VARNAMES:'):
+                    varnames_list = body.split(':', 1)[1].split()
+                    break
+
+    return varnames_list
+
+# - - - - -
+def get_skiprows_doc(table_file):
+
+    # If the text table starts with a block
+    #     DOCUMENTATION:
+    #       ...
+    #     DOCUMENTATION_END:
+    # return the number of lines to skip (through DOCUMENTATION_END),
+    # for the skiprows argument of pd.read_csv. Return 0 if there is
+    # no such block. DOCUMENTATION must appear within the first
+    # NLINE_DOC_SEARCH lines, in case of accidental blank lines.
+    import gzip
+
+    NLINE_DOC_SEARCH = 5
+    opener   = gzip.open if isfile_gz(table_file) else open
+    found_doc = False
+    with opener(table_file, 'rt') as f:
+        for n, line in enumerate(f, start=1):
+            word = line.strip()
+            if word.startswith('DOCUMENTATION_END'):
+                return n if found_doc else 0
+            if word.startswith('DOCUMENTATION'):
+                found_doc = True
+            elif not found_doc and n >= NLINE_DOC_SEARCH:
+                return 0   # no DOCUMENTATION in first lines
+    return 0   # no DOCUMENTATION_END found: don't skip anything
 
 # - - - - -
 def isfile_npz(fname):

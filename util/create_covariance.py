@@ -785,7 +785,7 @@ def get_hubble_diagrams(folder, args, config):
             first_load = False
 
     # - - - - - - 
-    config[KEYNAME_ISDATA]    = hd_header_dict[KEYNAME_ISDATA]
+    config[KEYNAME_ISDATA]    = int(hd_header_dict[KEYNAME_ISDATA]) # might be string
     config['hd_header_list']  = HD_HEAD_list
     config['cospar_biascor']  = cospar_biascor  # Feb 26 2025
 

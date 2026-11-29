@@ -2630,7 +2630,7 @@ class BBC(Program):
         # accept/reject file to break degeneracy
 
         # xxx mark del Nov 28 2026 df_first    = pd.read_csv(first_fitres_file, comment="#", sep=r'\s+') # .xyz
-        df_first    = util.read_table_file(first_fitres_file)
+        df_first, header = util.read_table_file(first_fitres_file)
         first_cids  = df_first[TABLE_VARNAME_CID]
         first_cids_unique, counts = np.unique(first_cids,return_counts=True)
         n_dupl   = len(counts[counts>1])
@@ -2715,7 +2715,7 @@ class BBC(Program):
         for ff in fitres_list:
             FF       = f"{VOUT}/{ff}"
             # xxx mark delete Nov 28 2026 df  = pd.read_csv(FF, comment="#", sep=r'\s+')
-            df       = util.read_table_file(FF)
+            df, header  = util.read_table_file(FF)
 
             if TABLE_VARNAME_IZBIN not in df: df[TABLE_VARNAME_IZBIN] = -9
 

@@ -215,6 +215,9 @@ from   astropy.cosmology import w0waCDM
 from   gensed_BYOSED import required_keys
 
 
+path_submit_batch = os.path.expandvars("$SNANA_DIR/util/submit_batch")
+sys.path.append(path_submit_batch)
+import submit_util as util
 
 FLAG_REDUCE_MEMORY  = True   # flag to redece memory by computing/deleting each cov on-the-fly
 FLAG_WAIT           = False  # flag to wait for user input at each step (for pmap)
@@ -554,6 +557,8 @@ def get_snana_version():
 
 def read_header_info(hd_file):
 
+    # @@@@@@@@@@@ OBDOLETE Nov 28 2026 @@@@@@@@@@@@@@
+
     # Created oct 6 2021 by R.Kessler
     # read first few lines of hd_file and look for ISDATA_REAL  key
     # that is in a comment field ... hence read as yaml.
@@ -561,6 +566,8 @@ def read_header_info(hd_file):
     # Function returns ISDATA_REAL = 0 or 1 if key is found;
     # returns -1 (unknown) if key not found.
     # Mar 2023: rename isdata_real to read_header_info
+
+    # @@@@@@@@@@@ OBDOLETE Nov 28 2026 @@@@@@@@@@@@@@
 
     with gzip.open(hd_file, 'r') as f:
         line_list = f.readlines()
@@ -573,6 +580,8 @@ def read_header_info(hd_file):
 
     found_isdata   = False
     found_ver_phot = False
+
+    # @@@@@@@@@@@ OBDOLETE Nov 28 2026 @@@@@@@@@@@@@@
 
     for line in line_list:
         line  = line.rstrip()  # remove trailing space and linefeed
@@ -598,6 +607,8 @@ def read_header_info(hd_file):
         nline_read += 1
         if nline_read == maxline_read or isdata_real>=0 : break
 
+    # @@@@@@@@@@@ OBDOLETE Nov 28 2026 @@@@@@@@@@@@@@
+
     header_info[KEYNAME_ISDATA] = isdata_real
     logging.info(f"ISDATA_REAL = {isdata_real}")
 
@@ -609,6 +620,8 @@ def read_header_info(hd_file):
         if not found:
             logging.warning(f"did not find {key} in table header")
 
+    # @@@@@@@@@@@ OBDOLETE Nov 28 2026 @@@@@@@@@@@@@@
+
     return header_info
 
     # end read_header_info
@@ -617,12 +630,13 @@ def load_hubble_diagram(hd_file, args, config):
 
     # read single M0DIF or FITRES file from BBC output,
     # and return contents.
-
+    
     if not os.path.exists(hd_file):
         raise ValueError(f"Cannot load Hubble diagram data from {hd_file}" \
                          f" - it doesnt exist")
 
-    df = pd.read_csv(hd_file, sep=r'\s+', comment="#")
+    df, header = util.read_table_file(hd_file)
+    # xxx mark delete df = pd.read_csv(hd_file, sep=r'\s+', comment="#")
     logging.debug(f"\tLoaded data with Nrow x Ncol {df.shape} from {hd_file}")
 
 
@@ -694,13 +708,16 @@ def load_hubble_diagram(hd_file, args, config):
 
     # - - - -  -
 
-    return df
+    return df, header
     # end load_hubble_diagram
 
 
 def get_hubble_diagrams(folder, args, config):
 
     # return table for each Hubble diagram
+    
+    #LEGACY_FETCH_COSPAR = True
+    LEGACY_FETCH_COSPAR = False
 
     is_rebin    = args.rebin
     is_unbinned = args.unbinned
@@ -710,10 +727,11 @@ def get_hubble_diagrams(folder, args, config):
     folder_path   = Path(folder_expand)
 
     logging.debug(f"Loading all data files in {folder_expand}")
-    HD_list     = {}
-    infile_list = []
-    label_list  = []
-    first_load  = True
+    HD_list       = {}
+    HD_HEAD_list  = {}
+    infile_list   = []
+    label_list    = []
+    first_load    = True
     str_skip_list     = [ '~', 'wfit_',  'cospar']
 
     infile_listdir = sorted(glob.glob1(folder_expand,"FITOPT*MUOPT*"))
@@ -740,7 +758,7 @@ def get_hubble_diagrams(folder, args, config):
         if is_rebin    and is_FITRES : do_load = True
 
         if do_load :
-            replace_list = [".gz", f".{SUFFIX_M0DIF}", f".{SUFFIX_FITRES}" ]
+            replace_list = [".gz", ".npz", ".NPZ", f".{SUFFIX_M0DIF}", f".{SUFFIX_FITRES}" ]
             label        = infile
 
             for rep in replace_list:
@@ -751,19 +769,21 @@ def get_hubble_diagrams(folder, args, config):
             hd_file = folder_path/infile
 
             # grab contents of every M0DIF(binned) or FITRES(unbinned) hd file
-            HD_list[label] = load_hubble_diagram(hd_file, args, config)
+            HD, hd_header_dict  = load_hubble_diagram(hd_file, args, config)
+            HD_list[label]      = HD
+            HD_HEAD_list[label] = hd_header_dict
+
             if first_load:
-                hd_header_info  = read_header_info(hd_file)
-                cospar_biascor  = get_cospar_sim(hd_header_info)
+                if LEGACY_FETCH_COSPAR: hd_header_dict  = read_header_info(hd_file)
+                cospar_biascor  = get_cospar_sim(hd_header_dict)
                 logging.info(f" cospar_biascor = {cospar_biascor}")
-                logging.info('')
+                logging.info('')      
             first_load = False
 
-
-    config[KEYNAME_ISDATA]    = hd_header_info[KEYNAME_ISDATA]
-    config['hd_header_info']  = hd_header_info
+    # - - - - - - 
+    config[KEYNAME_ISDATA]    = hd_header_dict[KEYNAME_ISDATA]
+    config['hd_header_list']  = HD_HEAD_list
     config['cospar_biascor']  = cospar_biascor  # Feb 26 2025
-
 
     zcalc_grid, mucalc_grid = get_HDcalc(config)
     config['zcalc_grid']  = zcalc_grid
@@ -2597,7 +2617,8 @@ def write_summary_output(args, config, covsys_list, base, factorized_list=None):
     SNANA_VERSION = get_snana_version()
     info['SNANA_VERSION'] = SNANA_VERSION
 
-    version_phot_dict = get_version_photomety(BBC_DIR)
+    # transfer VERSION_PHOTOMERTRY keys to info dict.
+    version_phot_dict = get_version_photomety(BBC_DIR,config)
     for key, val  in version_phot_dict.items():
         info[key] = val
 
@@ -2669,34 +2690,46 @@ def get_string_bin_method(args, config):
     # end get_string_bin_method
 
 
-def get_version_photomety(BBC_DIR):
+def get_version_photomety(BBC_DIR, config):
+
     # read top of FITOPT000_MUOPT000.FITRES.gz and extract
     # all of the commented VERSION_PHOTOMETRY keys;
     # return dictionary.
+
     version_phot_dict = {}
 
     # define a few hard-wired goodies:
-    base_fitopt_file = 'FITOPT000_MUOPT000.FITRES.gz'
+    base_label       = 'FITOPT000_MUOPT000'
     key_version_phot = 'VERSION_PHOTOMETRY'
-
-    FF               = f"{BBC_DIR}/{base_fitopt_file}"
-    with gzip.open(FF,"r") as f:
-        line_list = f.readlines()
-
-    for line in line_list:
-        line  = line.decode('utf-8')
-        wdlist = line.split()
-        if key_version_phot in line:
-            if len(wdlist) < 3:
-                sys.exit(f"\n ERROR: missing argument for '{line.rstrip()}' \n" \
-                         f"\t in BBC output file \n\t {FF}") 
-            key = wdlist[1].replace(':','')
-            val = wdlist[2]
-            version_phot_dict[key] = val
-
-        if 'SNANA_VERSION' in line: break
+    base_header_dict = config['hd_header_list'][base_label]
+    
+    for key, item in base_header_dict.items():
+        if key_version_phot in key:
+            version_phot_dict[key] = item
 
     return version_phot_dict
+
+    # xxxxxx mark delete below Nov 28 2026 xxxxx
+    #
+    #base_fitopt_file = 'FITOPT000_MUOPT000.FITRES.gz'
+    #FF               = f"{BBC_DIR}/{base_fitopt_file}"
+    #with gzip.open(FF,"r") as f:
+    #    line_list = f.readlines()
+    #for line in line_list:
+    #    line  = line.decode('utf-8')
+    #    wdlist = line.split()
+    #    if key_version_phot in line:
+    #        if len(wdlist) < 3:
+    #            sys.exit(f"\n ERROR: missing argument for '{line.rstrip()}' \n" \
+    #                     f"\t in BBC output file \n\t {FF}") 
+    #        key = wdlist[1].replace(':','')
+    #        val = wdlist[2]
+    #        version_phot_dict[key] = val
+    #
+    #    if 'SNANA_VERSION' in line: break
+    #return version_phot_dict
+    #
+    # xxxxxxx end mark xxxxxxxx
 
 def get_cospar_sim(hd_header_info):
 
@@ -2709,14 +2742,18 @@ def get_cospar_sim(hd_header_info):
     # original biasCor sim folder to still exist on disk; if this folder
     # is purged (e.g., to deal with quota crisis) then cospar will not
     # be found using this method.
-
+    #
 
     # figure out first sim version from biasCor sims;
     # assumes same cospar in all biasCor sims.
     sim_version = None
-    for key,item in hd_header_info.items() :
-        if 'BIASCOR' in key :  # fetch biasCor sim version
-            sim_version    = item[0]
+    for key, item in hd_header_info.items() :
+        if 'VERSION' in key and 'BIASCOR' in key :  # fetch biasCor sim version
+            LEGACY = isinstance(item,list)
+            if LEGACY:
+                sim_version    = item[0]   # legacy 
+            else:
+                sim_version    = item.split(',')[0]  # refactored head for gz or npz
 
     if sim_version is None:
         logging.info(f" Cannot find sim_version for biasCor in BBC-HD header info")
@@ -2858,19 +2895,8 @@ def create_covariance(config, args):
     # Read in all the needed data
     submit_info   = read_yaml(input_dir / "SUBMIT.INFO")
 
-
     # - - - - - - - -
     # read optional sys scales for FITOPTs (from LCFIT)
-
-    # xxxx mark delete Nov 21 2025 xxxxxxxx
-    #if sys_scale_file:
-    #    sys_scale_file  = os.path.expandvars(sys_scale_file)
-    #    sys_scale       = read_yaml(sys_scale_file)
-    #else:
-    #    sys_scale = { 0: (None,1.0) }
-    #fitopt_scales_legacy = get_fitopt_scales(submit_info, sys_scale) # warning: muopts are ignored here
-    # xxxxxxxx end mark xxxxxx
-
     fitopt_scales = get_sys_scales('FITOPT', submit_info, config)
 
     # - - - - - -

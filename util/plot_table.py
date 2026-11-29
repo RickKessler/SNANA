@@ -1,7 +1,5 @@
 #!/usr/bin/env python
 # 
-#  TO-DO: in check_table_varnames(), check that number of entries in first row matchs Ncol in header
-# 
 # Created by B.Popovic during his graduate career at Duke University.
 # Installed into SNANA Jun 24 2024 by R.Kessler
 # Refactor to have __main__, and add translate_VARIABLE and tranlate_CUT
@@ -47,9 +45,10 @@
 # Jul 05 2026: add new @@CUTMASK option to apply cuts to subset of files or variables
 # Jul 08 2026: provide initial guess_xxx for Gaussian fitpars.
 # Jul 16 2026: if cutmask=0 then don't require CUT variable(s) to exist in table file.
-# Oct 03 2026: add optional arg @@COLNAME_ID two break ambiguity or use non-default name
+# Oct 03 2026: add optional arg @@VARNAME_ID two break ambiguity or use non-default name
 # Oct 09 2026: print number of duplicate IDs to screen (does not appear on plot)
 # oct 21 2026: abort on blank string in any column to avoid crash; see check_blank_strings()
+# Nov 29 2026: use tb.read_table_file to read text(.gz) or npz format
 #
 # ==============================================
 import os, sys, gzip, copy, logging, math, re, gzip
@@ -77,6 +76,10 @@ import sntools_table as tb
 
 # ====================
 # globals
+
+
+REFAC_READ_TABLE = True  # use tb.read_table_file
+#REFAC_READ_TABLE = False
 
 NXBIN_AUTO  = 30        # number of x-bins of user does not provide @@BOUNDS arg
 NXYBIN_AUTO = 20        # auto nbin for hist2d (if @@BOUNDS is not given)
@@ -464,6 +467,14 @@ and two types of command-line input delimeters
                     where the blank cut '' selects entire sample for denominator.
 
 
+Optional @@VARNAME_ID :
+   plot_table checks for a valid VARNAME/column to identify each row :
+     {VALID_IDROW_LIST_DEFAULT}
+   If zero or >1 identifers are found, code aborts.
+   To avoid abort with special identifer, or more than 1 identifier
+   (e.g., CID and GALID in same table), use 
+      @@VARNAME_ID <colname to use as row identifer>
+
 
       INPUTS FOR PLOT STYLE & LABELS
      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -607,7 +618,7 @@ def get_args():
     parser.add_argument('@V', '@@VARIABLE', '@v', help=msg, nargs="+")
 
     msg = "force column name to be identifier if there are two ambiguous id cols (e.g., CID and GALID)"
-    parser.add_argument('@@COLNAME_ID', '@@colname_id', help=msg, type=str, default=None)
+    parser.add_argument('@@VARNAME_ID', '@@varname_id', help=msg, type=str, default=None)
 
     msg = 'variable to use for error bar in 2D plot, and for weighted avg per bin'
     parser.add_argument('@E', '@@ERROR', default=None, help=msg, nargs="+")
@@ -1824,11 +1835,14 @@ def read_tables(args, plot_info):
             # if cutmask=0, then only check plotvars; else check plotvar & cutvars
             var_list_local = args.raw_var_list if cutmask>0 else args.raw_plotvar_list 
 
-            varname_idrow, nrow_skip, colsep = check_table_varnames(args, tfile, var_list_local)
+            if REFAC_READ_TABLE:
+                varname_idrow = check_table_varnames(args, tfile, var_list_local)
+            else:
+                varname_idrow, nrow_skip, colsep = \
+                        check_table_varnames_legacy(args, tfile, var_list_local)
 
             plot_info.varname_idrow  = varname_idrow            
-
-            usecol_list = [ varname_idrow ] + var_list_local
+            usecol_list              = [ varname_idrow ] + var_list_local
 
             if wgtvar:
                 if wgtvar_list[0] not in usecol_list:
@@ -1836,12 +1850,15 @@ def read_tables(args, plot_info):
 
             # read table and store in data frame.
             # only read needed columms to reduce memory consumption.
-            df  = pd.read_csv(tfile, comment="#", sep=colsep,      # sep=r"\s+",
-                              usecols  = usecol_list,
-                              skiprows = nrow_skip,
-                              nrows    = NROWS )
-
-            # abort on blank strings, which would otherwise crash later
+            if REFAC_READ_TABLE:
+                # to do: pass optional list of columns to read
+                df, header  = tb.read_table_file(tfile)
+            else:
+                # legacy
+                df  = pd.read_csv(tfile, comment="#", sep=colsep, 
+                                  usecols=usecol_list, skiprows=nrow_skip, nrows=NROWS )
+            # - - - - -
+            # abort on blank entries, which would otherwise crash later
             check_blank_strings(df, tfile, varname_idrow)
 
         if store_df_ref:    
@@ -1886,7 +1903,7 @@ def read_tables(args, plot_info):
 
         MASTER_DF_DICT[key] = {
             'tfile'        : tfile,
-            'colsep'       : colsep,
+            # xxx mark delete Nov 29 2026 'colsep'       : colsep,
             'df'           : df,
             'wgtfun'       : wgtfun,
             'name_legend'  : name_legend,
@@ -2102,7 +2119,54 @@ def set_xbins(args, plot_info):
     
     return   # end set_xbins
 
-def check_table_varnames(args, tfile, var_list):
+def check_table_varnames(args, tfile, var_require_list):
+
+    # Created Nov 29 2026 by R.Kessler
+    # re-write of origina, but using sntools_table.py util.
+    #
+    # Return varname_idrow (e.g. CID or GALID or ROWNUN, etc...)
+    # and abort if any var_list is not included in the table varnames.
+
+    var_table_list = tb.read_table_varnames(tfile)
+
+    # abort if any element of var_list is not contained in table varnames_list
+    var_missing = []
+    for var in var_require_list:
+        if var not in var_table_list:
+            var_missing.append(var)
+            logging.error(f"Missing '{var}' in {tfile}")
+    if len(var_missing) > 0:
+        logging.fatal(f"Missing {var_missing} variables; check @V and @@ERROR args.")
+
+    # - - - - - -
+    # extract varname_idrow from list of variables.
+    # ABORT if more than one to avoid ambiguity
+    valid_idrow_list = VALID_IDROW_LIST_DEFAULT
+    if args.VARNAME_ID: valid_idrow_list = [ args.VARNAME_ID ] # user specified which varname for ID
+    varname_idrow_list = [] 
+    for idrow in valid_idrow_list:
+        if idrow in var_table_list:
+            varname_idrow_list.append(idrow)
+
+    n_idrow = len(varname_idrow_list)
+    if n_idrow != 1 :
+        print(f"\nPre-ABORT dump")
+        print(f"  var_table_list  = {var_table_list}\n")
+        print(f"  Could not find required VARNAME matching  = {valid_idrow_list}")
+        sys.exit(f"\n ERROR: found {n_idrow} ID columns: {varname_idrow_list}\n" \
+                 f"\t One and only one is required. \n" \
+                 f"\t Try command line arg @@VARNAME_ID")
+
+    varname_idrow = varname_idrow_list[0]  # switch from list back to scaler
+
+    logging.info(f"\t VARNAME_ID = {varname_idrow}")
+
+    return varname_idrow
+
+
+def check_table_varnames_legacy(args, tfile, var_list):
+
+    # @@@@@@@@@ MARK OBSOLETE Nov 29 2026 @@@@@@@@@@@@@@
 
     # Check if format is SNANA_TABLE (keyed csv) or pure csv.
     # For SNANA_TABLE format, count number of rows to skip before VARNAMES key,
@@ -2110,7 +2174,8 @@ def check_table_varnames(args, tfile, var_list):
     # exist in the table.
     # If not VARNAMES key is found, assume we have a genuine csv file
     # with no keys.
-    
+
+    # @@@@@@@@@ MARK OBSOLETE Nov 29 2026 @@@@@@@@@@@@@@    
     nrow_skip = 0
     if '.gz' in tfile:
         t = gzip.open(tfile,'rt')
@@ -2126,6 +2191,8 @@ def check_table_varnames(args, tfile, var_list):
     COLSEP_SPACE = r"\s+"  # default column separator is whitespace
     colsep       = None
 
+    # @@@@@@@@@ MARK OBSOLETE Nov 29 2026 @@@@@@@@@@@@@@
+
     for line in t:
 
         line  = line.rstrip()  # remove trailing space and linefeed 
@@ -2140,6 +2207,7 @@ def check_table_varnames(args, tfile, var_list):
             nrow_read += 1
             continue
 
+        # @@@@@@@@@ MARK OBSOLETE Nov 29 2026 @@@@@@@@@@@@@@
         if nrow_read > MXROW_SKIP : break
 
         if line[0] != '#' and not first_line_nocomment:
@@ -2175,12 +2243,13 @@ def check_table_varnames(args, tfile, var_list):
     # - - - - - - -
     # extract info from list of variables
     valid_idrow_list = VALID_IDROW_LIST_DEFAULT
-    if args.COLNAME_ID: valid_idrow_list = [ args.COLNAME_ID ] 
+    if args.VARNAME_ID: valid_idrow_list = [ args.VARNAME_ID ] 
     varname_idrow = [] 
     for idrow in valid_idrow_list:
         if idrow in table_var_list:
             varname_idrow.append(idrow)
 
+    # @@@@@@@@@ MARK OBSOLETE Nov 29 2026 @@@@@@@@@@@@@@
     n_idrow = len(varname_idrow)
     if n_idrow != 1 :
         print(f"\nPre-ABORT dump")
@@ -2188,13 +2257,14 @@ def check_table_varnames(args, tfile, var_list):
         print(f"  table_var_list = {table_var_list}")
         sys.exit(f"\n ERROR: found {n_idrow} ID columns: {varname_idrow}\n" \
                  f"\t One and only one is allowed. \n" \
-                 f"\t Try command line arg @@COLNAME_ID")
+                 f"\t Try command line arg @@VARNAME_ID")
 
     varname_idrow = varname_idrow[0]  # switch from list back to scaler
 
     # - - - - - -
     n_missing = 0
 
+    # @@@@@@@@@ MARK OBSOLETE Nov 29 2026 @@@@@@@@@@@@@@
     for var in var_list:
         if var not in table_var_list:
             n_missing += 1
@@ -2203,10 +2273,10 @@ def check_table_varnames(args, tfile, var_list):
             logging.fatal(f"Missing {n_missing} variables; check @V and @@ERROR args.")
             sys.exit(f"\n\t ABORT")
 
-
+    # @@@@@@@@@ MARK OBSOLETE Nov 29 2026 @@@@@@@@@@@@@@
     return varname_idrow, nrow_skip, colsep
 
-    # end check_table_varnames
+    # end check_table_varnames_legacy
 
 
 def poisson_interval(k, alpha=0.32):
@@ -3496,7 +3566,7 @@ def  write_tf_cuts(args, key_name, plot_info, name_legend):
     # not just the columns needed to make plot.
 
     tf_path   = plot_info.MASTER_DF_DICT[key_name]['tfile']
-    colsep    = plot_info.MASTER_DF_DICT[key_name]['colsep']
+    colsep    = ' '  # xxx mark delete plot_info.MASTER_DF_DICT[key_name]['colsep']
     df_cuts   = plot_info.MASTER_DF_DICT[key_name]['df']
     nrow_cuts = len(df_cuts)
 

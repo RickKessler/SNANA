@@ -30,7 +30,7 @@
 #include <sys/stat.h>
 
 #include "sntools.h"
-#include "sntools_output.h"
+#include "sntools_table.h"
 
 #ifdef USE_ROOT
 void MERGE_ROOT(int NFILE, char **INFILES, char *OUTFILE);
@@ -69,7 +69,7 @@ int main(int argc, char **argv) {
   sprintf(msgerr1,
 	  "Cannot run %s because it's not linked to root.", fnam);
   sprintf(msgerr2,
-	  "Set USE_ROOT in Makefile and #define ROOT in sntools_output.h");
+	  "Set USE_ROOT in Makefile and #define ROOT in sntools_table.h");
   errmsg(SEV_FATAL, 0, fnam, msgerr1, msgerr2 ); 
 #endif
 

@@ -110,7 +110,7 @@
 #include "snlc_sim.h" 
 #include "sntools_host.h"
 #include "sntools_wgtmap.h"
-#include "sntools_output.h"
+#include "sntools_table.h"
 #include "MWgaldust.h"
 #include "sntools_spectrograph.h"
 #include "genmag_SEDtools.h"

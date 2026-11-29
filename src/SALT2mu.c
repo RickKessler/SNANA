@@ -376,7 +376,7 @@ For help, run code with no arguments
 
 #include "sntools.h" 
 #include "sntools_cosmology.h" 
-#include "sntools_output.h" 
+#include "sntools_table.h" 
 #include <gsl/gsl_fit.h>  // Jun 13 2016
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -2006,7 +2006,7 @@ void   get_J1DNBR_LIST(int IDSAMPLE, int J1D, int *NJ1DNBR, int *J1DNBR_LIST) ;
 double WGT_biasCor(int opt, int ievt, char *msg);
 double WGT_biasCor_population(int ievt, char *msg);
 
-int validRowKey_TEXT(char *string) ; // see sntools_output_text.c
+int validRowKey_TEXT(char *string) ; // see sntools_table_text.c
 
 //Eigenvalue routine
 void rs_(void *n, int *nm,double *err,double *w, bool *matz,
@@ -24247,7 +24247,7 @@ void write_fitres_driver(char* fileName) {
   //   + call define_varnames_append()
   //   + check cat_only option that skips fit and just catenates
   //
-  // Nov 26 2026: refactor to use the SNTABLE_APPENDCOL tools in sntools_output,
+  // Nov 26 2026: refactor to use the SNTABLE_APPENDCOL tools in sntools_table,
   //   which append entire columns to the input table(s), and work for both
   //   TEXT and NPZ formats.
   //   + cat_only option is still done here, row by row, for TEXT format only

@@ -10849,7 +10849,7 @@
 ! File name is
 !   [version]-snid[snid]-mjd[mjd].spec
 ! 
-! The standard sntools_output table functions are NOT used here;
+! The standard sntools_table table functions are NOT used here;
 ! instead, this subroutine writes out custom formats suited to
 ! non-SNANA analysis codes. 
 ! 
@@ -20885,7 +20885,7 @@
 ! crosscheck DLZ8 function.
 ! 
 ! May 29, 2007: add 407 with Omega_MAT=1
-! Feb 02, 2013: switch to SNHIST_XXX functions in sntools_output.c.
+! Feb 02, 2013: switch to SNHIST_XXX functions in sntools_table.c.
 ! Jul 08, 2016: plot curves from z=0-2 (instead of 0-1)
 ! Apr 23, 2019: add 8th plot with Orad = 1.2E-5
 ! Oct 23, 2020: use DLMAG_fortC to get DLMAG

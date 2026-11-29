@@ -39,7 +39,7 @@
  *   apply_detcor_to_filter   detector-corrected transmission on any filter grid
  */
 #include "sntools.h"
-#include "sntools_output.h"
+#include "sntools_table.h"
 #include "genmag_detcor.h"
 
 // ======================================================

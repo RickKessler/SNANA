@@ -2231,7 +2231,7 @@
 #if defined(HPAK_LEGACY)    
     ! set default of NFIT=1 to plot (before calling FITRESTMAG or FITMAGDIF)
     ! This call is not needed, but avoids confusion with NFIT=0 inside the
-    ! sntools_output routines.
+    ! sntools_table routines.
     IF ( ITER .EQ. 1 ) THEN
        CALL SNLCPAK_NFIT(1)   ! 5/01/2014
     ENDIF
@@ -15449,7 +15449,7 @@
 
 #if defined(HPAK_LEGACY)
     NFIT_PER_SN = 3
-    CALL SNLCPAK_NFIT_PER_SN(NFIT_PER_SN)   ! see sntools_output.c
+    CALL SNLCPAK_NFIT_PER_SN(NFIT_PER_SN)   ! see sntools_table.c
 #endif
 
     ! get filter index (absolute and sparse) for test filter.
@@ -16114,7 +16114,7 @@
     ! -------------
     ! init number of LC plots per SN to prepare SNLCPAK utility
     NPLOT_PER_SN = NFILTDEF_FITRESTMAG + 1    ! each filter, and total
-    CALL SNLCPAK_NFIT_PER_SN(NPLOT_PER_SN)   ! see sntools_output.c
+    CALL SNLCPAK_NFIT_PER_SN(NPLOT_PER_SN)   ! see sntools_table.c
 #endif
 
 ! ------------

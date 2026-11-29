@@ -1,5 +1,5 @@
 /***************************************************
-   sntools_output_root.c
+   sntools_table_root.c
    Created Feb 23 2013 by R.Kessler
    Contains root-specific code for snana output.
 
@@ -41,7 +41,7 @@
  
  Feb 5 2016: write MJD into SNLCPAK
 
- Jan 14 2017: remove ISFILE_ROOT; move it to sntools_output.c
+ Jan 14 2017: remove ISFILE_ROOT; move it to sntools_table.c
 
  Jun 20 2019: fix dump-output to include comma for csv format.
 

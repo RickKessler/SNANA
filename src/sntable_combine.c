@@ -59,13 +59,13 @@
 
 /* xxx
 // Mar 22 2017: define larger HBOOK memory for this program 
-#define USER_HBOOK_MEM  // flag to NOT define HBOOK_MEM in sntools_output
+#define USER_HBOOK_MEM  // flag to NOT define HBOOK_MEM in sntools_table
 #define HBOOK_MEM  1000000
 struct pawC  { float hmem[HBOOK_MEM];  } pawc_ ;
 xxx */
 
 #include "sntools.h"
-#include "sntools_output.h" 
+#include "sntools_table.h" 
 
 // -------- global variables ------------
 

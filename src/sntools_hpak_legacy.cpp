@@ -4,12 +4,12 @@
   Legacy SNLCPAK (light curve pack) and SPECPAK (spectra pack)
   functions.
 
-  Nov 09 2026: REFACTOR ONLY -- moved verbatim from sntools_output.cpp
+  Nov 09 2026: REFACTOR ONLY -- moved verbatim from sntools_table.cpp
                in preparation for removing SNLCPAK/SPECPAK.
                No functional changes.
 
   This is NOT a stand-alone compilation unit: it is an include file
-  that is #included from sntools_output.cpp at the location where
+  that is #included from sntools_table.cpp at the location where
   these functions used to be defined, so that it sees the same
   macros, globals and package-specific functions (e.g., 
   SNLCPAK_FILL_TEXT, SPECPAK_FILL_MARZ) as before.

@@ -212,7 +212,7 @@ sub get_SNOBJ {
     # tools for both snana and snlc_jobs
     $OBJTOOLS = "$OBJTOOLS " .
 	"${OBJDIR}/sntools_gridread.o " .
-	"${OBJDIR}/sntools_output.o " .
+	"${OBJDIR}/sntools_table.o " .
 	"${OBJDIR}/sntools_nearnbr.o " .
 	"${OBJDIR}/MWgaldust.o " .
 	"${OBJDIR}/multiseason.o " .

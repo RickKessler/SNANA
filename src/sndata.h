@@ -17,7 +17,7 @@
   May 24 2023: MXDOCLINE -> 2000 (was 1000) to handle long list of NON1A keys
   Aug 05 2023: MXEPOCH -> 15000 (was 5000) for Roman+LSST catalog sim
   Sep 30 2023: MXSPECTRA -> 2000 (was 1000); for Roman+LSST SED TRUE
-  Jul 26 2024: define TRANSIENT_NAME and move MXCHAR_CCID here (from sntools_output.h)
+  Jul 26 2024: define TRANSIENT_NAME and move MXCHAR_CCID here (from sntools_table.h)
   Nov 20 2024: defie MXCHAR_FIELDNAME and MXCHAR_FILTNAME
   Apr    2026: add HOSTGALz_DEF, and MXCHAR_CCID = 20 > 32 
 

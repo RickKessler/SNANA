@@ -11,7 +11,7 @@
 //#include "snlc_sim.h"
 //#include "sntools_host.h"
 #include "sntools_wgtmap.h"
-#include "sntools_output.h"
+#include "sntools_table.h"
 
 #define MXROW_WGTMAP      25000000  // 20 million, Alex Gagliano 09/2021
 

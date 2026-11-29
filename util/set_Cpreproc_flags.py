@@ -25,7 +25,7 @@ import shutil
 
 # GLOBALS
 SNANA_DIR           = os.environ['SNANA_DIR']
-INCFILE_OUTPUT      = '../src/sntools_output.h'
+INCFILE_OUTPUT      = '../src/sntools_table.h'
 INCFILE_PySEDMODEL  = '../src/genmag_PySEDMODEL.h'
 INCFILE_BAYESN      = '../src/genmag_BAYESN.h'
 INCFILE_ZPDF_SPLINE = '../src/sntools_zPDF_spline.h'

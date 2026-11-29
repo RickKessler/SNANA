@@ -50,7 +50,7 @@
 #include "sntools_modelgrid.h"
 #include "sntools_spectrograph.h"
 #include "sntools_genPDF.h"
-#include "sntools_output.h"
+#include "sntools_table.h"
 #include "sntools_sim_readme.h"
 #include "sntools_sim_atmosphere.h"
 #include "inoue_igm.h"  

@@ -512,7 +512,7 @@ int SNTABLE_READ_EXEC_NPZ(int OPTMASK) {
 	else if ( ICAST == ICAST_C ) { sprintf(READTABLE_POINTERS.PTRVAL_C[nptr][ivar][isn], "%s", cv); }
 	else {
 	  sprintf(MSGERR1,"Unknown ICAST=%d  var=%s", ICAST, READTABLE_POINTERS.VARNAME[ivar]);
-	  sprintf(MSGERR2,"See ICAST_  parameters in sntools_output.h");
+	  sprintf(MSGERR2,"See ICAST_  parameters in sntools_table.h");
 	  errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2 );
 	}
       }
@@ -1059,7 +1059,7 @@ int read_npz_factorized(char *npz_file, double **diag, double **U, int *K) {
 namespace {
 
   const int NPZ_ICAST_L=16, NPZ_ICAST_D=8, NPZ_ICAST_F=4,
-            NPZ_ICAST_S=3,  NPZ_ICAST_I=2, NPZ_ICAST_C=1;   // match sntools_output.h
+            NPZ_ICAST_S=3,  NPZ_ICAST_I=2, NPZ_ICAST_C=1;   // match sntools_table.h
 
   struct NPZCol {
     std::string name;  int icast;  int wsize;
@@ -1510,7 +1510,7 @@ void npz_table_close(int h) {
 
 // ==========================================================================
 //   Nov 26 2026: NPZ implementation of SNTABLE_APPENDCOL_EXEC
-//   (generic part is in sntools_output.cpp)
+//   (generic part is in sntools_table.cpp)
 //
 //   Column-oriented: each input column is inflated once, the rows to keep
 //   are gathered, and the whole output column is handed to the npz writer

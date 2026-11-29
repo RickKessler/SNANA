@@ -546,7 +546,7 @@ extern"C" {
 
   // SNLCPAK and SPECPAK prototypes are in sntools_hpak_legacy.h
 
-  // generic string utility; used by sntools_output_root.c
+  // generic string utility; used by sntools_table_root.c
   char *replace_str(char *st, const char *orig, const char *repl) ;
   
 
@@ -569,8 +569,8 @@ extern"C" {
   void appendcol_print_stats(int NROW_INP, int NROW_OUT, int NMATCH, int NLIST_UNMATCHED);
   void appendcol_replaced_index(int NVAR, char **VARNAME_LIST, int *ICOL_REPLACE, int *IS_APPENDED);
 
-  void SNTABLE_APPENDCOL_EXEC_TEXT(void);   // in sntools_output_text.c
-  void SNTABLE_APPENDCOL_EXEC_NPZ(void);    // in sntools_output_npz.c
+  void SNTABLE_APPENDCOL_EXEC_TEXT(void);   // in sntools_table_text.c
+  void SNTABLE_APPENDCOL_EXEC_NPZ(void);    // in sntools_table_npz.c
   void npz_table_putcol (int h, int icol, void *ptr, size_t nrow); // write full column
 
   // --- npz functions ---

@@ -117,7 +117,7 @@
 #include <sys/stat.h>
 
 #include "sntools.h"
-#include "sntools_output.h" 
+#include "sntools_table.h" 
 #include "uthash.h" 
 
 // ================================
@@ -603,7 +603,7 @@ void  PARSE_ARGV(int argc, char **argv) {
 #ifndef USE_ROOT
   if ( CREATEFILE_ROOT ) {
     sprintf(c1err, "Cannot create output ROOT file because");
-    sprintf(c2err, "'#define ROOT' is not set in sntools_output.h");
+    sprintf(c2err, "'#define ROOT' is not set in sntools_table.h");
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
   }
 #endif

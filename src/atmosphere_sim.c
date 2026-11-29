@@ -51,7 +51,7 @@
 
   Feb 23, 2013: 
     - mask out mkplots_hbook using undefined HBOOK flag.
-      To get plots, call functions in sntools_output.c 
+      To get plots, call functions in sntools_table.c 
       and remove hbook calls in this file.
         
  May 4 2013: 
@@ -76,7 +76,7 @@
 #include <math.h>
 
 #include "sntools.h"
-#include "sntools_output.h"
+#include "sntools_table.h"
 
 // =======================================
 //   declare function prototypes
@@ -1678,7 +1678,7 @@ void fitColorcor(int ichange, int NREF,
 void  mkplots(void) {
 
   // Write results to hbook or root file.
-  // Apr 2013: need to switch to using sntools_output
+  // Apr 2013: need to switch to using sntools_table
   // May 04, 2013: use OPEN_HFILE and CLOSE_HFILE
 
   char chis[80];

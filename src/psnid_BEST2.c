@@ -20,7 +20,7 @@
 #include "sntools.h"      // snana stuff
 #include "sntools_cosmology.h"
 #include "sntools_modelgrid.h"
-#include "sntools_output.h"
+#include "sntools_table.h"
 //#include "sntools_nearnbr.h"
 #include "psnid_tools.h"
 

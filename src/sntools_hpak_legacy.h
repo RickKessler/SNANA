@@ -4,18 +4,18 @@
   Legacy SNLCPAK (light curve pack) and SPECPAK (spectra pack)
   global declarations, structs, and function prototypes.
 
-  Nov 09 2026: REFACTOR ONLY -- moved verbatim from sntools_output.h
+  Nov 09 2026: REFACTOR ONLY -- moved verbatim from sntools_table.h
                in preparation for removing SNLCPAK/SPECPAK.
                No functional changes.
 
-  This file is included from sntools_output.h (so that other codes
-  that include sntools_output.h, e.g. psnid_BEST.c, still see the
-  prototypes) and from sntools_output.cpp.
+  This file is included from sntools_table.h (so that other codes
+  that include sntools_table.h, e.g. psnid_BEST.c, still see the
+  prototypes) and from sntools_table.cpp.
   It must be included after sndata.h (MXFILTINDX, MXCHAR_CCID, 
   MXSPECTRA).
 
   Note that the globals below are intentionally defined (not extern)
-  in this header, exactly as they were in sntools_output.h.
+  in this header, exactly as they were in sntools_table.h.
 ***********************************************************/
 
 #ifndef SNTOOLS_HPAK_LEGACY_H

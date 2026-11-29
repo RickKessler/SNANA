@@ -4,7 +4,7 @@
 #include "sntools.h"
 #include "sntools_spectrograph.h" 
 #include "sntools_data.h"
-#include "sntools_output.h"
+#include "sntools_table.h"
 
 #include <sys/types.h>
 #include <sys/stat.h>

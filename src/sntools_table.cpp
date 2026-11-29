@@ -64,30 +64,30 @@
 
 // #include "sntools.h"
 #include "sndata.h"
-#include "sntools_output.h"
+#include "sntools_table.h"
 
 #ifdef HPAK_LEGACY
-#include "sntools_hpak_legacy.h"   // SNLCPAK/SPECPAK decl (also pulled in by sntools_output.h; guarded)
+#include "sntools_hpak_legacy.h"   // SNLCPAK/SPECPAK decl (also pulled in by sntools_table.h; guarded)
 #endif
 
 // include the package-specific code(s) here.
 
 #ifdef USE_ROOT
-#include "sntools_output_root.c"
+#include "sntools_table_root.c"
 #endif
 
 #ifdef USE_TEXT
-#include "sntools_output_text.c"
+#include "sntools_table_text.c"
 #endif
 
 #ifdef USE_NPZ
 #include "cnpy.cpp"
 #include "cnpy.h"    
-#include "sntools_output_npz.c"
+#include "sntools_table_npz.c"
 #endif
 
 #ifdef USE_MARZ
-#include "sntools_output_marz.c"
+#include "sntools_table_marz.c"
 #endif
 
 
@@ -1454,7 +1454,7 @@ int sntable_readprep_vardef1(char *varName_withCast, void *ptr,
 
     else {
       sprintf(MSGERR1,"Unknown ICAST = %d", ICAST_STORE );
-      sprintf(MSGERR2,"See ICAST_[D,F,I] parameters in sntools_output.h");
+      sprintf(MSGERR2,"See ICAST_[D,F,I] parameters in sntools_table.h");
       errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2 );
     }
     
@@ -3333,8 +3333,8 @@ int ISFILE_MARZ(char *fileName) {
 //   (TEXT or NPZ), instead of appending one row at a time. 
 //   The output table format is the same as the input table format.
 //   Format-specific work is done in
-//     SNTABLE_APPENDCOL_EXEC_TEXT   (sntools_output_text.c)
-//     SNTABLE_APPENDCOL_EXEC_NPZ    (sntools_output_npz.c)
+//     SNTABLE_APPENDCOL_EXEC_TEXT   (sntools_table_text.c)
+//     SNTABLE_APPENDCOL_EXEC_NPZ    (sntools_table_npz.c)
 //   while everything that is format-independent (storing the columns,
 //   hash table to match rows) is here.
 //

@@ -1325,7 +1325,7 @@ int SNTABLE_READ_EXEC_TEXT(int OPTMASK) {
 	  else {
 	    sprintf(MSGERR1,"Unknown ICAST=%d  var[%d]=%s  nptr=%d", 
 		    ICAST, ivar, READTABLE_POINTERS.VARNAME[ivar], nptr );
-	    sprintf(MSGERR2,"See ICAST_  parameters in sntools_output.h");
+	    sprintf(MSGERR2,"See ICAST_  parameters in sntools_table.h");
 	    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2 );
 	  }
 	} // end nptr loop
@@ -1897,7 +1897,7 @@ void specpak_textLine(FILE *fp, char *CCID, int ilam, int OUTFLAG ) {
 
 // ==========================================================================
 //   Nov 26 2026: TEXT implementation of SNTABLE_APPENDCOL_EXEC
-//   (generic part is in sntools_output.cpp)
+//   (generic part is in sntools_table.cpp)
 //
 //   Each input row is NOT parsed into numbers: the original text words
 //   are copied to the output so that numerical formatting of the input 

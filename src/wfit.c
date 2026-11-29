@@ -122,7 +122,7 @@
     - enable -outfile_resid feature 
     - in write_output_chi2grid, add blind offsets
 
- Feb 6 2023 - fix sntools_output.c to select 1st varname on list
+ Feb 6 2023 - fix sntools_table.c to select 1st varname on list
               instead of last. E.g., for 'zHD zCMB', use zHD instead of
               zCMB.
 
@@ -215,7 +215,7 @@
 
 #include "sntools.h"
 #include "sntools_cosmology.h"
-#include "sntools_output.h"
+#include "sntools_table.h"
 
 // xxx mark delete 10.19.2026  #include "sntools_npz.h"
 

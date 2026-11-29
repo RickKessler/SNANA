@@ -69,7 +69,7 @@
                             HISTORY
 
   Apr 26, 2014: replace HBOOK-specific and ROOT-specific functions
-                with wrappers in sntools_output.c[h].
+                with wrappers in sntools_table.c[h].
 
   Aug 2 2014: new command-line option '-OUTLIER <n1> <n2>' to 
               print fit-outliers between n1 and n2-sigma.
@@ -110,7 +110,7 @@
  Aug 08 2020: new NEVT option to print number of events
 
  Mar 14 2021: for outlier output table, write string BAND before IFILTOBS.
-              See OPT arg to load_DUMPLINE in sntools_output_hbook[root].c
+              See OPT arg to load_DUMPLINE in sntools_table_hbook[root].c
 
  Jun 22 2021: replace 200 -> MXPATHLEN for input file names.
                 [fixes failure found by Dillon]
@@ -125,7 +125,7 @@
 #include <ctype.h>
 
 #include "sntools.h"
-#include "sntools_output.h"
+#include "sntools_table.h"
 
 // ----------------------------
 

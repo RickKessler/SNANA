@@ -10,8 +10,8 @@
 #   - Single-executable builds supported: make snlc_sim, make wfit, etc.
 #
 # Aug 25 2026 RK - add sntools_cosmology dependence for SALT2mu
-# Oct 19 2026 RK - npz code is now in sntools_output_npz.c and included 
-#                   in sntools_output.cpp
+# Oct 19 2026 RK - npz code is now in sntools_table_npz.c and included 
+#                   in sntools_table.cpp
 # Oct 20 2026 RK - CPPLIB += -lz to fix compile bug caught on Perlmutter, 
 #                  but not caught on Midway.
 #
@@ -139,7 +139,7 @@ OBJ_SNTOOLS_SNANA = \
 	$(OBJ)/sntools_spline.o \
 	$(OBJ)/sntools_modelgrid_read.o \
 	$(OBJ)/sntools_calib.o \
-	$(OBJ)/sntools_output.o \
+	$(OBJ)/sntools_table.o \
 	$(OBJ)/yaml.o \
 	$(OBJ)/MWgaldust.o \
 	$(OBJ)/sntools_cosmology.o \
@@ -149,10 +149,10 @@ SNTOOLS_DATA_OBJ = \
 	$(OBJ)/sntools_dataformat_fits.o \
 	$(OBJ)/sntools_dataformat_text.o \
 	$(OBJ)/sntools_data.o \
-	$(OBJ)/sntools_output.o \
+	$(OBJ)/sntools_table.o \
 	$(OBJ)/sntools_cosmology.o
 
-OBJ_OUTPUT = $(OBJ)/sntools_output.o
+OBJ_OUTPUT = $(OBJ)/sntools_table.o
 
 OBJ_SNANA = \
 	$(OBJ)/snana.o \
@@ -274,11 +274,11 @@ $(OBJ)/psnid.o: $(SRC)/psnid.F90
 # C++ 
 # ---------------------------------------------------------------------------
 
-$(OBJ)/sntools_output.o: $(SRC)/sntools_output.cpp $(SRC)/sntools_output.h \
+$(OBJ)/sntools_table.o: $(SRC)/sntools_table.cpp $(SRC)/sntools_table.h \
 	$(SRC)/sntools_hpak_legacy.cpp $(SRC)/sntools_hpak_legacy.h \
-	$(SRC)/sntools_output_marz.c $(SRC)/sntools_output_text.c  $(SRC)/sntools_output_npz.c
+	$(SRC)/sntools_table_marz.c $(SRC)/sntools_table_text.c  $(SRC)/sntools_table_npz.c
 	$(MKDIR_P) $(OBJ)
-	(cd $(OBJ); $(CXX) $(SNCXXFLAGS) $(IROOT) $(ICFITSIO) $(SRC)/sntools_output.cpp)
+	(cd $(OBJ); $(CXX) $(SNCXXFLAGS) $(IROOT) $(ICFITSIO) $(SRC)/sntools_table.cpp)
 
 # xxxxxx mark delete Oct 19 2026 xxxxxxxx
 #$(OBJ)/sntools_npz.o: $(SRC)/sntools_npz.cpp
@@ -554,7 +554,7 @@ $(OBJ)/kcor.o: $(SRC)/kcor.c $(SRC)/kcor.h $(SRC)/sntools_spectrograph.c
 	(cd $(OBJ); $(CC) $(SNCFLAGS) $(ICFITSIO) $(IGSL) $(SRC)/kcor.c)
 
 $(OBJ)/SALT2mu.o: $(SRC)/SALT2mu.c $(SRC)/sntools.c \
-	$(SRC)/sntools_output.cpp $(SRC)/sntools_genPDF.c \
+	$(SRC)/sntools_table.cpp $(SRC)/sntools_genPDF.c \
 	$(SRC)/sntools_cosmology.c \
 	$(SRC)/sntools_genGauss_asym.c $(SRC)/minuit.F
 	$(MKDIR_P) $(OBJ)
@@ -564,11 +564,11 @@ $(OBJ)/combine_fitres.o: $(SRC)/combine_fitres.c
 	$(MKDIR_P) $(OBJ)
 	(cd $(OBJ); $(CC) $(SNCFLAGS) $(IGSL) $(ICFITSIO) $(SRC)/combine_fitres.c)
 
-$(OBJ)/sntable_dump.o: $(SRC)/sntable_dump.c $(SRC)/sntools_output.h
+$(OBJ)/sntable_dump.o: $(SRC)/sntable_dump.c $(SRC)/sntools_table.h
 	$(MKDIR_P) $(OBJ)
 	(cd $(OBJ); $(CC) $(SNCFLAGS) $(IGSL) $(ICFITSIO) $(SRC)/sntable_dump.c)
 
-$(OBJ)/sntable_combine.o: $(SRC)/sntable_combine.c $(SRC)/sntools_output.h
+$(OBJ)/sntable_combine.o: $(SRC)/sntable_combine.c $(SRC)/sntools_table.h
 	$(MKDIR_P) $(OBJ)
 	(cd $(OBJ); $(CC) $(SNCFLAGS) $(IGSL) $(ICFITSIO) $(SRC)/sntable_combine.c)
 
@@ -633,12 +633,12 @@ $(BIN)/snlc_sim.exe: $(OBJ_SIM)
 	cd $(OBJ); rm -f snlc_sim.o
 
 $(BIN)/wfit.exe: $(OBJ)/wfit.o  $(OBJ)/sntools.o \
-	$(OBJ)/sntools_output.o $(OBJ)/sntools_cosmology.o
+	$(OBJ)/sntools_table.o $(OBJ)/sntools_cosmology.o
 	$(MKDIR_P) $(BIN)
 	$(CC) -o $@ $(SNLDFLAGS) \
 		$(OBJ)/wfit.o \
 		$(OBJ)/sntools.o \
-		$(OBJ)/sntools_output.o \
+		$(OBJ)/sntools_table.o \
 		$(OBJ)/sntools_cosmology.o \
 		$(LROOT) $(CPPLIB) \
 		$(LCFITSIO) -lm $(LGSL)
@@ -660,14 +660,14 @@ $(BIN)/kcor.exe: $(OBJ)/kcor.o $(OBJ)/sntools.o $(OBJ)/MWgaldust.o \
 	cd $(OBJ); rm -f kcor.o
 
 $(BIN)/SALT2mu.exe: $(OBJ)/SALT2mu.o $(OBJ)/sntools.o \
-	$(OBJ)/sntools_output.o $(OBJ)/minuit.o \
+	$(OBJ)/sntools_table.o $(OBJ)/minuit.o \
 	$(OBJ)/sntools_gridmap.o $(OBJ)/sntools_genGauss_asym.o \
 	$(OBJ)/sntools_genExpHalfGauss.o
 	$(MKDIR_P) $(BIN)
 	$(FC) -o $@ $(SNLDFLAGS) \
 		$(OBJ)/SALT2mu.o \
 		$(OBJ)/sntools.o \
-		$(OBJ)/sntools_output.o \
+		$(OBJ)/sntools_table.o \
 		$(OBJ)/sntools_gridmap.o \
 		$(OBJ)/sntools_genGauss_asym.o \
 		$(OBJ)/sntools_genExpHalfGauss.o \
@@ -677,7 +677,7 @@ $(BIN)/SALT2mu.exe: $(OBJ)/SALT2mu.o $(OBJ)/sntools.o \
 	cd $(OBJ); rm -f SALT2mu.o
 
 $(BIN)/combine_fitres.exe: $(OBJ)/combine_fitres.o \
-	$(OBJ)/sntools.o $(OBJ)/sntools_output.o
+	$(OBJ)/sntools.o $(OBJ)/sntools_table.o
 	$(MKDIR_P) $(BIN)
 	$(CC) -o $@ $(SNLDFLAGS) \
 		$(OBJ)/combine_fitres.o \
@@ -687,7 +687,7 @@ $(BIN)/combine_fitres.exe: $(OBJ)/combine_fitres.o \
 	cd $(OBJ); rm -f combine_fitres.o
 
 $(BIN)/sntable_dump.exe: $(OBJ)/sntable_dump.o \
-	$(OBJ)/sntools.o $(OBJ)/sntools_output.o
+	$(OBJ)/sntools.o $(OBJ)/sntools_table.o
 	$(MKDIR_P) $(BIN)
 	$(CC) -o $@ $(SNLDFLAGS) \
 		$(OBJ)/sntable_dump.o \
@@ -697,7 +697,7 @@ $(BIN)/sntable_dump.exe: $(OBJ)/sntable_dump.o \
 	cd $(OBJ); rm -f sntable_dump.o
 
 $(BIN)/sntable_combine.exe: $(OBJ)/sntable_combine.o \
-	$(OBJ)/sntools.o $(OBJ)/sntools_output.o
+	$(OBJ)/sntools.o $(OBJ)/sntools_table.o
 	$(MKDIR_P) $(BIN)
 	$(CC) -o $@ $(SNLDFLAGS) \
 		$(OBJ)/sntable_combine.o \
@@ -708,13 +708,13 @@ $(BIN)/sntable_combine.exe: $(OBJ)/sntable_combine.o \
 
 $(BIN)/SIMSED_extractSpec.exe: $(OBJ)/SIMSED_extractSpec.o \
 	$(OBJ)/sntools.o $(OBJ)/genmag_SEDtools.o \
-	$(OBJ)/sntools_output.o $(OBJ)/sntools_cosmology.o \
+	$(OBJ)/sntools_table.o $(OBJ)/sntools_cosmology.o \
 	$(OBJ)/MWgaldust.o $(OBJ)/sntools_wgtmap.o $(OBJ)/sntools_gridmap.o
 	$(MKDIR_P) $(BIN)
 	$(FC) -o $@ $(SNLDFLAGS) \
 		$(OBJ)/SIMSED_extractSpec.o \
 		$(OBJ)/sntools.o \
-		$(OBJ)/sntools_output.o \
+		$(OBJ)/sntools_table.o \
 		$(OBJ)/sntools_cosmology.o \
 		$(OBJ)/MWgaldust.o \
 		$(OBJ)/genmag_SEDtools.o \
@@ -726,13 +726,13 @@ $(BIN)/SIMSED_extractSpec.exe: $(OBJ)/SIMSED_extractSpec.o \
 
 $(BIN)/SIMSED_check.exe: $(OBJ)/SIMSED_check.o \
 	$(OBJ)/sntools.o $(OBJ)/genmag_SEDtools.o $(OBJ)/genmag_SIMSED.o \
-	$(OBJ)/sntools_output.o $(OBJ)/sntools_cosmology.o \
+	$(OBJ)/sntools_table.o $(OBJ)/sntools_cosmology.o \
 	$(OBJ)/sntools_wgtmap.o $(OBJ)/sntools_gridmap.o $(OBJ)/MWgaldust.o
 	$(MKDIR_P) $(BIN)
 	$(FC) -o $@ $(SNLDFLAGS) \
 		$(OBJ)/SIMSED_check.o \
 		$(OBJ)/sntools.o \
-		$(OBJ)/sntools_output.o \
+		$(OBJ)/sntools_table.o \
 		$(OBJ)/sntools_cosmology.o \
 		$(OBJ)/sntools_wgtmap.o \
 		$(OBJ)/sntools_gridmap.o \
@@ -745,12 +745,12 @@ $(BIN)/SIMSED_check.exe: $(OBJ)/SIMSED_check.o \
 
 $(BIN)/SIMSED_rebin.exe: $(OBJ)/SIMSED_rebin.o \
 	$(OBJ)/sntools.o $(OBJ)/genmag_SEDtools.o \
-	$(OBJ)/sntools_output.o $(OBJ)/sntools_cosmology.o $(OBJ)/MWgaldust.o
+	$(OBJ)/sntools_table.o $(OBJ)/sntools_cosmology.o $(OBJ)/MWgaldust.o
 	$(MKDIR_P) $(BIN)
 	$(FC) -o $@ $(SNLDFLAGS) \
 		$(OBJ)/SIMSED_rebin.o \
 		$(OBJ)/sntools.o \
-		$(OBJ)/sntools_output.o \
+		$(OBJ)/sntools_table.o \
 		$(OBJ)/sntools_cosmology.o \
 		$(OBJ)/MWgaldust.o \
 		$(OBJ)/genmag_SEDtools.o \
@@ -759,18 +759,18 @@ $(BIN)/SIMSED_rebin.exe: $(OBJ)/SIMSED_rebin.o \
 	cd $(OBJ); rm -f SIMSED_rebin.o
 
 $(BIN)/simlib_coadd.exe: $(OBJ)/simlib_coadd.o $(OBJ)/MWgaldust.o \
-	$(OBJ)/sntools.o $(OBJ)/sntools_output.o $(OBJ)/sntools_cosmology.o
+	$(OBJ)/sntools.o $(OBJ)/sntools_table.o $(OBJ)/sntools_cosmology.o
 	$(MKDIR_P) $(BIN)
 	$(CC) -o $@ $(SNLDFLAGS) \
 		$(OBJ)/simlib_coadd.o \
 		$(OBJ)/sntools.o \
-		$(OBJ)/sntools_output.o \
+		$(OBJ)/sntools_table.o \
 		$(OBJ)/sntools_cosmology.o \
 		$(OBJ)/MWgaldust.o \
 		$(LGSL) $(LROOT) $(LCFITSIO) -lm $(CPPLIB)
 	cd $(OBJ); rm -f simlib_coadd.o
 
-$(BIN)/merge_root.exe :  $(OBJ)/merge_root.o $(OBJ)/sntools.o  $(OBJ)/sntools_output.o
+$(BIN)/merge_root.exe :  $(OBJ)/merge_root.o $(OBJ)/sntools.o  $(OBJ)/sntools_table.o
 	$(MKDIR_P) $(BIN)
 	$(CC) -o $@ $(SNLDFLAGS) \
 		$(OBJ)/merge_root.o     \

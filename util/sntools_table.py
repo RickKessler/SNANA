@@ -1,0 +1,149 @@
+# ==============================================
+# Created Nov 29 2026 by R.Kessler
+#
+# generic utilites to read and write tables;
+#   - use file name extension (.gz, .npz, .NPZ, .root) to determine format
+#     and to automatically read/write in correctd format
+#   - read / write header as well as the primary table
+#
+# The primary read util read_table_file(table_file), which returns
+# a pandas df and header dictionary. The extension is used to 
+# automatically determine which format to read.
+#
+# ==============================================
+
+import os, sys, glob 
+
+# =================================================
+
+def read_table_file(table_file):
+
+    # read table file into pandas table;
+    # check if reading NPZ, TEXT, gzipped TEXT
+    # Follow what Claude did in sntable_cat.py, but don't need
+    # all the col-length checking. May need to return header at some point?
+
+    import pandas as pd  # import locally to avod crash on envs without pandas
+    import numpy  as np
+
+    if isfile_npz(table_file):
+        z = np.load(table_file, allow_pickle=True)
+        col_dict = {}
+        for key in z.files:  
+            arr  = z[key]
+            if arr.dtype.kind == 'S':  # fix string with b' in front
+                arr = np.char.strip(np.char.decode(arr, 'utf-8'))
+            col_dict[key] = arr
+        df = pd.DataFrame(col_dict)
+        header_dict = read_table_header_npz(table_file)
+    else:
+        compress = 'gzip' if isfile_gz(table_file) else None
+        df       = pd.read_csv(table_file, comment="#", compression=compress, sep=r'\s+')
+        header_dict = read_table_header_text(table_file)
+    # - - - -
+    return df, header_dict
+
+# - - - - -
+def isfile_npz(fname):
+    return str(fname).lower().endswith('.npz')
+
+def isfile_gz(fname):
+    return str(fname).lower().endswith('.gz')
+
+def isfile_root(fname):
+    return str(fname).lower().endswith('.root')
+
+
+# - - - - -
+def read_table_header_npz(table_file):
+
+    # Return dictionary of {KEY: value} for all keys in the header.
+    # For NPZ, the header is a JSON dictionary stored in the
+    # zip-archive comment (see sntable_cat.py). Values are stripped
+    # strings; a SECTION_XXX key has a nested dictionary as value.
+    import json, zipfile
+
+    header = {}
+    try:
+        comment = zipfile.ZipFile(table_file).comment.decode('utf-8')
+        raw     = json.loads(comment or '{}')
+    except Exception:
+        return header   # no header, or comment is not valid JSON
+
+    for key, val in raw.items():
+        key = key.strip().rstrip(':')
+        if not key:  continue
+        if isinstance(val, dict):
+            header[key] = { k.strip().rstrip(':'): str(v).strip()
+                            for k, v in val.items() }
+        else:
+            header[key] = str(val).strip()
+
+    return header
+
+def read_table_header_text(table_file):
+
+    # Return dictionary of {KEY: value} for all keys in the header
+    # of a text or gzipped-text table, where header lines are
+    # '# KEY: value'. Same structure as read_table_header_npz:
+    # a key with no value (e.g., '# SECTION_CUTWIN:') starts a section,
+    # and the indented lines that follow ('#   CUTWIN(x1ERR): ...')
+    # go into a nested dictionary. A bare '#' line ends the section.
+    # List items ('#   - file') and free-text comments without a key
+    # are ignored. Reading stops at the first non-comment line.
+    import gzip
+
+    opener  = gzip.open if isfile_gz(table_file) else open
+    header  = {}
+    section = None    # name of current section, if any
+
+    with opener(table_file, 'rt') as f:
+        for line in f:
+            if not line.startswith('#'):  break   # end of header
+
+            body = line.lstrip('#').strip()
+            if body == '':  section = None; continue   # end of section
+
+            indented = line.startswith('#  ')
+            if indented and body[:1] in '+-':  continue
+            if ':' not in body:  continue
+
+            key, val = body.split(':', 1)
+            key, val = key.strip(), val.strip()
+            if not key or ' ' in key:  continue
+
+            if indented and section is not None:
+                header[section][key] = val
+            elif val == '':
+                section = key
+                header[key] = {}
+            else:
+                section = None
+                header[key] = val
+
+    return header
+
+
+def get_format_extension(wildcard):
+
+    # Created Nov 24 2026 by R.Kessler
+    # Return extension/suffix indicating format.
+
+    suffix_list = [ 'NPZ', 'npz', 'gz', 'root', 'ROOT' ]
+    suf_list = []
+    for suf in suffix_list:
+        n = len(glob.glob(f"{wildcard}.{suf}"))
+        if n > 0:  suf_list.append(suf)
+
+    # - - - - -
+    n_suf   = len(suf_list)
+    suf_out = None
+
+    if n_suf == 1:
+        suf_out = suf_list[0]
+    elif n_suf > 1:
+        log_assert(False, ["Found invalid suffix mix of {suf_list} for", wildcard ] )
+
+    return suf_out
+                
+

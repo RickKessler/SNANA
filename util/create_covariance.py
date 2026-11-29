@@ -215,9 +215,10 @@ from   astropy.cosmology import w0waCDM
 from   gensed_BYOSED import required_keys
 
 
-path_submit_batch = os.path.expandvars("$SNANA_DIR/util/submit_batch")
-sys.path.append(path_submit_batch)
-import submit_util as util
+PATH_SNANA_UTIL = os.path.expandvars("$SNANA_DIR/util")
+sys.path.append(PATH_SNANA_UTIL)
+import sntools_table as tb
+
 
 FLAG_REDUCE_MEMORY  = True   # flag to redece memory by computing/deleting each cov on-the-fly
 FLAG_WAIT           = False  # flag to wait for user input at each step (for pmap)
@@ -635,7 +636,7 @@ def load_hubble_diagram(hd_file, args, config):
         raise ValueError(f"Cannot load Hubble diagram data from {hd_file}" \
                          f" - it doesnt exist")
 
-    df, header = util.read_table_file(hd_file)
+    df, header = tb.read_table_file(hd_file)
 
     if KEYNAME_ISDATA not in header:
         header[KEYNAME_ISDATA] = -1  # indicate that data or sim is not known (very old tables)

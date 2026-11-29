@@ -210,6 +210,7 @@ def write_table(df, fname, header, new_keys):
             zf.comment = comment.encode('utf-8')
         return
 
+    
     hdr_lines = [f"# {k}: {v}" for k, v in header.items()]
     for k, v in new_keys.items():
         if isinstance(v, list):

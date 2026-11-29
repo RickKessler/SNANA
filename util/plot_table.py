@@ -70,6 +70,11 @@ from scipy.optimize import curve_fit
 from collections import Counter
 
 
+PATH_SNANA_UTIL = os.path.expandvars("$SNANA_DIR/util")
+sys.path.append(PATH_SNANA_UTIL)
+import sntools_table as tb
+
+
 # ====================
 # globals
 
@@ -1823,7 +1828,6 @@ def read_tables(args, plot_info):
 
             plot_info.varname_idrow  = varname_idrow            
 
-            # xxx mark usecol_list = [ varname_idrow ] + args.raw_var_list
             usecol_list = [ varname_idrow ] + var_list_local
 
             if wgtvar:
@@ -2128,7 +2132,6 @@ def check_table_varnames(args, tfile, var_list):
         if len(line) == 0: line = '#'  # protect checking line[0] below
 
         if line[0] != '#' and COMMA in line:
-            #colsep = COMMA
             wdlist = line.split(COMMA)
         else:
             wdlist = line.split()
@@ -3504,7 +3507,7 @@ def  write_tf_cuts(args, key_name, plot_info, name_legend):
     
     # the passed df_cuts only contains columns used to plot and make cuts;
     # to get all colummns, re-read original table again
-    df_all  = pd.read_csv(tf_path, comment="#", sep=colsep)
+    df_all     = pd.read_csv(tf_path, comment="#", sep=colsep)
     nrow_all   = len(df_all)
 
     # get id list passing cuts

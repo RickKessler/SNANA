@@ -134,6 +134,9 @@ import numpy  as np
 from submit_params    import *
 from submit_prog_base import Program
 
+PATH_SNANA_UTIL = os.path.expandvars("$SNANA_DIR/util")
+sys.path.append(PATH_SNANA_UTIL)
+import sntools_table as tb
 
 USE_INPDIR = True
 
@@ -497,7 +500,7 @@ class BBC(Program):
         # -- - - - -
         # Nov 24 2026 determine FITOPTnnn format: gz or npz
         wildcard = f"{inpdir_list[0]}/*/FITOPT*"
-        suf      = util.get_format_suffix(wildcard)
+        suf      = tb.get_format_extension(wildcard)
         logging.info(f" Input table sufix/format is {suf}")
 
         # - - - - - - - - - -
@@ -540,7 +543,7 @@ class BBC(Program):
 
         # get suffix_format from datafile key
         datafile = self.get_config_datafile()
-        suf      = util.get_format_suffix(datafile)
+        suf      = tb.get_format_extension(datafile)
         self.config_prep['suffix_format']  = suf
         return;
 
@@ -2630,7 +2633,7 @@ class BBC(Program):
         # accept/reject file to break degeneracy
 
         # xxx mark del Nov 28 2026 df_first    = pd.read_csv(first_fitres_file, comment="#", sep=r'\s+') # .xyz
-        df_first, header = util.read_table_file(first_fitres_file)
+        df_first, header = tb.read_table_file(first_fitres_file)
         first_cids  = df_first[TABLE_VARNAME_CID]
         first_cids_unique, counts = np.unique(first_cids,return_counts=True)
         n_dupl   = len(counts[counts>1])
@@ -2714,8 +2717,7 @@ class BBC(Program):
 
         for ff in fitres_list:
             FF       = f"{VOUT}/{ff}"
-            # xxx mark delete Nov 28 2026 df  = pd.read_csv(FF, comment="#", sep=r'\s+')
-            df, header  = util.read_table_file(FF)
+            df, header  = tb.read_table_file(FF)
 
             if TABLE_VARNAME_IZBIN not in df: df[TABLE_VARNAME_IZBIN] = -9
 

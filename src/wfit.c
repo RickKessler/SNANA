@@ -5740,7 +5740,6 @@ void write_output_chi2grid(void) {
   if ( float_omm )  { strcat(VARLIST,"omm "); }
   strcat(VARLIST,"  chi2_sn chi2_tot weight");
 
- 
 
   // - - - -
   int nrow_tot=0, nrow_wr=0;

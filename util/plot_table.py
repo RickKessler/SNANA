@@ -1851,8 +1851,7 @@ def read_tables(args, plot_info):
             # read table and store in data frame.
             # only read needed columms to reduce memory consumption.
             if REFAC_READ_TABLE:
-                # to do: pass optional list of columns to read
-                df, header  = tb.read_table_file(tfile)
+                df, header  = tb.read_table_file(tfile, usecols=usecol_list, nrows=NROWS)
             else:
                 # legacy
                 df  = pd.read_csv(tfile, comment="#", sep=colsep, 

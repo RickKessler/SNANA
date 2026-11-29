@@ -16,12 +16,16 @@ import os, sys, glob
 
 # =================================================
 
-def read_table_file(table_file):
+def read_table_file(table_file, usecols=None, nrows=None):
 
     # read table file into pandas table;
     # check if reading NPZ, TEXT, gzipped TEXT
     # Follow what Claude did in sntable_cat.py, but don't need
     # all the col-length checking. May need to return header at some point?
+    #
+    # Optional args to reduce memory:
+    #   usecols : list of column names to read (default = all columns)
+    #   nrows   : max number of rows to read   (default = all rows)
 
     import pandas as pd  # import locally to avod crash on envs without pandas
     import numpy  as np
@@ -29,8 +33,17 @@ def read_table_file(table_file):
     if isfile_npz(table_file):
         z = np.load(table_file, allow_pickle=True)
         col_dict = {}
-        for key in z.files:  
+        if usecols is None:
+            keys = z.files
+        else:
+            missing = [c for c in usecols if c not in z.files]
+            if missing:
+                raise ValueError(f"usecols not found in {table_file}: {missing}")
+            keys = list(usecols)
+        for key in keys:   # NPZ is lazy: unused columns are never loaded
             arr  = z[key]
+            if nrows is not None:
+                arr = arr[:nrows]
             if arr.dtype.kind == 'S':  # fix string with b' in front
                 arr = np.char.strip(np.char.decode(arr, 'utf-8'))
             col_dict[key] = arr
@@ -40,7 +53,8 @@ def read_table_file(table_file):
         compress = 'gzip' if isfile_gz(table_file) else None
         skiprows = get_skiprows_doc(table_file)  # skip DOCUMENTATION block
         df       = pd.read_csv(table_file, comment="#", compression=compress,
-                               sep=r'\s+', skiprows=skiprows)
+                               sep=r'\s+', skiprows=skiprows,
+                               usecols=usecols, nrows=nrows)
         header_dict = read_table_header_text(table_file)
     # - - - -
     return df, header_dict

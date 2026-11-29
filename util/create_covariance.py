@@ -636,6 +636,10 @@ def load_hubble_diagram(hd_file, args, config):
                          f" - it doesnt exist")
 
     df, header = util.read_table_file(hd_file)
+
+    if KEYNAME_ISDATA not in header:
+        header[KEYNAME_ISDATA] = -1  # indicate that data or sim is not known (very old tables)
+
     # xxx mark delete df = pd.read_csv(hd_file, sep=r'\s+', comment="#")
     logging.debug(f"\tLoaded data with Nrow x Ncol {df.shape} from {hd_file}")
 

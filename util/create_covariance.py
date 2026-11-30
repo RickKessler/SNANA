@@ -2253,11 +2253,11 @@ def write_HD_comments(f, config, unbinned, wrflag_syserr, wrflag_pbeams, wrflag_
 
     f.write(f"# \n")
 
-    NROW = config.setdefault('NROW_HD',None)
-    f.write(f"# {'NROW:':14s} {NROW}  # size of Hubble diagram\n")
-
     ISDATA = config[KEYNAME_ISDATA]
     f.write(f"# {KEYNAME_ISDATA+':':14} {ISDATA}    # -1/0/+1 -> UNKNOWN/SIM/REAL DATA \n")
+
+    NROW = config.setdefault('NROW_HD',None)
+    f.write(f"# {'SIZE_HD:':14s} {NROW}  # size of Hubble diagram\n")
 
     is_rebin  = config['nbin_x1'] > 0 and config['nbin_c'] > 0
     if is_rebin:

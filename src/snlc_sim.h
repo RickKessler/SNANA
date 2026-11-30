@@ -1380,6 +1380,7 @@ struct GENLC {
   int     DETNUM[MXEPSIM]  ; // detector/CCD number (Aug 11 2025)
   double  XPIX[MXEPSIM];     // x-pixel locaton on DET
   double  YPIX[MXEPSIM];     // y-pixel locaton on DET
+  double  DETCOR_PROP[MXEPSIM]; // DETCOR property (e.g. ice thickness) at MJD (Nov 2026)
 
   int     NWIDTH_SIMGEN_DUMP;
   double  WIDTH[MXFILTINDX];  // generated LC width per band (for monitor)
@@ -1492,6 +1493,8 @@ struct GENFILT {
   double *generr_rest[MXFILTINDX];
   double *generr_rest2[MXFILTINDX];
   double *generr_rest3[MXFILTINDX];
+
+  double *detcor_prop[MXFILTINDX]; // DETCOR property per epoch (Nov 2026)
 } GENFILT ;
 
 
@@ -2058,8 +2061,8 @@ void   prep_user_cosmology(void);
 void   prep_user_murewgt(MUREWGT_DEF *MUREWGT);
 void   prep_user_CUTWIN(void);
 void   prep_user_SIMSED(void);
-void   prep_detcor_mjd(void);
 void   init_detcor_genmodel(void);
+void   dump_detcor_genmodel(int ifilt_obs, int NEP, double *detcor_list);
 void   prep_dustFlags(void);
 void   prep_GENPDF_FLAT(void);
 

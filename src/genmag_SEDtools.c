@@ -1919,6 +1919,9 @@ void get_LAMTRANS_SEDMODEL(int ifilt, int ilam, double wavecor, double *LAM, dou
   //
   // Sep 3 2026: pass wavecor arg to return TRANS at shifted wavelenth
 
+
+  // Nov 30 2026 : may need to pass additional args (prop, MJD) to implement detcor (ice corrections) 
+
   int LDMP = 0 ;
   double LAM_LOCAL, TRANS_LOCAL;
   char fnam[] = "get_LAMTRANS_SEDMODEL";
@@ -3391,9 +3394,9 @@ void PREP_WAVECOR_SEDMODEL(float WAVECOR_MIN, float WAVECOR_MAX) {
   // if WAVECOR column exists in MAGCOR table, this function is called 
   // to prepare primary mag and zp_model vs. wavecor in small (~ 1 A) bins, 
   // and for each passband.                                         
-  // Initial motivation: Roman correction for 18 SCAs (with R.Purhit)
+  // Initial motivation: Roman correction for 18 SCAs (with R.Purohit)
 
-  int  IWAVECOR_BIN = 2;  // Angstrings
+  int  IWAVECOR_BIN = 2;  // Angstroms
   int  IWAVECOR_MIN, IWAVECOR_MAX;  // integer wavecor ranges and bins              
   int  IWAVECOR_REMAIN;
   int  NGRID, ifilt ;
@@ -3476,8 +3479,6 @@ void PREP_WAVECOR_SEDMODEL(float WAVECOR_MIN, float WAVECOR_MAX) {
     i_last = i;
   }   // end i loop over NGRID(WAVECOR)  
   
-  //.xyz
-
   // - - - - - -  -                                                                                              
   if ( IBIN_ZERO < 0 ) {
     sprintf(c1err,"WAVECOR grid does not include wavecor = 0;");
@@ -3586,7 +3587,7 @@ void check_wavecor_SEDMODEL(double *wavecor) {
 
 void get_ZP_MODEL_SEDMODEL(int ifilt, double wavecor, double *zp_model ) {
 
-  // Created Sep 5 2026 by P.Rupirit and R.Kessler
+  // Created Sep 5 2026 by R.Purohit and R.Kessler
   // Interpolate ZP_MODEL-vs.-wavecor to determine *zp_model.
 
   int    ibin;
@@ -3618,11 +3619,6 @@ void get_ZP_MODEL_SEDMODEL(int ifilt, double wavecor, double *zp_model ) {
   ibin = (int)( (wavecor - WMIN) / wbin ) ;
   checkArrayBound(ibin, 0, NGRID-2,  "IBIN_WAVECOR", "Bad index for wavecor", fnam);
 
-  /* xxxxxxxxxx mark delete xxxxxx
-  if ( ibin < 0       ) { ibin = 0 ; }
-  if ( ibin > NGRID-2 ) { ibin = NGRID-2 ; }
-  xxxxxx */
-
   frac = (wavecor - WGRID[ibin]) / wbin ;
   zp_model_local = ZPGRID[ibin] + frac*( ZPGRID[ibin+1] - ZPGRID[ibin] );
 
@@ -3640,7 +3636,7 @@ void get_ZP_MODEL_SEDMODEL(int ifilt, double wavecor, double *zp_model ) {
 
 void PREP_DETCOR_SEDMODEL(char *DETCOR_FILE, char *COLUMN_NAME, char *RATIO_NAME) {
 
-  // Created Nov 2026
+  // Created Nov 2026 by R.Purohit
   // Read DETCOR map R(lam; prop) and, for each filter, compute primary mag
   // and ZP_MODEL on the map's property grid using transmission T*R.
   // Analogous to PREP_WAVECOR_SEDMODEL, but the grid is the map's own
@@ -3660,7 +3656,7 @@ void PREP_DETCOR_SEDMODEL(char *DETCOR_FILE, char *COLUMN_NAME, char *RATIO_NAME
 
   print_banner(fnam);
 
-  READ_DETCOR_MAP(DETCOR_FILE, &DETCOR_SEDMODEL, COLUMN_NAME, RATIO_NAME);
+  READ_DETCOR_MAP(DETCOR_FILE, COLUMN_NAME, RATIO_NAME); // Nov 30 2026: fills global DETCOR_SEDMODEL
 
   if ( NFILT_SEDMODEL <= 0 ) {
     sprintf(c1err,"NFILT_SEDMODEL=%d; filters not initialized.", NFILT_SEDMODEL);
@@ -3675,7 +3671,7 @@ void PREP_DETCOR_SEDMODEL(char *DETCOR_FILE, char *COLUMN_NAME, char *RATIO_NAME
   FMEMTOT += malloc_double2D(+1, NFILT_SEDMODEL+1, NGRID, &DETCOR_GRID_SEDMODEL.MAG_GRID );
   FMEMTOT += malloc_double2D(+1, NFILT_SEDMODEL+1, NGRID, &DETCOR_GRID_SEDMODEL.ZP_MODEL_GRID );
   printf("\t Allocated %.2f kB memory to store DETCOR MAG_GRID and ZP_MODEL_GRID\n",
-	 FMEMTOT/1.0e3);
+	 FMEMTOT*1.0e3); // malloc_double2D returns MB
   printf("\t %s grid: NGRID=%d (%g to %g), NFILT=%d \n",
 	 COLUMN_NAME, NGRID, DETCOR_SEDMODEL.PROP[0],
 	 DETCOR_SEDMODEL.PROP[NGRID-1], NFILT_SEDMODEL);
@@ -3745,6 +3741,7 @@ void PREP_DETCOR_SEDMODEL(char *DETCOR_FILE, char *COLUMN_NAME, char *RATIO_NAME
   fflush(stdout);
 
   debugexit(fnam); // xxx REMOVE when per-epoch DETCOR is applied in genmag
+  //.xyz
 
   return;
 
@@ -3785,7 +3782,7 @@ void  compute_detcor_info_SEDMODEL(int ifilt, double PROP,
     lam_filt     = LAM_FILT[ilam] ;
     trans        = TRANS_FILT[ilam];
     if ( trans < 1.0e-12 ) { continue ; }
-    trans       *= interp_detcor_ratio(&DETCOR_SEDMODEL, PROP, lam_filt);
+    trans       *= interp_detcor_ratio(PROP, lam_filt);
     wgt_flux     = lam_filt;
     wgt_filt     = 1.0/lam_filt;
 
@@ -3812,7 +3809,6 @@ void  compute_detcor_info_SEDMODEL(int ifilt, double PROP,
 // ===========================================================
 void get_ZP_MODEL_DETCOR_SEDMODEL(int ifilt, double prop, double *zp_model) {
 
-  // Created Nov 2026
   // Linear interpolation of ZP_MODEL vs. DETCOR property (e.g. ice
   // thickness) for this filter. prop is clamped to the grid range, the
   // same convention as interp_detcor_ratio.

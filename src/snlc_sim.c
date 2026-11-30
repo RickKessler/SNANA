@@ -7281,8 +7281,7 @@ void prep_user_input(void) {
 
   prep_user_cosmology(); // Oct 16 2020 
 
-  prep_detcor_mjd();
-
+ 
   // --------------------------------------
   //----------- PRINT SUMMARY -------------
   // --------------------------------------
@@ -7713,31 +7712,6 @@ void prep_user_cosmology(void) {
 } // end prep_user_cosmology
 
 
-void  prep_detcor_mjd(void) {
-
-  // Called from prep_user_input.
-  // Read property (e.g. ice thickness) vs. MJD from MJD_FILE.
-  // The DETCOR map is read later by init_detcor_genmodel, after the
-  // filters are initialized.
-
-  char *COLUMN_NAME     = INPUTS.DETCOR_MJD[0];  // property column in map file
-  char *MJD_FILE        = INPUTS.DETCOR_MJD[2];  // property vs. MJD
-  char fnam[] = "prep_detcor_mjd" ; 
-
-  // --------------- BEGIN -----------
-
-  if ( IGNOREFILE(COLUMN_NAME) ) { return; }  // DETCOR_MJD key not used
-
-  print_banner(fnam);
-
-  // the sim later calls GET_DETCOR_PROP(&DETCOR_MJD_TABLE, MJD) 
-  // for each observation.
-  READ_DETCOR_MJD(MJD_FILE, &DETCOR_MJD_TABLE, COLUMN_NAME);
-
-  return;
-} // end prep_detcor_mjd
-
-
 void init_detcor_genmodel(void) {
 
   // Created Nov 2026
@@ -7748,12 +7722,26 @@ void init_detcor_genmodel(void) {
 
   char *COLUMN_NAME     = INPUTS.DETCOR_MJD[0];  // property column in map file
   char *RATIO_NAME      = INPUTS.DETCOR_MJD[1];  // ratio (model) column in map file
+  char *MJD_FILE        = INPUTS.DETCOR_MJD[2];
   char *DETCOR_FILE     = INPUTS.DETCOR_MJD[3];
-  char fnam[] = "init_detcor_genmodel" ;  (void)fnam;
+  char fnam[] = "init_detcor_genmodel" ;
 
   // --------------- BEGIN -----------
 
   if ( IGNOREFILE(COLUMN_NAME) ) { return; }  // DETCOR_MJD key not used
+
+  // DETCOR property is per observed epoch, so it cannot be used when
+  // the model is evaluated on an artificial epoch grid.
+  if ( INPUTS.TGRIDSTEP_MODEL_INTERP > 0.001 ) {
+    sprintf(c1err,"DETCOR_MJD is not compatible with TGRIDSTEP_MODEL_INTERP=%.3f",
+	    INPUTS.TGRIDSTEP_MODEL_INTERP);
+    sprintf(c2err,"Remove one of these sim-input keys.");
+    errmsg(SEV_FATAL, 0, fnam, c1err, c2err);
+  }
+  
+  // the sim later calls GET_DETCOR_PROP(&DETCOR_MJD_TABLE, MJD)                                                                 
+  // for each observation.
+  READ_DETCOR_MJD(MJD_FILE, COLUMN_NAME); // Nov 30 2026: R.Purohit fills global DETCOR_MJD_TABLE
 
   // transmission multiplier vs. COLUMN_NAME, and primary/ZP grids
   PREP_DETCOR_SEDMODEL(DETCOR_FILE, COLUMN_NAME, RATIO_NAME);
@@ -7774,8 +7762,54 @@ void init_detcor_genmodel(void) {
     fflush(stdout);
   }
 
+  // set global flag for detcor; should work for any model not just SALT2
+  INPUTS.GENMODEL_MSKOPT |= GENMODEL_MSKOPT_SALT2_DETCOR ; //.xyz
+
   return;
 } // end init_detcor_genmodel
+
+
+void dump_detcor_genmodel(int ifilt_obs, int NEP, double *detcor_list) {
+
+  // Created Nov 2026
+  // Diagnostic: for the first NEVT_DUMP events, print each epoch's MJD and
+  // DETCOR property as passed per filter to genmodel, and cross-check
+  // against GET_DETCOR_PROP(MJD) to verify the epoch alignment.
+  // DETCOR property = -9 means no DETCOR (artificial peak-mag or
+  // template epoch).
+
+  int  NEVT_DUMP = 2 ;
+  static int  NEVT_DONE = 0, CID_LAST = -9 ;
+  int  ep ;
+  double Tobs, MJD, prop, prop_check ;
+  char  *COLUMN_NAME = INPUTS.DETCOR_MJD[0] ;
+  char   cfilt[2] ;
+  char fnam[] = "dump_detcor_genmodel" ;
+
+  // ------------ BEGIN ------------
+
+  if ( GENLC.CID != CID_LAST ) { CID_LAST = GENLC.CID; NEVT_DONE++ ; }
+  if ( NEVT_DONE > NEVT_DUMP ) { return; }
+
+  sprintf(cfilt, "%c", FILTERSTRING[ifilt_obs]);
+  for(ep=0; ep < NEP; ep++ ) {
+    Tobs       = GENFILT.Tobs[ifilt_obs][ep+1] ;
+    MJD        = GENLC.PEAKMJD + Tobs ;
+    prop       = detcor_list[ep] ;
+    if ( prop < -8.0 ) {
+      // peak-mag or template epoch: no DETCOR applied
+      printf(" xxx %s: CID=%d band=%s ep=%2d MJD=%.4f  %s=  none   (peak/template epoch)\n",
+	     fnam, GENLC.CID, cfilt, ep, MJD, COLUMN_NAME);
+      continue ;
+    }
+    prop_check = GET_DETCOR_PROP(MJD) ;
+    printf(" xxx %s: CID=%d band=%s ep=%2d MJD=%.4f  %s=%7.2f  (check=%7.2f)%s\n",
+	   fnam, GENLC.CID, cfilt, ep, MJD, COLUMN_NAME, prop, prop_check,
+	   (fabs(prop-prop_check) > 0.01 ? "  <== MISMATCH" : "") );
+  }
+  fflush(stdout);
+
+} // end dump_detcor_genmodel
 
 
 void prep_user_murewgt(MUREWGT_DEF *MUREWGT) {
@@ -9809,6 +9843,7 @@ void  init_event_GENLC(void) {
     GENLC.DETNUM[epoch]      = -9 ; 
     GENLC.XPIX[epoch]        = -9.0 ; 
     GENLC.YPIX[epoch]        = -9.0 ; 
+    GENLC.DETCOR_PROP[epoch] = -9.0 ;  // Nov 2026; filled only if DETCOR_MJD key
     GENLC.MJD[epoch]         = NULLFLOAT ;
     GENLC.epoch_obs[epoch]   = NULLFLOAT ;
     GENLC.epoch_rest[epoch]  = NULLFLOAT ;
@@ -20931,6 +20966,11 @@ void  SIMLIB_prepCadence(int REPEAT_CADENCE) {
     GENLC.YPIX[NEP]          = YPIX;    // Aug 2026
     sprintf( GENLC.FIELDNAME[NEP], "%s", FIELD );
 
+    // Nov 2026: DETCOR property (e.g. ice thickness) at this MJD;
+    // aborts if MJD is outside the DETCOR MJD-file range.
+    if ( DETCOR_MJD_TABLE.NMJD > 0 ) 
+      { GENLC.DETCOR_PROP[NEP] = GET_DETCOR_PROP(MJD); }
+
     // store min/max TREST (Apr 2021) for efficiency studies.
     // If event is accepted, TRESTMIN/MAX are overwritten in gen_cutwin(),
     // so these values here are for rejected events.
@@ -26764,6 +26804,7 @@ int NEPFILT_GENLC(
 
 	GENFILT.Trest[ifilt_obs][NEP]   = GENLC.epoch_rest[epoch];
 	GENFILT.Tobs[ifilt_obs][NEP]    = GENLC.epoch_obs[epoch];
+	GENFILT.detcor_prop[ifilt_obs][NEP] = GENLC.DETCOR_PROP[epoch]; // Nov 2026
 
 	GENFILT.genmag_obs[ifilt_obs][NEP]    = GENLC.genmag_obs[epoch];
 	GENFILT.genmag_smear[ifilt_obs][NEP]  = GENLC.magsmear8[epoch];
@@ -27149,7 +27190,7 @@ void init_genmodel(void) {
 
   malloc_GENFILT(); // Jan 28 2022
 
-  init_detcor_genmodel(); // Nov 2026: needs filters from model init
+  // xxx mark  init_detcor_genmodel(); // Nov 2026: needs filters from model init
 
   return ;
 
@@ -27172,6 +27213,7 @@ void malloc_GENFILT(void) {
 
     GENFILT.Trest[ifilt_obs] = (double*)malloc(MEMD);
     GENFILT.Tobs[ifilt_obs]  = (double*)malloc(MEMD);
+    GENFILT.detcor_prop[ifilt_obs] = (double*)malloc(MEMD); // Nov 2026
 
     GENFILT.genmag_obs[ifilt_obs]  = (double*)malloc(MEMD);
     GENFILT.generr_obs[ifilt_obs]  = (double*)malloc(MEMD);
@@ -27330,6 +27372,8 @@ void init_genSEDMODEL(void) {
 
     DONEFILT[ifilt_obs] = 1 ;
   }
+
+  init_detcor_genmodel(); // Nov 2026: needs filters from model init
 
 
   // free temp memory
@@ -27554,6 +27598,7 @@ double gen_PEAKMAG(int ifilt_obs) {
   double MJD_ORIG    = GENLC.MJD[ep];
   double TOBS_ORIG   = GENLC.epoch_obs[ep];
   double TREST_ORIG  = GENLC.epoch_rest[ep] ;
+  double DETCOR_PROP_ORIG = GENLC.DETCOR_PROP[ep] ; // Nov 2026
 
   // fudge GENLC array so that there is only 1 epoch that corresponds to a peakmag
   GENLC.NEPOCH = 1 ;
@@ -27562,6 +27607,7 @@ double gen_PEAKMAG(int ifilt_obs) {
   GENLC.MJD[ep]           = GENLC.PEAKMJD ;
   GENLC.epoch_obs[ep]     = 0.0 ;
   GENLC.epoch_rest[ep]    = 0.0 ;
+  GENLC.DETCOR_PROP[ep]   = -9.0 ; // peak mag: no DETCOR (Nov 2026)
 
   // back in gen_event_driver, if NEP=0 it will skip zCMB -> zHEL computation,
   // leaving ZHELIO = -9 and causing PEAKMAG calculation to abort.
@@ -27583,6 +27629,7 @@ double gen_PEAKMAG(int ifilt_obs) {
   GENLC.MJD[ep]           = MJD_ORIG ;
   GENLC.epoch_obs[ep]     = TOBS_ORIG ;
   GENLC.epoch_rest[ep]    = TREST_ORIG ;
+  GENLC.DETCOR_PROP[ep]   = DETCOR_PROP_ORIG ;
 
   return peakmag;
 
@@ -27643,6 +27690,7 @@ int gen_TRIGGER_PEAKMAG_SPEC(void) {
   GENLC_ORIG.MJD         = (double*)malloc( MEMD ) ;
   GENLC_ORIG.TOBS        = (double*)malloc( MEMD ) ;
   GENLC_ORIG.TREST       = (double*)malloc( MEMD ) ;
+  double *DETCOR_PROP_ORIG = (double*)malloc( MEMD ) ; // Nov 2026
 
   for(iep=1; iep <= GENLC_ORIG.NEPOCH ; iep++ ) {
     GENLC_ORIG.ISPEAK[iep]    = GENLC.OBSFLAG_PEAK[iep] ;
@@ -27650,6 +27698,7 @@ int gen_TRIGGER_PEAKMAG_SPEC(void) {
     GENLC_ORIG.MJD[iep]       = GENLC.MJD[iep];
     GENLC_ORIG.TOBS[iep]      = GENLC.epoch_obs[iep];  
     GENLC_ORIG.TREST[iep]     = GENLC.epoch_rest[iep] ;
+    DETCOR_PROP_ORIG[iep]     = GENLC.DETCOR_PROP[iep] ;
 
     if ( GENLC_ORIG.ISPEAK[iep] == 0 ) { continue ; }
     NEP_PEAKONLY++ ;
@@ -27658,6 +27707,7 @@ int gen_TRIGGER_PEAKMAG_SPEC(void) {
     GENLC.MJD[NEP_PEAKONLY]          = GENLC_ORIG.MJD[iep] ;
     GENLC.epoch_obs[NEP_PEAKONLY]    = GENLC_ORIG.TOBS[iep] ;
     GENLC.epoch_rest[NEP_PEAKONLY]   = GENLC_ORIG.TREST[iep] ;
+    GENLC.DETCOR_PROP[NEP_PEAKONLY]  = -9.0 ; // peak mag: no DETCOR
   }
 
 
@@ -27678,6 +27728,7 @@ int gen_TRIGGER_PEAKMAG_SPEC(void) {
       GENLC.MJD[iep]           = GENLC_ORIG.MJD[iep];
       GENLC.epoch_obs[iep]     = GENLC_ORIG.TOBS[iep]  ;
       GENLC.epoch_rest[iep]    = GENLC_ORIG.TREST[iep] ;
+      GENLC.DETCOR_PROP[iep]   = DETCOR_PROP_ORIG[iep] ;
     }
   }
 
@@ -27687,6 +27738,7 @@ int gen_TRIGGER_PEAKMAG_SPEC(void) {
   free(GENLC_ORIG.MJD);
   free(GENLC_ORIG.TOBS);
   free(GENLC_ORIG.TREST);
+  free(DETCOR_PROP_ORIG);
 
   return(LFIND_SPEC) ;
 
@@ -29510,6 +29562,13 @@ void genmodel(
     ptr_epoch    = &GENFILT.Tobs[ifilt_obs][1] ;
     ptr_generr   = &GENFILT.generr_obs[ifilt_obs][1];    
   } 
+
+  // Nov 2026: DETCOR property (e.g. ice thickness) for each epoch of this
+  // filter, in the same order as ptr_epoch. Not yet passed to genmag_xxx;
+  // waiting on decision for genmag_SALT2 argument.
+  double *ptr_detcor = &GENFILT.detcor_prop[ifilt_obs][1] ;
+  if ( DETCOR_MJD_TABLE.NMJD > 0 ) 
+    { dump_detcor_genmodel(ifilt_obs, NEPFILT, ptr_detcor); }
 
   ptr_template = &GENLC.genmag_obs_template[ifilt_obs];
 

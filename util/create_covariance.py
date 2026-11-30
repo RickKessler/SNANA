@@ -791,8 +791,8 @@ def get_hubble_diagrams(folder, args, config):
     config['cospar_biascor']  = cospar_biascor  # Feb 26 2025
 
     zcalc_grid, mucalc_grid = get_HDcalc(config)
-    config['zcalc_grid']  = zcalc_grid
-    config['mucalc_grid'] = mucalc_grid
+    config['zcalc_grid']    = zcalc_grid
+    config['mucalc_grid']   = mucalc_grid
 
     # - - - - -  -
     # for unbinned or rebin, select SNe that are common to all
@@ -805,6 +805,8 @@ def get_hubble_diagrams(folder, args, config):
     nsn    = len(HD_list[label0])
     base   = os.path.basename(infile_list[0])
     logging.info(f"Input Hubble diagram size for {base}: {nsn}")
+
+    config['nsn'] = nsn
 
     # - - - - -
     # df['e'] = e.values or  df1 = df1.assign(e=e.values)
@@ -2084,7 +2086,7 @@ def write_HD_binned(config, path, base):
 
     keyname_row = f"{VARNAME_ROW}:"
     varlist = f"{VARNAME_ROW} {VARNAME_zHD} {VARNAME_zHEL} " \
-              f"{VARNAME_MU} {VARNAME_MUERR}"
+              f"{VARNAME_MU} {VARNAME_MUERR}   "
 
     name_list   = base[VARNAME_ROW].to_numpy()
     zHD_list    = base[VARNAME_zHD].to_numpy()
@@ -2104,11 +2106,13 @@ def write_HD_binned(config, path, base):
         syserr_list = muerr_list # anything to allow zip loop
 
     if wrflag_musim:
-        varlist += ' MUSIM'
+        varlist      += ' MUSIM'
         zcalc_grid    = config['zcalc_grid']
         mucalc_grid   = config['mucalc_grid']
 
     with open(path, "w") as f:
+
+        config['NROW_HD'] = len(name_list)
         write_HD_comments(f, config, unbinned, wrflag_syserr, False, wrflag_musim )
 
         f.write(f"VARNAMES: {varlist}\n")
@@ -2150,7 +2154,7 @@ def write_HD_unbinned(config, path, base):
 
     varlist = f"{varname_row} {VARNAME_IDSURVEY} " \
               f"{VARNAME_zHD} {VARNAME_zHEL} " \
-              f"{VARNAME_MU} {VARNAME_MUERR}"
+              f"{VARNAME_MU} {VARNAME_MUERR}    "
 
     name_list   = base[VARNAME_CID].to_numpy()
     idsurv_list = base[VARNAME_IDSURVEY].to_numpy()
@@ -2194,6 +2198,8 @@ def write_HD_unbinned(config, path, base):
     # - - - - - - -
 
     with open(path, "w") as f:
+
+        config['NROW_HD'] = len(name_list)
         write_HD_comments(f, config, unbinned, found_muerr_sys, found_pbeams, found_musim_cospar_biascor )
         f.write(f"VARNAMES: {varlist}\n")
 
@@ -2218,35 +2224,40 @@ def write_HD_unbinned(config, path, base):
 def write_HD_comments(f, config, unbinned, wrflag_syserr, wrflag_pbeams, wrflag_musim ):
 
     # Apr 2025: write rebin info is rebin options is set
-
-    f.write(f"# zHD       = redshift in CMB frame with VPEC correction\n")
-
+    
     if unbinned:
         txt_zHEL = "helio redshift (beware: no VPEC corr)"
     else:
         txt_zHEL = "zHD"
-    f.write(f"# zHEL      = {txt_zHEL} \n")
-
-    f.write(f"# MU        = distance modulus corrected for bias and " \
-            "contamination\n")
-    f.write(f"# MUERR     = stat-uncertainty on MU \n")
-
-    if wrflag_syserr:
-        f.write(f"# MUERR_SYS = sqrt(COVSYS_DIAG) for 'ALL' sys " \
-                "(diagnostic)\n")
+    
+    coldef_dict = {
+        'zHD'    : 'redshift in CMB frame with VPEC correction',
+        'zHEL'   : txt_zHEL,
+        'MU'     : 'distance modulus corrected for bias and contamination',
+        'MUERR'  : 'sqrt(MUCOV_DIAG) = stat-uncertainty on MU'
+    }
+    if wrflag_syserr: 
+        coldef_dict['MUERR_SYS'] = "sqrt(COVSYS_DIAG) for 'ALL' sys (diagnostic)"
 
     if wrflag_pbeams:
-        f.write(f"# PROB1A_BEAMS = SNIa BEAMS probability from BBC " \
-            "(diagnostic)\n")
+        coldef_dict['PROB1A_BEAMS'] = 'SNIa BEAMS probability from BBC (diagnostic)'
 
     if wrflag_musim :
-        f.write(f"# MUSIM     = mu computed with biasCor cosmology " \
-                "(diagnostic)\n")
+        coldef_dict['MUSIM'] = 'mu computed with biasCor cosmology (diagnostic)'
 
-    # write ISDATA flag as comment in HD
+    f.write(f"# COLUMN_DEFINITIONS: \n")
+    for col, comment in coldef_dict.items():
+        col += ':'
+        f.write(f"#   {col:12s}   {comment} \n")
+    
+
+    f.write(f"# \n")
+
+    NROW = config.setdefault('NROW_HD',None)
+    f.write(f"# {'NROW:':14s} {NROW}  # size of Hubble diagram\n")
+
     ISDATA = config[KEYNAME_ISDATA]
-    f.write(f"# {KEYNAME_ISDATA}: {ISDATA}   "\
-            "# flag for cosmology fitter to choose blind option\n")
+    f.write(f"# {KEYNAME_ISDATA+':':14} {ISDATA}    # -1/0/+1 -> UNKNOWN/SIM/REAL DATA \n")
 
     is_rebin  = config['nbin_x1'] > 0 and config['nbin_c'] > 0
     if is_rebin:
@@ -2435,14 +2446,6 @@ def write_covariance_npz(path, cov):
 
     # Feb 4 2026: no longer compress npz output because wfit C code can't read it
     np.savez(path_no_ext, **npz_arg_dict)
-
-    # xxxxxxx mark delete: wfit C code can no longer read compressed npz xxxxxxx
-    #np.savez_compressed(
-    #    path_no_ext,
-    #    nsn = [len(cov)],
-    #    cov = cov[np.triu_indices_from(cov)].astype(np.float32),
-    #    allow_pickle = False )
-    # xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
     t_write = time.time() - t0
     return t_write
@@ -2713,28 +2716,6 @@ def get_version_photomety(BBC_DIR, config):
             version_phot_dict[key] = item
 
     return version_phot_dict
-
-    # xxxxxx mark delete below Nov 28 2026 xxxxx
-    #
-    #base_fitopt_file = 'FITOPT000_MUOPT000.FITRES.gz'
-    #FF               = f"{BBC_DIR}/{base_fitopt_file}"
-    #with gzip.open(FF,"r") as f:
-    #    line_list = f.readlines()
-    #for line in line_list:
-    #    line  = line.decode('utf-8')
-    #    wdlist = line.split()
-    #    if key_version_phot in line:
-    #        if len(wdlist) < 3:
-    #            sys.exit(f"\n ERROR: missing argument for '{line.rstrip()}' \n" \
-    #                     f"\t in BBC output file \n\t {FF}") 
-    #        key = wdlist[1].replace(':','')
-    #        val = wdlist[2]
-    #        version_phot_dict[key] = val
-    #
-    #    if 'SNANA_VERSION' in line: break
-    #return version_phot_dict
-    #
-    # xxxxxxx end mark xxxxxxxx
 
 def get_cospar_sim(hd_header_info):
 

@@ -59,26 +59,28 @@ typedef struct {
 DETCOR_MAP_DEF DETCOR_SEDMODEL ; // Nov 24 2026 RK 
 DETCOR_MJD_DEF DETCOR_MJD_TABLE ; // property vs. MJD from MJD_FILE (Nov 2026)
 
+/* Nov 30 2026: all functions below work on the globals DETCOR_SEDMODEL (map) and
+ * DETCOR_MJD_TABLE (property vs. MJD); no map/table pointer is passed. */
+
 /* Read long-format map file into *map (allocates). Aborts via errmsg on any problem. */
-void   READ_DETCOR_MAP(char *fileName, DETCOR_MAP_DEF *map,
-                       char *column_name, char *ratio_name);
-void   free_detcor_map(DETCOR_MAP_DEF *map);
+void   READ_DETCOR_MAP(char *fileName, char *column_name, char *ratio_name);
+void   free_detcor_map(void);
 
 /* Read property-vs-MJD file into *tab (allocates); free with free_detcor_mjd. */
-void   READ_DETCOR_MJD(char *fileName, DETCOR_MJD_DEF *tab, char *column_name);
-void   free_detcor_mjd(DETCOR_MJD_DEF *tab);
+void   READ_DETCOR_MJD(char *fileName, char *column_name);
+void   free_detcor_mjd(void);
 
 /* Property value at mjd (linear interp); aborts if mjd outside table range. */
-double GET_DETCOR_PROP(DETCOR_MJD_DEF *tab, double mjd);
+double GET_DETCOR_PROP(double mjd);
 
 /* R(wave; prop) at one wavelength [A]; 1 outside the map's WAVE range. */
-double interp_detcor_ratio(DETCOR_MAP_DEF *map, double prop, double wave_A);
+double interp_detcor_ratio(double prop, double wave_A);
 
 /* R(WAVE[iw]; prop) for all map wavelengths -> ratio_out[NWAVE]. */
-void   GET_DETCOR_RATIO(DETCOR_MAP_DEF *map, double prop, double *ratio_out);
+void   GET_DETCOR_RATIO(double prop, double *ratio_out);
 
 /* trans_detcor[i] = trans_nom[i] * R(lam[i]; prop), for any filter grid. */
-void   apply_detcor_to_filter(DETCOR_MAP_DEF *map, double prop, int NLAM,
+void   apply_detcor_to_filter(double prop, int NLAM,
                               double *lam_A, double *trans_nom, double *trans_detcor);
 
 #endif

@@ -212,9 +212,11 @@ int init_genmag_SALT2(char *MODEL_VERSION, char *MODEL_EXTRAP_LATETIME,
   init_NEGFLAM_SEDMODEL(OPTMASK);
 
   DO_WAVECOR_SALT2  = ( OPTMASK & GENMODEL_MSKOPT_SALT2_WAVECOR); // Sep 2026
+  DO_DETCOR_SALT2   = ( OPTMASK & GENMODEL_MSKOPT_SALT2_DETCOR); // Nov 2026
   DEBUG_SALT2       = ( OPTMASK & GENMODEL_MSKOPT_SALT2_DEBUG );
 
   printf("\t DO_WAVECOR_SALT2 = %d \n", DO_WAVECOR_SALT2 ) ; fflush(stdout);
+  printf("\t DO_DETCOR_SALT2 = %d \n", DO_DETCOR_SALT2 ) ; fflush(stdout);
 
   // summarize filter info
   filtdump_SEDMODEL();
@@ -2163,12 +2165,6 @@ void genmag_SALT2(
   meanlam_rest = meanlam_obs/z1 ;
   wavecor      = 0.0;
   
-
-  // mark delete xyz
-  // Sep 5 2026: R.Purohit  moved just below together with wavecor
-  //  if ( DO_WAVECOR_SALT2 ) 
-  //  { get_ZP_MODEL_SEDMODEL(ifilt, wavecor, &ZP_MODEL ); }  // return ZP_MODEL
-
   // make sure filter-lambda range is valid
   checkLamRange_SEDMODEL(ifilt,z,fnam);
 
@@ -2183,6 +2179,16 @@ void genmag_SALT2(
     if ( DO_WAVECOR_SALT2 )  { 
       wavecor = wavecor_list[epobs]; 
       get_ZP_MODEL_SEDMODEL(ifilt, wavecor, &ZP_MODEL); // per-epoch ZP_MODEL
+      // get_ZP_MODEL_WAVECOR_SEDMODEL(ifilt, wavecor, &ZP_MODEL); 
+    }
+    
+    if (DO_DETCOR_SALT2) {
+      // need MJD 
+      // get property (ice thickness) = GET_DETCOR_PROP(MJD)
+      // get ratio vs wavelength = GET_DETCOR_RATIO(double prop, double *ratio_out) 
+      // where RATIO = trans (prop) / trans (prop=0)
+      // 
+      // get_ZP_MODEL_DETCOR_SEDMODEL(ifilt, detcor(prop), &ZP_MODEL); // per-epoch ZP_MODEL
     }
 
     Tobs    = Tobs_list[epobs];

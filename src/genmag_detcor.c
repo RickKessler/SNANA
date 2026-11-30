@@ -75,8 +75,7 @@ static int exact_index_detcor(double val, int N, double *list) {
 }
 
 // ======================================================
-void READ_DETCOR_MAP(char *fileName, DETCOR_MAP_DEF *map,
-		     char *column_name, char *ratio_name) {
+void READ_DETCOR_MAP(char *fileName, char *column_name, char *ratio_name) {
 
   // PURPOSE:
   //   Load a LONG-format detcor map from disk into memory, so every later
@@ -89,7 +88,6 @@ void READ_DETCOR_MAP(char *fileName, DETCOR_MAP_DEF *map,
   //                    ROW: 1 4800.00 0.0 1.000000 ...
   //                 One row per (WAVE, property) pair; rows in any order,
   //                 but together they must fill a complete grid.
-  //   *map        : structure to load with contents of fileName
   //   column_name : name of property column; e.g., "ICE_THICKNESS"
   //   ratio_name  : name of ratio column to use; e.g., "RATIO_MODEL1"
   //
@@ -110,12 +108,15 @@ void READ_DETCOR_MAP(char *fileName, DETCOR_MAP_DEF *map,
   //
   // Release memory with free_detcor_map(map).
 
+  // Nov 30 2026 : No map arg; uses global DETCOR_SEDMODEL 
+
   int    NROW, NROW_READ, NWAVE, NPROP, IFILETYPE, irow, iw, ip ;
   int    OPT_VARDEF = 2 ;  // abort if column is missing
   double *wave_row, *prop_row, *ratio_row, *uniq ;
   char   **filled ;
   char   TBLNAME[] = "DETCOR" ;
   char   fnam[]    = "READ_DETCOR_MAP" ;
+  DETCOR_MAP_DEF *map = &DETCOR_SEDMODEL ;  // global map 
 
   // ------------ BEGIN -------------
 
@@ -222,21 +223,20 @@ void READ_DETCOR_MAP(char *fileName, DETCOR_MAP_DEF *map,
 
 
 // ======================================================
-void free_detcor_map(DETCOR_MAP_DEF *map) {
+void free_detcor_map(void) {
 
   // PURPOSE:
   //   Release the memory READ_DETCOR_MAP allocated, so a map can be
   //   re-read or discarded without leaking.
   //
-  // INPUTS:
-  //   map : a map previously filled by READ_DETCOR_MAP
-  //
+  //  
   // OUTPUTS:
   //   map : WAVE, every RATIO[ip] array and the name strings freed; the
   //         whole struct is then zeroed (NWAVE = NPROP = 0, pointers NULL),
   //         so it is safe to pass to READ_DETCOR_MAP again.
 
   int ip;
+  DETCOR_MAP_DEF *map = &DETCOR_SEDMODEL ;  // global map    
   free(map->WAVE);
   for(ip=0; ip < map->NPROP; ip++ ) { free(map->RATIO[ip]); }
   free(map->COLUMN_NAME);
@@ -246,8 +246,7 @@ void free_detcor_map(DETCOR_MAP_DEF *map) {
 
 
 // ===================================================================
-static void weights_detcor_map(DETCOR_MAP_DEF *map, double prop,
-			       int *iprop, double *w) {
+static void weights_detcor_map(double prop, int *iprop, double *w) {
 
   // PURPOSE (internal helper, not in detcor_map.h):
   //   Find which two property columns bracket the requested property,
@@ -255,7 +254,6 @@ static void weights_detcor_map(DETCOR_MAP_DEF *map, double prop,
   //       R = (1-w) * RATIO[iprop] + w * RATIO[iprop+1]
   //
   // INPUTS:
-  //   map   : map filled by READ_DETCOR_MAP
   //   prop : requested property value, e.g. ice thickness [nm]. Values below PROP[0] or above
   //           PROP[NPROP-1] are clamped to that end of the map (no
   //           extrapolation).
@@ -271,6 +269,7 @@ static void weights_detcor_map(DETCOR_MAP_DEF *map, double prop,
   //   index at most NPROP-2 so that iprop+1 is always a valid column
   //   (needed when prop sits exactly on the last column).
 
+  DETCOR_MAP_DEF *map = &DETCOR_SEDMODEL ;  // global map 
   int    NPROP = map->NPROP ;
   double *PROP = map->PROP ;
   int    it ;
@@ -291,14 +290,13 @@ static void weights_detcor_map(DETCOR_MAP_DEF *map, double prop,
 
 
 // ======================================================
-double interp_detcor_ratio(DETCOR_MAP_DEF *map, double prop, double wave) {
+double interp_detcor_ratio(double prop, double wave) {
 
   // PURPOSE:
   //   Return the detcor multiplier R at one arbitrary wavelength and
   //   property. This is the basic lookup the other functions build on.
   //
   // INPUTS:
-  //   map   : map filled by READ_DETCOR_MAP
   //   prop : property value, e.g. ice thickness [nm] (clamped to the map's property range)
   //   wave  : wavelength [A]; does not need to be on the map's WAVE grid
   //
@@ -314,13 +312,14 @@ double interp_detcor_ratio(DETCOR_MAP_DEF *map, double prop, double wave) {
   //      interp_1DFUN -> R0 (lower column), R1 (upper column).
   //   3. Returns (1-w)*R0 + w*R1. A single-property map returns R0.
 
+  DETCOR_MAP_DEF *map = &DETCOR_SEDMODEL ;  // global map
   int    NWAVE = map->NWAVE, it ;
   double w, R0, R1 ;
   char   fnam[] = "interp_detcor_ratio" ;
 
   if ( wave < map->WAVE[0] || wave > map->WAVE[NWAVE-1] ) { return 1.0 ; }
 
-  weights_detcor_map(map, prop, &it, &w);
+  weights_detcor_map(prop, &it, &w);
   R0 = interp_1DFUN(OPT_INTERP_LINEAR, wave, NWAVE, map->WAVE,
 		    map->RATIO[it], fnam);
   if ( map->NPROP == 1 ) { return R0 ; }
@@ -332,7 +331,7 @@ double interp_detcor_ratio(DETCOR_MAP_DEF *map, double prop, double wave) {
 
 
 // ======================================================
-void GET_DETCOR_RATIO(DETCOR_MAP_DEF *map, double prop, double *ratio_out) {
+void GET_DETCOR_RATIO(double prop, double *ratio_out) {
 
   // PURPOSE:
   //   Return the whole multiplier curve R(lambda) for one property, on
@@ -340,7 +339,6 @@ void GET_DETCOR_RATIO(DETCOR_MAP_DEF *map, double prop, double *ratio_out) {
   //   interpolation) and is what the test compares against handshaker.
   //
   // INPUTS:
-  //   map       : map filled by READ_DETCOR_MAP
   //   prop     : property value, e.g. ice thickness [nm] (clamped to the map's property range)
   //
   // OUTPUTS:
@@ -353,10 +351,11 @@ void GET_DETCOR_RATIO(DETCOR_MAP_DEF *map, double prop, double *ratio_out) {
   //   (1-w)*RATIO[it][iw] + w*RATIO[it+1][iw]. A single-property map
   //   uses the same column for both.
 
+  DETCOR_MAP_DEF *map = &DETCOR_SEDMODEL ;  // global map 
   int    it, it1, iw ;
   double w ;
 
-  weights_detcor_map(map, prop, &it, &w);
+  weights_detcor_map(prop, &it, &w);
   it1 = ( map->NPROP > 1 ) ? it+1 : it ;
   for(iw=0; iw < map->NWAVE; iw++ )
     { ratio_out[iw] = (1.0-w)*map->RATIO[it][iw] + w*map->RATIO[it1][iw]; }
@@ -365,8 +364,7 @@ void GET_DETCOR_RATIO(DETCOR_MAP_DEF *map, double prop, double *ratio_out) {
 
 
 // ======================================================
-void apply_detcor_to_filter(DETCOR_MAP_DEF *map, double prop, int NLAM,
-			    double *lam, double *trans_nom, double *trans_detcor) {
+void apply_detcor_to_filter(double prop, int NLAM, double *lam, double *trans_nom, double *trans_detcor) {
 
   // PURPOSE:
   //   Make the detector-corrected version of a filter. This is the end product:
@@ -374,7 +372,6 @@ void apply_detcor_to_filter(DETCOR_MAP_DEF *map, double prop, int NLAM,
   //   observation with this detcor property.
   //
   // INPUTS:
-  //   map       : map filled by READ_DETCOR_MAP
   //   prop     : property value, e.g. ice thickness [nm] (clamped to the map's property range)
   //   NLAM      : number of points in the filter
   //   lam       : [NLAM] filter wavelengths [A]; any grid, it does not need
@@ -392,12 +389,12 @@ void apply_detcor_to_filter(DETCOR_MAP_DEF *map, double prop, int NLAM,
 
   int ilam;
   for(ilam=0; ilam < NLAM; ilam++ )
-    { trans_detcor[ilam] = trans_nom[ilam] * interp_detcor_ratio(map, prop, lam[ilam]); }
+    { trans_detcor[ilam] = trans_nom[ilam] * interp_detcor_ratio(prop, lam[ilam]); }
 }
 
 
 // ======================================================
-void READ_DETCOR_MJD(char *fileName, DETCOR_MJD_DEF *tab, char *column_name) {
+void READ_DETCOR_MJD(char *fileName, char *column_name) {
 
   // PURPOSE:
   //   Load the property-vs-MJD history (e.g., ice thickness vs. MJD) used
@@ -409,7 +406,6 @@ void READ_DETCOR_MJD(char *fileName, DETCOR_MJD_DEF *tab, char *column_name) {
   //                    VARNAMES: ROW MJD ICE_THICKNESS
   //                    ROW: 1 61000.00000 0.0
   //                 MJD must be strictly ascending.
-  //   *tab        : structure to load
   //   column_name : name of property column; same name as in the map
   //                 file, e.g., "ICE_THICKNESS"
   //
@@ -422,6 +418,7 @@ void READ_DETCOR_MJD(char *fileName, DETCOR_MJD_DEF *tab, char *column_name) {
   double PMIN, PMAX ;
   char   TBLNAME[] = "DETCOR_MJD" ;
   char   fnam[]    = "READ_DETCOR_MJD" ;
+  DETCOR_MJD_DEF *tab = &DETCOR_MJD_TABLE ;  // global table   
 
   // ------------ BEGIN -------------
 
@@ -480,8 +477,10 @@ void READ_DETCOR_MJD(char *fileName, DETCOR_MJD_DEF *tab, char *column_name) {
 
 
 // ======================================================
-void free_detcor_mjd(DETCOR_MJD_DEF *tab) {
-  // Release memory from READ_DETCOR_MJD and zero the struct.
+void free_detcor_mjd(void) {
+ // Release memory from READ_DETCOR_MJD and zero the struct.
+  
+  DETCOR_MJD_DEF *tab = &DETCOR_MJD_TABLE ;
   free(tab->MJD);
   free(tab->PROP);
   free(tab->COLUMN_NAME);
@@ -490,7 +489,7 @@ void free_detcor_mjd(DETCOR_MJD_DEF *tab) {
 
 
 // ======================================================
-double GET_DETCOR_PROP(DETCOR_MJD_DEF *tab, double mjd) {
+double GET_DETCOR_PROP(double mjd) {
 
   // PURPOSE:
   //   Return the detcor property (e.g. ice thickness) at this MJD by
@@ -498,6 +497,7 @@ double GET_DETCOR_PROP(DETCOR_MJD_DEF *tab, double mjd) {
   //   Aborts if mjd is outside the table's MJD range: the MJD file must
   //   cover every observation.
 
+  DETCOR_MJD_DEF *tab = &DETCOR_MJD_TABLE ;  // global table  
   int    N = tab->NMJD, lo, hi, mid ;
   double *MJD = tab->MJD, w ;
   char   fnam[] = "GET_DETCOR_PROP" ;

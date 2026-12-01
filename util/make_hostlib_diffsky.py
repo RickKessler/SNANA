@@ -39,7 +39,13 @@
 #   redshift cut to be first on the list.
 #   If redshift cut is applied, use memory-efficient cat_out.with_redshift_range()
 #   while other cuts use .filter mask.
-#   
+#
+# Dec 01 2026 J.Tweddle
+#   replace_col_logmass: replace the placeholder (logsm_obs - 0.2 + 0.2z) with the
+#   surviving stellar mass computed from each galaxy's Diffstar+Diffmah SFH and
+#   dsps surviving_mstar (Kroupa). logsfr_obs is now computed BEFORE logsm_obs is
+#   replaced, since diffsky logssfr_obs is SFR per mass FORMED.
+#
 # ===================================================================
 
 import os, argparse, logging, shutil, datetime, time, glob, random
@@ -102,6 +108,11 @@ VARNAME_LOGSFR   = 'logsfr_obs'
 VARNAME_LOGSSFR  = 'logssfr_obs'
 VARNAME_LOGMASS  = 'logsm_obs'
 VARNAME_LOGMASS_INTEGRATED  = 'logsm_obs'  # includes all m_stellar, even old SN that are gone
+
+# SFH integration for surviving mass (replace_col_logmass)
+SFH_NTGRID = 1000     # time-grid points from SFH_TMIN to t(z=0)
+SFH_TMIN   = 0.01     # Gyr; first time-grid point
+SFH_BATCH  = 20000    # galaxies per SFH call (fixed size -> one JAX compile)
 
 DIFFSKY_ANGLE_UNIT   = 'RADIANS'  # if rad, then internally convert to degrees
 DIFFSKY_ANGLE_PREFIX = "psi"
@@ -944,19 +955,21 @@ def add_col_pd(df_cat, config):
 
     t0 = time.time()
 
-    if VARNAME_LOGMASS == VARNAME_LOGMASS_INTEGRATED:
-        df_cat = replace_col_logmass(df_cat, config)
-        print_proc_time(t0, "REPLACE_COL_LOGMASS", None)
-
-    # - - - - - 
-    # logsfr = logssfr + logmass
+    # - - - - -
+    # logsfr = logssfr + logmass. Must be done before logsm_obs is replaced
+    # with surviving mass, because diffsky logssfr_obs = SFR / mass FORMED.
     colnames = list(df_cat)
-    
+
     logging.info("  Append logsfr_obs = logssfr_obs + logsm_obs")
 
     if VARNAME_LOGSSFR in colnames and VARNAME_LOGMASS in colnames:
         df_cat[VARNAME_LOGSFR] = df_cat[VARNAME_LOGSSFR] + df_cat[VARNAME_LOGMASS]
         print_proc_time(t0, "ADDCOL_LOGSFR", None)
+
+    t0 = time.time()
+    if VARNAME_LOGMASS == VARNAME_LOGMASS_INTEGRATED and VARNAME_LOGMASS in colnames:
+        df_cat = replace_col_logmass(df_cat, config)
+        print_proc_time(t0, "REPLACE_COL_LOGMASS", None)
 
 
     # RK - Jul 14 2026 - define wrapper to add mag errors
@@ -978,14 +991,98 @@ def replace_col_logmass(df_cat, config):
     # Eventually diffsky team plans to add a surviving mass column,
     # so this method is hopefully only temporary.
     
-    logging.info(f"  Replace {VARNAME_LOGMASS} with surviving mass")    
+    # Dec 01 2026 J.Tweddle: compute surviving mass from the diffsky SFH:
+    #  + rebuild in-situ SFR(t) with diffstar.calc_sfh_galpop from the stored
+    #    Diffstar + Diffmah params, in the mock's own cosmology
+    #  + M_form,in-situ = int_0^t_obs SFR dt
+    #    M_surv,in-situ = int_0^t_obs SFR(t) f_surv(t_obs - t) dt,
+    #    f_surv = dsps surviving_mstar with KROUPA_PARAMS (the mock's SSP IMF)
 
-    # Note for Jack and Claude: replace dumb hack with correct code
-    # Put imports here instead of at top of file.
+    logging.info(f"  Replace {VARNAME_LOGMASS} with surviving mass")
 
-    df_cat[VARNAME_LOGMASS] = df_cat[VARNAME_LOGMASS] - 0.2 + df_cat[VARNAME_REDSHIFT]*.2
-    
+    from diffstar import calc_sfh_galpop, DiffstarParams
+    from diffmah  import DEFAULT_MAH_PARAMS
+    from dsps.cosmology import flat_wcdm
+    from dsps.imf.surviving_mstar import surviving_mstar, KROUPA_PARAMS
+
+    varlist_diffstar, varlist_diffmah = get_sfh_param_names()
+
+    # cosmology from the catalog (stored in convert_galaxy_cat_to_pandas)
+    cosmo = config['diffsky_cosmology']
+    cp    = flat_wcdm.CosmoParams(Om0 = cosmo.Om0,
+                                  w0  = getattr(cosmo, 'w0', -1.0),
+                                  wa  = getattr(cosmo, 'wa',  0.0),
+                                  h   = cosmo.H0.value / 100.0)
+    t0_gyr = float(flat_wcdm.age_at_z0(*cp))
+    lgt0   = np.log10(t0_gyr)
+    fb     = cosmo.Ob0 / cosmo.Om0
+    tarr   = np.linspace(SFH_TMIN, t0_gyr, SFH_NTGRID)
+    dt     = np.diff(tarr)
+
+    zarr   = df_cat[VARNAME_REDSHIFT].to_numpy(dtype=np.float64)
+    sfh_par = { v: df_cat[v].to_numpy() for v in varlist_diffstar + varlist_diffmah }
+
+    n_gal  = len(df_cat)
+    dlogsm = np.full(n_gal, np.nan)  # log10(M_surv / M_form), in-situ
+    logging.info(f"    SFH integration: {n_gal:,} galaxies, {SFH_NTGRID} time steps, " \
+                 f"t0 = {t0_gyr:.4f} Gyr, batch size {SFH_BATCH}")
+
+    def cumtrapz(y):  # cumulative trapezoid integral of y(tarr) along axis 1
+        c = np.cumsum(0.5 * (y[:, 1:] + y[:, :-1]) * dt, axis=1)
+        return np.concatenate([np.zeros((len(y), 1)), c], axis=1)
+
+    for i0 in range(0, n_gal, SFH_BATCH):
+        idx = np.arange(i0, min(i0 + SFH_BATCH, n_gal))
+        n   = len(idx)
+        # pad to fixed batch size so that JAX compiles only once
+        pad = np.concatenate([idx, np.full(SFH_BATCH - n, idx[0])]) if n < SFH_BATCH else idx
+        sfh_params = DiffstarParams(*[sfh_par[v][pad] for v in varlist_diffstar])
+        mah_params = DEFAULT_MAH_PARAMS._make([sfh_par[v][pad] for v in varlist_diffmah])
+        sfh = np.asarray(calc_sfh_galpop(sfh_params, mah_params, tarr, lgt0=lgt0, fb=fb),
+                         dtype=np.float64)[:n]
+        sfh = np.clip(sfh, 0.0, None)   # Msun/yr
+
+        # age of universe at each galaxy's redshift [Gyr]; evaluated per batch
+        # because age_at_z needs ~16 kB per galaxy (~33 GB for 2M galaxies at once)
+        to = np.asarray(flat_wcdm.age_at_z(zarr[pad], *cp), dtype=np.float64)[:n]
+        # stellar age at t_obs for stars formed at tarr; clip to >= 1e5 yr
+        # (only the grid point straddling t_obs is affected; f_surv ~ 0.995 there)
+        lg_age_yr = np.log10(np.clip(to[:, None] - tarr[None, :], 1e-4, None) * 1e9)
+        fsurv = np.asarray(surviving_mstar(lg_age_yr, **KROUPA_PARAMS), dtype=np.float64)
+
+        m_cum = cumtrapz(sfh)          # mass formed by t       [1e9 Msun]
+        s_cum = cumtrapz(sfh * fsurv)  # mass surviving at t_obs [1e9 Msun]
+
+        # evaluate both at t_obs by linear interpolation on the grid
+        j    = np.clip(np.searchsorted(tarr, to) - 1, 0, SFH_NTGRID - 2)
+        f    = (to - tarr[j]) / (tarr[j + 1] - tarr[j])
+        rows = np.arange(n)
+        m_obs = m_cum[rows, j] * (1 - f) + m_cum[rows, j + 1] * f
+        s_obs = s_cum[rows, j] * (1 - f) + s_cum[rows, j + 1] * f
+        with np.errstate(divide='ignore', invalid='ignore'):
+            dlogsm[idx] = np.where((m_obs > 0) & (s_obs > 0), np.log10(s_obs / m_obs), np.nan)
+
+    n_bad = int(np.sum(~np.isfinite(dlogsm)))
+    if n_bad > 0:
+        logging.warning(f"    {n_bad:,} galaxies with no in-situ SFH: keep {VARNAME_LOGMASS} = formed mass")
+    dlogsm = np.where(np.isfinite(dlogsm), dlogsm, 0.0)
+
+    logging.info(f"    log10(M_surv/M_form): median {np.median(dlogsm):.3f}, " \
+                 f"5-95% range [{np.percentile(dlogsm, 5):.3f}, {np.percentile(dlogsm, 95):.3f}]")
+
+    df_cat[VARNAME_LOGMASS] = df_cat[VARNAME_LOGMASS] + dlogsm
+
+    # drop SFH param columns that were selected only for this calculation
+    df_cat = df_cat.drop(columns=config.get('sfh_param_cols_temp', []))
+
     return df_cat
+
+def get_sfh_param_names():
+    # Return lists of Diffstar and Diffmah parameter column names in the
+    # diffsky catalog, as defined by the installed diffstar/diffmah versions.
+    from diffstar import DEFAULT_DIFFSTAR_PARAMS
+    from diffmah  import DEFAULT_MAH_PARAMS
+    return list(DEFAULT_DIFFSTAR_PARAMS._fields), list(DEFAULT_MAH_PARAMS._fields)
 
 def add_col_field(df_cat, config):
     # Be aware this only works for a single cone
@@ -1733,9 +1830,20 @@ def convert_galaxy_cat_to_pandas(galaxy_cat, config):
             cat_var_list.append('gal_id')
         logging.info(f"  (OVERRIDE_FILE mode: exclude override vars from HDF5 select, adding gal_id for join)")
 
-    # exclude some columns from final cat_var_list 
+    # exclude some columns from final cat_var_list
     cat_var_list = [v for v in cat_var_list if v not in exclude_var_list ]
-    
+
+    # Dec 01 2026 JT: if logsm_obs will be replaced by surviving mass (replace_col_logmass),
+    # temporarily select the Diffstar+Diffmah params and store the catalog cosmology.
+    config['sfh_param_cols_temp'] = []
+    if VARNAME_LOGMASS == VARNAME_LOGMASS_INTEGRATED and VARNAME_LOGMASS in cat_var_list:
+        varlist_diffstar, varlist_diffmah = get_sfh_param_names()
+        sfh_cols_temp = [v for v in varlist_diffstar + varlist_diffmah if v not in cat_var_list]
+        cat_var_list += sfh_cols_temp
+        config['sfh_param_cols_temp'] = sfh_cols_temp
+        config['diffsky_cosmology']   = galaxy_cat.cosmology
+        logging.info(f"  (select SFH params for surviving mass: {sfh_cols_temp})")
+
     t0     = time.time()
     df_cat = galaxy_cat.select(cat_var_list).get_data().to_pandas()
     print_proc_time(t0, "CONVERT_TO_PANDAS", None )

@@ -216,8 +216,9 @@ int  init_genmag_SALT2(char *model_version, char *model_extrap_latetime,
 
 void genmag_SALT2(int OPTMASK, int ifilt, 
 		  double *parList_SN, double *parList_HOST, double mwebv,
-		  double z, double z_forErr, int nobs, double *Tobs_list, 
+		  double z, double z_forErr, double peakMJD, int nobs, double *Tobs_list, 
 		  double *wavecor_list,
+		  double *prop_detcor_list,
 		  double *magobs_list, double *magerr_list );
 
 int  NSURFACE_SALT2(void);

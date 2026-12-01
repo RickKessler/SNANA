@@ -5235,6 +5235,8 @@
         ,ERRTMP1, ERRTMP2  & 
         ,MUTMP, MWEBV_MODEL, RVMW, PARDUM(10)
 
+    DOUBLE PRECISION  TMP_prop_detcor, TMP_peakMJD ! these should be passed as args
+
     INTEGER  & 
          istat  & 
         ,ifilt  & 
@@ -5449,6 +5451,13 @@
        MAG_BESSELL_OBS(ifilt)  = 0.0
        AVwarp_tmp(ifilt)       = 0.0
     ENDDO
+    
+    ! Dec 1 2026 hack in dummy variables for detcor utility (only used by sim but 
+    ! need dummy args here for compilation)
+    ! These values have no impact on the fitting code
+    TMP_prop_detcor = 0.0
+    TMP_peakMJD = -9.0
+
 
 ! -------------------------------------------
 ! get MAG_REST1 = magnitude in rest frame for closest filter
@@ -5592,11 +5601,14 @@
               ! print*,' xxx Tobs, ifilt_obs, wavecor = ', sngl(Tobs), ifilt_obs, sngl(wavecor)
               CALL genmag_salt2( OPTMASK, ifilt2_obs      & 
                 , PARLIST_SN, PARLIST_HOST, MWEBV_MODEL   & 
-                , ZSN, ZZ, Nepoch, Tobs                   &  !
-                , WAVECOR                                 &  ! Aug 30 2026 
+                , ZSN, ZZ                                 &
+                , TMP_peakMJD                             &  ! dummy arg
+                , Nepoch, Tobs                            &  !
+                , WAVECOR                                 &  ! Aug 30 2026
+                , TMP_prop_detcor                         &  ! dummy arg
                 , MAG_OBS_TMP(ifilt2_obs)                 &  ! return arg
-                , MAGERR_OBS_TMP(ifilt2_obs)  ) ! return arg
-
+                , MAGERR_OBS_TMP(ifilt2_obs)  )              ! return arg
+              
            endif
         ENDDO  ! ifilt2 loop
 
@@ -16910,6 +16922,9 @@
         ,RV, AV,  PARLIST_SN(10), PARLIST_HOST(10)
 
     LOGICAL LDMP
+
+    REAL*8 TMP_prop_detcor, TMP_peakMJD
+
 ! ----------------- BEGIN -----------------
 ! 
 ! determine which of the IFILTOBS_BRACKET is closest to IFILTDEF(rest)
@@ -16976,15 +16991,17 @@
        WAVECOR = 0.0 
 
        CALL genmag_salt2( OPTMASK, IFILTOBS,  & 
-              PARLIST_SN, PARLIST_HOST, MWEBV, ZSN,ZSN,  NEP, Tobs,  & 
+              PARLIST_SN, PARLIST_HOST, MWEBV, ZSN, ZSN, TMP_peakMJD, NEP, Tobs,  & 
               WAVECOR,               &  ! dummy arg, Sep 1 2026
+              TMP_prop_detcor,       & ! dummy arg
               MAGOBS_MODEL, MAGERR )     ! return arg
 
 ! now the rest-frame
        ZSN     = 1.0E-6
        CALL genmag_salt2( OPTMASK, IFILTREST,  & 
-              PARLIST_SN, PARLIST_HOST, MWEBV, ZSN,ZSN, NEP, Trest,  & 
+              PARLIST_SN, PARLIST_HOST, MWEBV, ZSN, ZSN, TMP_peakMJD, NEP, Trest,  & 
               WAVECOR,             &     ! dummy arg, Sep 1 2026
+              TMP_prop_detcor,            & ! dummy arg
               MAGREST_MODEL, MAGERR )     ! return arg
 
        KCOR    = MAGREST_MODEL - MAGOBS_MODEL

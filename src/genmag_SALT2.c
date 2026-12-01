@@ -65,12 +65,13 @@ int init_genmag_salt2__(char *model_version, char *model_extrap,
 
 void genmag_salt2__(int *OPTMASK, int *ifilt,
 		    double *parList_SN, double *parList_HOST, double *mwebv,
-		    double *z, double *z_forErr, int *nobs, double *Tobs_list,
+		    double *z, double *z_forErr, double *peakMJD, int *nobs, double *Tobs_list,
 		    double *wavecor_list,
+		    double *prop_detcor_list, 
 		    double *magobs_list, double *magerr_list ) {
 
   genmag_SALT2(*OPTMASK, *ifilt, parList_SN, parList_HOST, *mwebv,
-	       *z, *z_forErr, *nobs, Tobs_list, wavecor_list,
+	       *z, *z_forErr, *peakMJD, *nobs, Tobs_list, wavecor_list, prop_detcor_list, 
 	       magobs_list, magerr_list );
 }
 
@@ -2057,9 +2058,11 @@ void genmag_SALT2(
 		  ,double mwebv   // (I) Galactic extinction: E(B-V)
 		  ,double z       // (I) Supernova redshift
 		  ,double z_forErr// (I) z used for error calc (Mar 2018)
+		  ,double peakMJD // (I) for time dependent corrections only (e.g Ice in roman)
 		  ,int    Nobs         // (I) number of epochs
 		  ,double *Tobs_list   // (I) list of Tobs (w.r.t peakMJD)
 		  ,double *wavecor_list    // (I) filter wavecor, A (Aug 2026)
+		  ,double *prop_detcor_list // (I) (e.g time dependent ice in roman)
 		  ,double *magobs_list  // (O) observed mag values
 		  ,double *magerr_list  // (O) model mag errors
 		  ) {

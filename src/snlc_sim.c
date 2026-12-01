@@ -29710,6 +29710,9 @@ void genmodel(
     double parList_SN[4]   = { S2x0, S2x1, S2c, S2x1 } ;
     double parList_HOST[3] = { RV, AV, logMass } ;
     double wavecor_list[2] = { 0.0, 0.0 } ;
+    double prop_detcor_list[3] = {0.0, 0.0, 0.0} ;
+    double *ptr_wavecor_list = wavecor_list ;
+    double *ptr_prop_detcor_list = prop_detcor_list ; //xxx
 
     genmag_SALT2 (
 		  OPTMASK         // (I) bit-mask options
@@ -29718,9 +29721,11 @@ void genmodel(
 		  ,parList_HOST   // (I) host params: RV, AV, logMass
 		  ,mwebv          // (I) Galactic E(B-V)
 		  ,z,z            // (I) redshift, and z used for error
+		  ,GENLC.PEAKMJD  // (I) 
 		  ,NEPFILT        // (I) number of epochs
 		  ,ptr_epoch         // (I) obs-frame time (days)
-		  ,wavecor_list      // (I) dummy arg not used for sim (Sep 1 2026)
+		  ,ptr_wavecor_list      // (I) dummy arg not used for sim (Sep 1 2026)
+		  ,ptr_prop_detcor_list  // (I) 
 		  ,ptr_genmag        // (O) mag vs. Tobs
 		  ,ptr_generr        // (O) mag-errs
 		  ) ;    

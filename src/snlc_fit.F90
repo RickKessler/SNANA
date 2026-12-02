@@ -181,7 +181,7 @@
 ! 
 ! Oct 15 2021: add IEP_CCDNUN, IEP_IMGNUM
 
-    INTEGER, PARAMETER :: MXVAR_R4=60, MXVAR_I4=12
+    INTEGER, PARAMETER :: MXVAR_R4=60, MXVAR_I4=14
 
     REAL*4  & 
          R4EP_ALL(MXFIT_DATA,MXVAR_R4)   &  !vs. absolute epoch; fixed each iter
@@ -214,6 +214,8 @@
         ,IEP_REJECT2         = 9   &  ! rejected inside Trest window (Mar 2020)
         ,IEP_DETNUM          = 10  &  ! Detector/CCD number
         ,IEP_IMGNUM          = 11  &  ! image number (e..g, EXPNUM, VISIT_ID)
+        ,IEP_REJECT_NODCHI2  = 12  &  ! IEP_REJECT  without DELCHI2 cut (for NMAX_DELCHI2_REJECT)
+        ,IEP_REJECT2_NODCHI2 = 13  &  ! IEP_REJECT2 without DELCHI2 cut (for NMAX_DELCHI2_REJECT)
 ! 
 ! for R4EP_XXX
         ,JEP_MJD              = 1  & 
@@ -267,7 +269,8 @@
         ,JEP_SIM_FLUXCAL   = 49   &  ! for LSIM_MAGOBS = T
         ,JEP_SIM_DELCHI2   = 50   &  ! chi2 from data-sim flux diff
         ,JEP_FUDGE_MAXFRAC = 51   & 
-        ,JEP_WAVECOR       = 52
+        ,JEP_WAVECOR       = 52  &
+        ,JEP_DELCHI2_NOFUDGE = 53
 
 ! EP_XXX refers to "IMJD" variables stored at end of fit.
 ! These arrays are defined to be passed for plotting.
@@ -485,6 +488,8 @@
 ! FITWIN_XXX refer to cuts on final fit parameters, and are apply to SN.
 ! Jun 2015: FITWIN_AV -> FITWIN_COLOR
 
+    INTEGER NMAX_DELCHI2_REJECT  ! I: max number of DELCHI2 outliers to reject (largest first)
+
     REAL  & 
          RESTLAMBDA_FITRANGE(2)   &  ! I: rest-frame central lambda range (A)
         ,UVLAM_EXTRAPFLUX       &  ! I: extrapolate SED model back to this lambda
@@ -694,6 +699,7 @@
          ,ALLOW_NEGFLUX_SALT2  & 
          ,STRETCH_TEMPLATE_FILE, SALT2_DICTFILE  & 
          ,DELCHI2_REJECT, SIGNOISE_REJECT, PEAKMJD_SANITY  & 
+         ,NMAX_DELCHI2_REJECT  & 
          ,FITWIN_ZPULL, FITWIN_ZPHOT  & 
          ,FITWIN_COLOR, FITWIN_SHAPE, FITWIN_MJD, FITWIN_PEAKMJD  & 
          ,FITWIN_PROB, FITWIN_PROB_ITER1  & 
@@ -1452,6 +1458,7 @@
     print*,'  '
     print*,'  SECOND-ITERATION EPOCH-REJECTION CUTS: '
     print*,'    REJECT  delchi2      > ', DELCHI2_REJECT
+    print*,'    NMAX_DELCHI2_REJECT    = ', NMAX_DELCHI2_REJECT
     print*,'    REJECT  signal/noise < ', SIGNOISE_REJECT
     print*,'    REJECT  Trest        < ', FITWIN_TREST(1)
     print*,'    REJECT  Trest        > ', FITWIN_TREST(2)
@@ -2179,6 +2186,9 @@
        ENDIF
        if ( ERRFLAG > 0 ) RETURN
     ENDIF
+
+    ! after 1st iteration, keep only the NMAX_DELCHI2_REJECT largest outliers
+    IF ( ITER==1 ) CALL APPLY_NMAX_DELCHI2_REJECT()
 
     ! transfer I4/R4EP_ALL arrays to sparse I4/R4EP_FIT arrays (Jan 25 2014)
     CALL LOAD_EPFIT()
@@ -4494,6 +4504,7 @@
          R4EP_ALL(epoch,JEP_WAVECOR)     = SNGL(wavecor)
          R4EP_ALL(epoch,JEP_MJD)         = SNGL(MJDFIT)
          R4EP_ALL(epoch,JEP_DELCHI2)     = SNGL(DELCHI2)
+         R4EP_ALL(epoch,JEP_DELCHI2_NOFUDGE) = SNGL(DELCHI2_NOFUDGE)
          FCN_FITCHI2(0)          = SNGL(chi2tot - CHI2INI)
 
          DT1 = abs(Trest)
@@ -4533,6 +4544,14 @@
               I4EP_ALL(epoch,IEP_REJECT2) = 0
               if ( LREJECT  ) I4EP_ALL(epoch,IEP_REJECT)  = 1
               if ( LREJECT2 ) I4EP_ALL(epoch,IEP_REJECT2) = 1  ! Mar 2020
+
+! reject flags without DELCHI2 cut, used by APPLY_NMAX_DELCHI2_REJECT
+              I4EP_ALL(epoch,IEP_REJECT_NODCHI2)  = 0
+              I4EP_ALL(epoch,IEP_REJECT2_NODCHI2) = 0
+              if ( REJECT_SIGNOISE .or. REJECT_TREST .or. REJECT_MJD ) &
+                   I4EP_ALL(epoch,IEP_REJECT_NODCHI2)  = 1
+              if ( REJECT_SIGNOISE .and. (.not. REJECT_TREST) ) &
+                   I4EP_ALL(epoch,IEP_REJECT2_NODCHI2) = 1
             endif
 
          endif  ! end FIRST_ITERATION
@@ -6799,6 +6818,7 @@
 
 ! set defgaults to no rejected epochs at 2nd iteration
     DELCHI2_REJECT   = 1.0E9
+    NMAX_DELCHI2_REJECT = 9999
     FITWIN_TREST(1)  = -999.0
     FITWIN_TREST(2)  = +999.0
 
@@ -7396,6 +7416,9 @@
 
       else if ( MATCH_NMLKEY('DELCHI2_REJECT', 1,i,ARGLIST) ) then
           READ(ARGLIST(1),*) DELCHI2_REJECT
+
+      else if ( MATCH_NMLKEY('NMAX_DELCHI2_REJECT', 1,i,ARGLIST) ) then
+          READ(ARGLIST(1),*) NMAX_DELCHI2_REJECT
 
       else if ( MATCH_NMLKEY('SIGNOISE_REJECT', 1,i,ARGLIST) ) then
           READ(ARGLIST(1),*) SIGNOISE_REJECT
@@ -11194,6 +11217,77 @@
 
     RETURN
   END SUBROUTINE LOAD_EPALL
+
+! ==========================================
+    SUBROUTINE APPLY_NMAX_DELCHI2_REJECT()
+
+! Created Dec 2026  (SNANA issue #1848)
+! If more than NMAX_DELCHI2_REJECT epochs fail the DELCHI2_REJECT cut,
+! reject only the NMAX_DELCHI2_REJECT epochs with the largest DELCHI2;
+! the other DELCHI2 outliers are restored (unless rejected for another
+! reason such as SIGNOISE_REJECT, Trest or MJD).
+
+    USE SNDATCOM
+    USE SNANAFIT
+    USE SNFITCOM
+    USE SNLCINP_NML
+
+    IMPLICIT NONE
+
+    INTEGER ifit, ep, k, NOUTLIER, NKEEP, EPBEST
+    INTEGER OUTLIER_EP(MXFIT_DATA)
+    LOGICAL KEEP(MXFIT_DATA), USED(MXFIT_DATA)
+    REAL    VAL, VALBEST
+
+! ------------- BEGIN ----------
+
+    IF ( NMAX_DELCHI2_REJECT >= 9999 ) RETURN
+
+! find epochs rejected by DELCHI2 cut
+    NOUTLIER = 0
+    DO ifit = 1, NFITDATA + NFITDATA_REJECT
+       ep = EPLIST_FIT(ifit)
+       IF ( ep < 1 .or. ep > MXFIT_DATA ) CYCLE
+       KEEP(ep) = .FALSE.
+       USED(ep) = .FALSE.
+       IF ( R4EP_ALL(ep,JEP_DELCHI2_NOFUDGE) > DELCHI2_REJECT ) THEN
+          NOUTLIER = NOUTLIER + 1
+          OUTLIER_EP(NOUTLIER) = ep
+       ENDIF
+    ENDDO
+
+    IF ( NOUTLIER <= NMAX_DELCHI2_REJECT ) RETURN
+
+! select the NMAX largest outliers (selection; NMAX < NOUTLIER here)
+    NKEEP = MAX(NMAX_DELCHI2_REJECT,0)
+    DO k = 1, NKEEP
+       VALBEST = -1.0E30
+       EPBEST  = 0
+       DO ifit = 1, NOUTLIER
+          ep  = OUTLIER_EP(ifit)
+          VAL = R4EP_ALL(ep,JEP_DELCHI2_NOFUDGE)
+          IF ( .NOT. USED(ep) .and. VAL > VALBEST ) THEN
+             VALBEST = VAL
+             EPBEST  = ep
+          ENDIF
+       ENDDO
+       IF ( EPBEST > 0 ) THEN
+          USED(EPBEST) = .TRUE.
+          KEEP(EPBEST) = .TRUE.
+       ENDIF
+    ENDDO
+
+! restore the other outliers
+    DO ifit = 1, NOUTLIER
+       ep = OUTLIER_EP(ifit)
+       IF ( .NOT. KEEP(ep) ) THEN
+          I4EP_ALL(ep,IEP_REJECT)  = I4EP_ALL(ep,IEP_REJECT_NODCHI2)
+          I4EP_ALL(ep,IEP_REJECT2) = I4EP_ALL(ep,IEP_REJECT2_NODCHI2)
+       ENDIF
+    ENDDO
+
+    RETURN
+  END SUBROUTINE APPLY_NMAX_DELCHI2_REJECT
 
 ! ==========================================
     SUBROUTINE LOAD_EPFIT()

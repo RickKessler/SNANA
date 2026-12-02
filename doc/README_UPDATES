@@ -24467,6 +24467,13 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
      + new sim-input key SIMLIB_TGAPMIN_SEASON (for ATLAS)
      + fix #1837, #1839
 
+    snlc_fit.F90
+     + [Claude]: new &FITINP input NMAX_DELCHI2_REJECT (default=9999) = max number of
+       DELCHI2_REJECT outliers to reject after 1st iteration. If 1, reject only
+       the largest outlier exceeding DELCHI2_REJECT; if 2, reject the top two, etc.
+       Epochs rejected by other cuts (SIGNOISE, Trest, MJD) are unaffected.
+       Original motivation is for LSST-DP2. See issue #1848.
+
     kcor.c
       + new input ADDCOL_MAGSYN (=1 by defalt, but set to 0 to suppress for saltshaker)
         Input can be in config input file, or command line.

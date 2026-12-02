@@ -30,7 +30,7 @@
  *   READ_DETCOR_MAP          read map file into an DETCOR_MAP_DEF (call once):
  *   GET_DETCOR_RATIO         R at every map wavelength for one property value
  *   READ_DETCOR_MJD          read property-vs-MJD file (call once)
- *   GET_DETCOR_PROP          property value at one MJD (linear interp)
+ *   GET_PROP_DETCOR          property value at N MJDs (linear interp)
  *
  * local utility functions:
  *   free_detcor_map          release the memory READ_DETCOR_MAP allocated
@@ -399,8 +399,8 @@ void READ_DETCOR_MJD(char *fileName, char *column_name) {
   // PURPOSE:
   //   Load the property-vs-MJD history (e.g., ice thickness vs. MJD) used
   //   to pick the detcor property value for each observation.
-  //   Call once; then GET_DETCOR_PROP(tab, mjd) for each observation.
-  //
+  //   Call once
+  // 
   // INPUTS:
   //   fileName    : SNANA text table, e.g.
   //                    VARNAMES: ROW MJD ICE_THICKNESS
@@ -489,35 +489,47 @@ void free_detcor_mjd(void) {
 
 
 // ======================================================
-double GET_DETCOR_PROP(double mjd) {
+void GET_PROP_DETCOR(int N, double *MJD_list, double *prop_list) {
 
+  // Dec 2 2026: replaces GET_DETCOR_PROP(mjd).
   // PURPOSE:
-  //   Return the detcor property (e.g. ice thickness) at this MJD by
-  //   linear interpolation of the table from READ_DETCOR_MJD.
-  //   Aborts if mjd is outside the table's MJD range: the MJD file must
-  //   cover every observation.
+  //   Return the detcor property (e.g. ice thickness) at each of N MJDs
+  //   by linear interpolation of the table from READ_DETCOR_MJD
+  //   (global DETCOR_MJD_TABLE).
+  //   Aborts if any MJD is outside the table's MJD range: the MJD file
+  //   must cover every observation.
+  //
+  // Inputs : N, MJD_list[N]
+  // Output : prop_list[N] (caller-allocated, size >= N)
 
-  DETCOR_MJD_DEF *tab = &DETCOR_MJD_TABLE ;  // global table  
-  int    N = tab->NMJD, lo, hi, mid ;
-  double *MJD = tab->MJD, w ;
-  char   fnam[] = "GET_DETCOR_PROP" ;
+  DETCOR_MJD_DEF *tab = &DETCOR_MJD_TABLE ;  // global table
+  int    NMJD = tab->NMJD, i, lo, hi, mid ;
+  double *MJD = tab->MJD, mjd, w ;
+  char   fnam[] = "GET_PROP_DETCOR" ;
 
-  if ( mjd < MJD[0] || mjd > MJD[N-1] ) {
-    snprintf(c1err, sizeof(c1err),
-	     "MJD=%.4f outside DETCOR MJD-file range %.4f to %.4f",
-	     mjd, MJD[0], MJD[N-1]);
-    snprintf(c2err, sizeof(c2err), "Extend MJD range of %.*s", MXCHAR_MSGERR-4, tab->FILENAME);
-    errmsg(SEV_FATAL, 0, fnam, c1err, c2err);
+  for(i=0; i < N; i++ ) {
+
+    mjd = MJD_list[i] ;
+
+    if ( mjd < MJD[0] || mjd > MJD[NMJD-1] ) {
+      snprintf(c1err, sizeof(c1err),
+	       "MJD=%.4f outside DETCOR MJD-file range %.4f to %.4f",
+	       mjd, MJD[0], MJD[NMJD-1]);
+      snprintf(c2err, sizeof(c2err), "Extend MJD range of %.*s", MXCHAR_MSGERR-4, tab->FILENAME);
+      errmsg(SEV_FATAL, 0, fnam, c1err, c2err);
+    }
+
+    // find lo such that MJD[lo] <= mjd <= MJD[lo+1]
+    lo = 0;  hi = NMJD-1 ;
+    while ( hi - lo > 1 ) {
+      mid = (lo + hi) / 2 ;
+      if ( MJD[mid] <= mjd ) { lo = mid; } else { hi = mid; }
+    }
+
+    w = (mjd - MJD[lo]) / (MJD[hi] - MJD[lo]) ;
+    prop_list[i] = (1.0-w)*tab->PROP[lo] + w*tab->PROP[hi] ;
   }
 
-  // find lo such that MJD[lo] <= mjd <= MJD[lo+1]
-  lo = 0;  hi = N-1 ;
-  while ( hi - lo > 1 ) {
-    mid = (lo + hi) / 2 ;
-    if ( MJD[mid] <= mjd ) { lo = mid; } else { hi = mid; }
-  }
+  return ;
 
-  w = (mjd - MJD[lo]) / (MJD[hi] - MJD[lo]) ;
-  return (1.0-w)*tab->PROP[lo] + w*tab->PROP[hi] ;
-
-} // end GET_DETCOR_PROP
+} // end GET_PROP_DETCOR

@@ -3737,7 +3737,7 @@ void PREP_DETCOR_SEDMODEL(char *DETCOR_FILE, char *COLUMN_NAME, char *RATIO_NAME
 
   fflush(stdout);
 
-  debugexit(fnam); // xxx REMOVE when per-epoch DETCOR is applied in genmag
+  //debugexit(fnam); // xxx REMOVE when per-epoch DETCOR is applied in genmag
   //.xyz
 
   return;

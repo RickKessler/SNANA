@@ -217,8 +217,6 @@
 #include "sntools_cosmology.h"
 #include "sntools_table.h"
 
-// xxx mark delete 10.19.2026  #include "sntools_npz.h"
-
 // ======== global params ==========
 
 #define MXSN 100000 // max number of SN to read & fit
@@ -311,7 +309,6 @@ struct INPUTS {
   
   char **mucov_file ;  // input cov matrix(es); e.g., produced by create_cov
   int    NMUCOV ; // 1 or 2 cov matrices; 2 for HDIBC method
-  // xxx mark char   mucov_factorized_file[MXCHAR_FILENAME]; // Sep 2026: D+U U^T product
   char   mucovtot_factorized_file[MXCHAR_FILENAME]; // Sep 2026: D+U U^T product
   
   char label_cospar[40]  ;   // string label for cospar file.
@@ -3225,26 +3222,6 @@ void set_stepsizes(void) {
   if ( INPUTS.dofit_w0wa ) 
     { print_and_check_grid(varname_wa, INPUTS.wa_min, INPUTS.wa_max, INPUTS.wa_steps, INPUTS.wa_stepsize); }
 
-  /* xxxxxx mark delete Mar 3 2026 xxxxxxxx
-  printf("  %s_min: %6.2f   %s_max: %6.2f  %5i steps of size %8.5f\n",
-	 varname_w, INPUTS.w0_min,
-	 varname_w, INPUTS.w0_max, 
-	 INPUTS.w0_steps, INPUTS.w0_stepsize);
-  
-  if( INPUTS.dofit_w0wa ){
-    printf("  %s_min: %6.2f   %s_max: %6.2f  %5i steps of size %8.5f\n",
-	   varname_wa, INPUTS.wa_min,
-	   varname_wa, INPUTS.wa_max,
-	   INPUTS.wa_steps, INPUTS.wa_stepsize);
-  }
-
-  printf("  %s_min: %6.2f   %s_max: %6.2f  %5i steps of size %8.5f\n",
-	 varname_omm, INPUTS.omm_min,
-	 varname_omm, INPUTS.omm_max,
-	 INPUTS.omm_steps, INPUTS.omm_stepsize);
-  xxxxxxx end mar xxxxxx */
-
-
   printf("   ------------------------------------\n");
 
 
@@ -3329,13 +3306,7 @@ void init_rz_interp(HD_DEF *HD) {
 
   n_logz   = (int)(200.0 * (zmax - zmin));
 
-  
-  /* xxxxxx mark delete Nov 6 2025 
-  if ( INPUTS.debug_flag == 1106 ) {
-    if ( n_logz > NSN/2 ) { INPUTS.USE_SPEED_INTERP = false; return; }
-  }
-  xxxxxxxxxx end mark  */
-
+ 
   logz_bin = ( logz_max - logz_min ) / (double)(n_logz-1) ;
   MEMD     = n_logz * sizeof(double);
 
@@ -3945,7 +3916,6 @@ void wfit_uncertainty_fitpar(char *varname) {
   // Get std dev for the weighted mean.  This is a reasonable   
   //  measure of uncertainty in w if distribution is ~Gaussian
   sqdelta = 0.0;
-  // xxx mark cdf_array[0] = 0.0;
   cdf_array[0] = prob_array[0]; // minor fix, Nov 6 2025
 
   for(i=0; i < n_steps; i++) {

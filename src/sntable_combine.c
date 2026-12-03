@@ -57,13 +57,6 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
-/* xxx
-// Mar 22 2017: define larger HBOOK memory for this program 
-#define USER_HBOOK_MEM  // flag to NOT define HBOOK_MEM in sntools_table
-#define HBOOK_MEM  1000000
-struct pawC  { float hmem[HBOOK_MEM];  } pawc_ ;
-xxx */
-
 #include "sntools.h"
 #include "sntools_table.h" 
 
@@ -323,7 +316,6 @@ void  sntable_combine_init(void) {
       if ( ICAST == ICAST_C ) { 
 	sprintf(ctmp,"*%d", MXCHAR_CCID);
 	strcat(CCAST, ctmp);
-	// xxx mark delete sprintf(CCAST,"%s*%d", CCAST, MXCHAR_CCID); 
       }
 
       sprintf(VARNAME, "%s:%s", 

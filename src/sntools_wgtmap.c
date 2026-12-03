@@ -94,7 +94,6 @@ int read_WGTMAP(char *WGTMAP_FILE, int OPTMASK, GRIDMAP_DEF *GRIDMAP){
 	  GRIDMAP->NDIM = NDIM;
 	  GRIDMAP->NFUN = NFUN;
 	  goto CHECK_NVAR ;
-	  // xxx mark delete return (NDIM+NFUN); 
 	}
 
       } // end of VALID_VARNAME 

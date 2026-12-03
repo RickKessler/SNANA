@@ -1370,23 +1370,6 @@ void prep_HOSTLIB_WGTMAP(void){
 
   prep_SNVAR_HOSTLIB_WGTMAP();
 
-
-  /* xxx mark delete ??? Oct 20 2026
-  // check for optional WGTMAP_CHECK key to verify
-  // WGTMAP interpolation.
-  double TMPVAL[10];
-  if ( strcmp(string,"WGTMAP_CHECK:") == 0  && N_SNVAR==0  ) {
-    readlong  (fp, 1, &GALID ); // Feb 2015
-    readdouble(fp, 2, TMPVAL  );
-    N = HOSTLIB_WGTMAP.NCHECKLIST ;
-    HOSTLIB_WGTMAP.CHECKLIST_GALID[N] = GALID ;
-    HOSTLIB_WGTMAP.CHECKLIST_ZTRUE[N] = TMPVAL[0] ;
-    HOSTLIB_WGTMAP.CHECKLIST_WGT[N]   = TMPVAL[1] ;
-    HOSTLIB_WGTMAP.CHECKLIST_SNMAG[N] = TMPVAL[2] ;
-    HOSTLIB_WGTMAP.NCHECKLIST++ ;  
-  }
-  xxxxxxx end mark xxxxxxxxx*/
-
   // - - - - - - -
 
   return ;
@@ -2617,15 +2600,6 @@ void prep_head_HOSTLIB(void) {
   } // end ivar loop over all variables
 
 
-
-  /* xxx mark delete Oct 6 2026; move this init to hostgal_to_SNLC()
-  // xxx mark delete Oct 3 2026   if ( INPUTS.REFAC_DATA_FLAG == 701 ) {
-  int igal;
-  for(igal=0; igal < MXHOSTGAL; igal++ ) 
-    { SNDATA.HOSTGALz_QUANTILE_ZPHOT[igal].NZ = HOSTLIB.NQZPHOT; }
-  // xxx mark }
-  xxxxxxxxx end mark xxxxxxxx*/
-
   //-----------------------
   // sanity check on optioanl SNPARams
   USE = (INPUTS.HOSTLIB_MSKOPT & HOSTLIB_MSKOPT_USESNPAR) ;
@@ -3032,7 +3006,6 @@ void  checkAlternateVarNames_HOSTLIB(char *varName) {
     // to use ZTRUE_CMB feature, SIMLIB coords must be transferred to HOSTLIB coords
     bool SN2GAL  = INPUTS.HOSTLIB_MSKOPT & HOSTLIB_MSKOPT_SN2GAL_RADEC  ;
     bool DO_VPEC = INPUTS.HOSTLIB_MSKOPT & HOSTLIB_MSKOPT_USEVPEC ; 
-    // xxx mark if ( !SN2GAL && !REWRITE ) {
     if ( DO_VPEC && !SN2GAL && !REWRITE ) {
       sprintf(c1err,"%s column found in HOSTLIB and HOSTLIB_MSKOPT %d is set (VPEC)... but ", 
 	      HOSTLIB_VARNAME_ZTRUE_CMB, HOSTLIB_MSKOPT_USEVPEC );
@@ -3906,14 +3879,6 @@ void sortz_HOSTLIB(void) {
       HOSTLIB.INDEX_FIELD = (short int*)malloc(MEMS);      MEMTOT += (float)MEMS;
     }
 
-    /* xxx mark del Oct 21 2026
-    HOSTLIB.FIELD_ZSORTED = (char**)malloc( MEMCp );
-    MEMC = MXCHAR_FIELDNAME * sizeof(char) ;
-    for ( igal=0; igal <= NGAL; igal++ )  {
-      HOSTLIB.FIELD_ZSORTED[igal] = (char*)malloc(MEMC) ;
-      MEMTOT += (float)MEMC ;
-    }
-    xxxxxxxxx end mark xxxxx*/
   }
 
   if ( DO_NBR ) {
@@ -4358,9 +4323,6 @@ void init_HOSTLIB_WGTMAP(int OPT_INIT, int IGAL_START, int IGAL_END) {
     
     set_HOSTLIB_I2MAGSHIFT_POINTER(ibin);
 
-    //    ptrWGT = HOSTLIB_WGTMAP.ptr_WGTSUM ;
-
-    // xxx mark    WGTSUM_LAST = 0.0 ;
     for ( igal=IGAL_START ; igal <= IGAL_END ; igal++ ) {  // loop over z-sorted igal	
 
       GALID  = get_GALID_HOSTLIB(igal);
@@ -4466,27 +4428,6 @@ void init_HOSTLIB_WGTMAP(int OPT_INIT, int IGAL_START, int IGAL_END) {
       HOSTLIB_WGTMAP.ptr_WGTSUM[igal]     = WGTSUM;
       HOSTLIB_WGTMAP.ptr_I2MAGSHIFT[igal] = I2MAG;
       if ( HOSTLIB_WGTMAP.MALLOC_WGT ) { HOSTLIB_WGTMAP.WGT[igal] = WGT ;  }
-
-      /* xxxxxxxx mark del Oct 21 2026 xxxxxxxx
-      // load global array for each sum 
-      if ( N_SNVAR > 0 ) {
-	if ( OPT_FIELD_MATCH == 0 ) 
-	  { HOSTLIB_WGTMAP.WGTSUM_SNVAR[ibin][igal] = WGTSUM ; }
-	else
-	  { HOSTLIB_WGTMAP.WGTSUM_SNVAR_BY_FIELD[INDEX_FIELD][ibin][igal] = WGTSUM ; }
-	HOSTLIB_WGTMAP.I2MAGSHIFT_SNVAR[ibin][igal] = I2MAG ;
-      }
-      else {
-	if ( OPT_FIELD_MATCH == 0 )
-	  { HOSTLIB_WGTMAP.WGTSUM[igal]     = WGTSUM ; }
-	else
-	  { HOSTLIB_WGTMAP.WGTSUM_BY_FIELD[INDEX_FIELD][igal] = WGTSUM ; }
-	HOSTLIB_WGTMAP.I2MAGSHIFT[igal] = I2MAG ;
-	if ( HOSTLIB_WGTMAP.MALLOC_WGT ) { HOSTLIB_WGTMAP.WGT[igal] = WGT ;  }
-      }
-      xxxxxxxxxx end mark xxxxx*/
-
-      // xxx mark delete      WGTSUM_LAST  =  WGTSUM ; 
 	
       // store IGAL if this GALID is on the check-list
       
@@ -4512,10 +4453,6 @@ void init_HOSTLIB_WGTMAP(int OPT_INIT, int IGAL_START, int IGAL_END) {
 
 
   // --------------------------
-  // verify interpolated WGTMAP values against optional list of 
-  // exact WGT values specified by the WGTMAP_CHECK keys.
-
-  // xxxx mark del Oct 2026  runCheck_HOSTLIB_WGTMAP();
   
   return ;
 
@@ -4589,32 +4526,7 @@ void malloc_HOSTLIB_WGTMAP(int index_field) {
     if ( FIRST_CALL ) 
       { MEMTOT += malloc_shortint2D(+1, NBTOT_SNVAR, NGAL, &(*PTR_I2MAGSHIFT_SNVAR) );  }
 
-    /* xxxxxxxxxx mark del xxxxxxxxxxxx
-    *PTR_WGTSUM_SNVAR    = (double **) malloc(MEMDD);
-    for(ibin=0; ibin < NBTOT_SNVAR; ibin++ ) {
-      (*PTR_WGTSUM_SNVAR)[ibin]     = (double *) malloc(MEMD2);
-      MEMTOT += MEMD2 ;
-    }
-    if ( FIRST_CALL ) { 
-      *PTR_I2MAGSHIFT_SNVAR  = (short int **) malloc(MEMSS); 
-      for(ibin=0; ibin < NBTOT_SNVAR; ibin++ ) 
-	{ (*PTR_I2MAGSHIFT_SNVAR)[ibin] = (short int*) malloc(MEMS2);  MEMTOT += MEMS2;  }  
-    }
-    xxxxxxx end mark */
-
     if(LDMP) { printf(" 5. xxx %s \n", fnam); fflush(stdout); }
-   
-    /* xxxxxxxxxxxxxxxx mark del 
-    HOSTLIB_WGTMAP.WGTSUM_SNVAR       = (double    **) malloc(MEMDD); 
-    HOSTLIB_WGTMAP.I2MAGSHIFT_SNVAR = (short int **) malloc(MEMSS);
-
-    for(ibin=0; ibin < NBTOT_SNVAR; ibin++ ) {
-      HOSTLIB_WGTMAP.WGTSUM_SNVAR[ibin]     = (double   *) malloc(MEMD2); 
-      HOSTLIB_WGTMAP.I2MAGSHIFT_SNVAR[ibin] = (short int*) malloc(MEMS2);
-      MEMTOT += (double)(MEMD2 + MEMS2);
-    }
-    xxxxxxx end mark */
-
 
   }
   else {
@@ -4631,12 +4543,6 @@ void malloc_HOSTLIB_WGTMAP(int index_field) {
     }  
 
     if(LDMP) { printf(" 4. xxx %s \n", fnam); fflush(stdout); }
-
-    /* xxxxxxxxx mark del Oct 20 2026 xxxxxx
-       HOSTLIB_WGTMAP.WGTSUM       = (double    *)malloc(MEMD2); 
-       HOSTLIB_WGTMAP.I2MAGSHIFT = (short int *)malloc(MEMS2);
-       MEMTOT += (double)(MEMD2 + MEMS2) ;
-    xxxxxxxxx end mark */
 
 
     if ( HOSTLIB_WGTMAP.MALLOC_WGT ) { // Aug 18 2026: only for +HOSTSELECT option
@@ -4805,7 +4711,6 @@ void init_HOSTLIB_QUANTILE_ZPHOT(void) {
 
       //  printf(" xxx %s: xsig = %8.5f, gint = %8.5f \n", fnam, xsig, gint);
       for ( q=0; q < N_Q; q++ ) {
-	// xxx markgint_target =  (double)HOSTLIB.PERCENTILE_QZPHOT[q]/100.0 ;
 	if ( gint_target == 0.0 ) { gint_target = 0.001; }
 	if ( gint_target == 1.0 ) { gint_target = 0.999; }
 
@@ -4875,38 +4780,6 @@ void init_GALMAG_HOSTLIB(void) {
   double Rmax, TH, THbin ; 
 
   // --------------- BEGIN --------------
-
-  /* xxxxxxxxxx mark del Jul 16 2026 xxxxxxxxxxxx
-     int ifilt, ifilt_obs, IVAR, NMAGOBS, MATCH_FLAG, IVAR_ERR ;
-     char cvar[12], cfilt[2], cvar_err[40];
-  // always check for gal mags. Store IVAR for each observer-mag
-  NMAGOBS = 0 ;
-  MATCH_FLAG = 2; // case-sensitive varname match (Apr 29 2021)
-
-  for ( ifilt=0; ifilt < GENLC.NFILTDEF_OBS; ifilt++ ) {
-    ifilt_obs = GENLC.IFILTMAP_OBS[ifilt];
-
-    sprintf(cfilt,"%c", FILTERSTRING[ifilt_obs] ); 
-    magkey_HOSTLIB(ifilt_obs, cvar, cvar_err); // returns cvar and cvar_err
-
-    IVAR     = IVAR_HOSTLIB_STORE(cvar,     MATCH_FLAG, fnam) ;
-    IVAR_ERR = IVAR_HOSTLIB_STORE(cvar_err, MATCH_FLAG, fnam) ;
-
-    if ( IVAR > 0 ) {
-      NMAGOBS++ ;
-      HOSTLIB.IVAR_MAGOBS[ifilt_obs] = IVAR ;
-      // xxx mark delete strcat(HOSTLIB.filterList,cfilt) ;
-    }
-    if ( IVAR_ERR > 0 ) {
-      NMAGOBS++ ;
-      HOSTLIB.IVAR_MAGOBS_ERR[ifilt_obs] = IVAR_ERR ;
-    }
-  }
-
-  HOSTLIB.NFILT_MAGOBS = NMAGOBS ;  // store in global
-
-  xxxxxxxxxxx end mark xxxxxxxxxxxx */
-
 
   // first check option to compute host mags.
 
@@ -5036,7 +4909,6 @@ void init_FIELD_MAP_HOSTLIB(void) {
   char FIELD_SIMLIB[MXCHAR_FIELDNAME];
   bool DOCUT_FIELD = ( strstr(INPUTS.SIMLIB_FIELDLIST,"ALL") == NULL );
 
-  // xxx mark del  printf(" xxx %s: DOCUT_FIELD = %d \n", fnam, DOCUT_FIELD); fflush(stdout);
 
   for (imap=0; imap < NMAP; imap++ ) {
     sprintf(FIELD_HOSTLIB,"%s", ptr_MAP[imap] );
@@ -5663,7 +5535,6 @@ void get_Sersic_info(int IGAL, SERSIC_DEF *SERSIC) {
 
   // - - - - - - - - - - - - - - -
   // abort if all profile sizes are zero
-  // xxx mark delete   if ( NPROF_ab0 == NPROF ) {
   if ( NPROF_ab0 > 0 ) {
     print_preAbort_banner(fnam);  
     for ( j=0; j < NPROF; j++ ) {
@@ -6377,7 +6248,6 @@ void GEN_SNHOST_DRIVER(double ZGEN_HELIO, double PEAKMJD, char *FIELD ) {
   LOAD_OUTVAR_HOSTLIB(IGAL); 
 
   // ---------------------------
-  // xxx mark  STORE_SNHOST_MISC(IGAL,HOSTLIB_WGTMAP.ibin_SNVAR);
   STORE_SNHOST_MISC(IGAL);
 
 
@@ -6437,22 +6307,6 @@ void LOAD_FIELD_HOSTLIB(char *FIELD_SIMLIB) {
     fflush(stdout);
   }
 
-  /* xxxxxxxxxxxxxxxxx mark del Oct 20 2026 xxxxxx
-  if ( OPT_FIELD_MATCH == 1 ) {
-    sprintf(SNHOSTGAL.FIELD_HOSTLIB, "%s", FIELD_SIMLIB);  // default is trival one-to-one map
-  }
-  else if ( OPT_FIELD_MATCH == 2 ) {
-    // non-trivial map
-    index_field = (int)get_string_dict(0, FIELD_SIMLIB, &HOSTLIB.FIELD_MAP_DICT );
-    sprintf(SNHOSTGAL.FIELD_HOSTLIB,"%s", HOSTLIB.FIELD_UNIQUE_LIST[index_field] );
-  }
-  else {
-    sprintf(c1err,"Invalid OPT_FIELD_MATCH = %d", OPT_FIELD_MATCH );
-    sprintf(c2err,"for CID=%d  and  FIELD_SIMLIB = %s", GENLC.CID, FIELD_SIMLIB );
-    errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
-  }
-  xxxxxxx end mark xxxxxx */
-
   return;
 } // end LOAD_FIELD_HOSTLIB
 
@@ -6482,7 +6336,6 @@ void GEN_SNHOST_GALID(double ZGEN) {
   double DZPTR          = DZPTR_HOSTLIB ;
   double FlatRan1_GALID = SNHOSTGAL.FlatRan1_GALID ;
   int N_SNVAR           = HOSTLIB_WGTMAP.N_SNVAR ;
-  // xxx mark delete  int OPT_FIELD_MATCH   = HOSTLIB.OPT_FIELD_MATCH;
 
   int NGROUPID = SIMLIB_HEADER.NGROUPID_HOSTLIB;
 
@@ -6496,7 +6349,6 @@ void GEN_SNHOST_GALID(double ZGEN) {
   double ZTRUE, LOGZGEN, LOGZTOLMIN, LOGZTOLMAX, LOGZDIF ;
   double WGT_start, WGT_end, WGT_dif, WGT_target, WGT_SELECT, WGT, *ptrWGT, CDF_target ;
   double ztol, dztol, z, z_start, z_end ;
-  // xxx mark del  bool   SELECT_BY_FIELD = 0;
   int  LDMP   =  (GENLC.CID == 548 && INPUTS.DEBUG_FLAG == 1002 );
   char fnam[] = "GEN_SNHOST_GALID" ;  (void)fnam;
 
@@ -6506,15 +6358,6 @@ void GEN_SNHOST_GALID(double ZGEN) {
   
   IGAL_SELECT = -9 ; 
   WGT_SELECT  = -9.0 ;
-
-  /* xxxxxxxxx mark del Oct 20 2026 xxxxxxxxx
-  // Oct 2026: select by field if FIELD column exists in HOSTLIB;
-  //   Perhaps later we may need a more selective test such as
-  //   explicit request in the sim0-input file
-  if ( OPT_FIELD_MATCH )
-    { SELECT_BY_FIELD = ( HOSTLIB.IVAR_FIELD >= 0 ); }
-  xxxxxxxx end mark xxxxxxxx */
-
 
   // compute zSN-zGAL tolerance for this ZGEN = zSN
   dztol = eval_GENPOLY(ZGEN, &INPUTS.HOSTLIB_GENPOLY_DZTOL, fnam) ;
@@ -6645,28 +6488,6 @@ void GEN_SNHOST_GALID(double ZGEN) {
   set_HOSTLIB_I2MAGSHIFT_POINTER(ibin_SNVAR);
   ptrWGT = HOSTLIB_WGTMAP.ptr_WGTSUM ;
 
-  /* xxxx mark delete Oct 20 2026
-  int INDEX_FIELD       = SNHOSTGAL.INDEX_FIELD;
-  int ibin_SNVAR = -9;
-  if ( N_SNVAR > 0 ) {
-    ibin_SNVAR = getBin_SNVAR_HOSTLIB_WGTMAP();
-    HOSTLIB_WGTMAP.ibin_SNVAR = ibin_SNVAR ;
-
-    if ( OPT_FIELD_MATCH ) 
-      { ptrWGT  = HOSTLIB_WGTMAP.WGTSUM_SNVAR_BY_FIELD[ibin_SNVAR][INDEX_FIELD]; }
-    else 
-      { ptrWGT  = HOSTLIB_WGTMAP.WGTSUM_SNVAR[ibin_SNVAR]; }
-  }
-  else {
-    if ( OPT_FIELD_MATCH ) 
-      { ptrWGT  = HOSTLIB_WGTMAP.WGTSUM_BY_FIELD[INDEX_FIELD]; }
-    else
-      { ptrWGT  = HOSTLIB_WGTMAP.WGTSUM; } // CDF vs. index (which is z-sorted) 
-  }
-  xxxxxxxxxx */
-
-
-
   // pick randomly from CDF between WGT_start and WGT_end
   WGT_start  = ptrWGT[igal_start];  
   WGT_end    = ptrWGT[igal_end];    
@@ -6774,11 +6595,6 @@ void GEN_SNHOST_GALID(double ZGEN) {
 
   if ( !USEONCE ) { igal_end = igal1; } // Oct 20 2026
 
-  /* xxxxxxxxxxx mark delete Oct 20 2026 xxxxxxx
-  bool PRESERVE_IGAL_END_ORIG = ( USEONCE || SELECT_BY_FIELD ) ;
-  if ( !PRESERVE_IGAL_END_ORIG ) { igal_end = igal1; } 
-  xxxxxxxx end mark xxxxxx*/
-
   // - - - - - - - - - - - 
   // Brute force search, one igal at a time.
   double  WGTDIF, WGTDIF_MIN = 1.0E20;
@@ -6806,24 +6622,6 @@ void GEN_SNHOST_GALID(double ZGEN) {
       if ( WGT <  WGT_target  )  { SKIP_WGT = true; }
     }
 
-
-    /* xxxxxxxxxxxx mark del Oct 20 2026 xxxxxxxxxxx
-    // Oct 2 2026: check field match
-    if ( SELECT_BY_FIELD && !SKIP_WGT ) {  
-      char *FIELD_HOSTLIB  = SNHOSTGAL.FIELD_HOSTLIB;      // desired field to match
-      char *FIELD_ZSORT    = HOSTLIB.FIELD_ZSORTED[igal];   // actual field in this galaxy
-
-      if ( LDMP ) {
-	double ztrue_tmp   = get_ZTRUE_HOSTLIB(igal); 
-	GALID = get_GALID_HOSTLIB(igal) ;
-	printf(" xxx \t CID=%d  igal=%4d GALID=%9lld  FIELD[HOST,ZSORT]=%s,%s  zHOST=%.5f  WGT=%.3f\n",
-	       GENLC.CID, igal, GALID, FIELD_HOSTLIB, FIELD_ZSORT, ztrue_tmp, WGT );  
-	fflush(stdout);
-      }
-      if ( strcmp(FIELD_HOSTLIB,FIELD_ZSORT) != 0 ) { SKIP_WGT = true; }
-      //debugexit(fnam);
-    }
-    xxxxxxxxxxxx end mark xxxxxxx */
     // - - - - - - 
 
     if ( SKIP_WGT ) { NSKIP_WGT++; continue; }
@@ -6970,7 +6768,6 @@ void init_event_SNHOSTGAL(void) {
   SNHOSTGAL.ZPHOT       = -9.0 ;
   SNHOSTGAL.ZPHOT_ERR   = -9.0 ;
   SNHOSTGAL.FIELD_SIMLIB[0]    = 0;
-  // xxx mark  SNHOSTGAL.FIELD_HOSTLIB[0]   = 0;  // init'ed in snlc_sim
   SNHOSTGAL.INDEX_FIELD        = -9;
 
   SNHOSTGAL.CDFWGT_TARGET = -9.0 ;
@@ -8606,10 +8403,6 @@ bool snr_detect_HOSTLIB(int IGAL) {
     }
   }
 
-  /* xxx mark delete Oct 3 2026 xxxxx
-  bool REFAC = (INPUTS.DEBUG_FLAG == 715) ;
-  if ( REFAC ) {
-  */
   detect = passCuts_snr_HOSTLIB(GALID, NBAND_EXIST, SNR_LIST, 
 				NBAND_SNR_DETECT, INPUTS.HOSTLIB_SNR_DETECT, fnam );
   return detect ;
@@ -10042,15 +9835,6 @@ double get_GALFLUX_HOSTLIB(double xgal, double ygal) {
       FGAL_TOT = (a*b) * interp_1DFUN(OPT_INTERP_LINEAR, inv_n, NSERSIC_TABLE, 
 				      SERSIC_TABLE.inv_n, SERSIC_TABLE.INTEG_SUM, fnam );   
 
-      /* xxxxxxx mark delete Oct 26 2026 xxxxxxxxxxx
-      k     = (int)((inv_n - SERSIC_TABLE.INVINDEX_MIN) / SERSIC_TABLE.INVINDEX_BIN);
-      fbin  = (inv_n - SERSIC_TABLE.inv_n[k]) / SERSIC_TABLE.INVINDEX_BIN;
-      FGAL_TOT = (a*b) * ( SERSIC_TABLE.INTEG_SUM[k]
-			   + fbin*(SERSIC_TABLE.INTEG_SUM[k+1] - SERSIC_TABLE.INTEG_SUM[k]) );
-      FGAL_TOT = (a*b) * SERSIC_TABLE.INTEG_SUM[j];      // .xyz
-      //FGAL_TOT = (a*b) * TWOPI * n * exp(bn) * pow(bn, -2.0*n) * tgamma(2.0*n);
-      xxxxxxxxxxxxx end mark xxxxxxxxx */
-
     }
 
     // get scale needed to move input xgal,ygal onto the
@@ -10089,8 +9873,6 @@ void set_HOSTLIB_WGTSUM_POINTER(int ibin_SNVAR, int INDEX_FIELD) {
 
   if ( N_SNVAR > 0 ) {
 
-    // xxx mark    ibin_SNVAR = HOSTLIB_WGTMAP.ibin_SNVAR;
-
     if ( OPT_FIELD_MATCH ) 
       { HOSTLIB_WGTMAP.ptr_WGTSUM  = HOSTLIB_WGTMAP.WGTSUM_SNVAR_BY_FIELD[INDEX_FIELD][ibin_SNVAR]; }
     else 
@@ -10117,7 +9899,6 @@ void set_HOSTLIB_I2MAGSHIFT_POINTER(int ibin_SNVAR) {
   // ---------- BEGIN -----------
   
   if ( N_SNVAR > 0 ) {
-    // xxx mark dele    ibin_SNVAR = HOSTLIB_WGTMAP.ibin_SNVAR;
     HOSTLIB_WGTMAP.ptr_I2MAGSHIFT = HOSTLIB_WGTMAP.I2MAGSHIFT_SNVAR[ibin_SNVAR]; 
   }
   else {
@@ -10139,7 +9920,6 @@ void  STORE_SNHOST_MISC(int IGAL) {
   // Oct 20 2026: refactor using global pointers to avoid clumsy else-if logic
 
   int  NDIM           = HOSTLIB_WGTMAP.GRIDMAP.NDIM;
-  // xxxx mark   bool USE_SNVAR      = ( ibin_SNVAR >= 0 ) ;
   bool      USE_SNMAGSHIFT = ((INPUTS.HOSTLIB_MSKOPT&HOSTLIB_MSKOPT_SNMAGSHIFT)>0);
   double    SNMAGSHIFT = 0.0, VAL, WGT, WGTSUM=0.0, WGTSUM_LAST=0.0 ;
   int       ivar, IVAR_STORE ;
@@ -10153,23 +9933,6 @@ void  STORE_SNHOST_MISC(int IGAL) {
 
   if ( USE_SNMAGSHIFT ) 
     { I2MAGSHIFT = HOSTLIB_WGTMAP.ptr_I2MAGSHIFT[IGAL] ; }
-
-  /* xxxxxxxx mark delete xxxxxxxx
-  // store wgt and SN mag shift for this host
-  if ( USE_SNVAR ) {
-    WGTSUM  = HOSTLIB_WGTMAP.WGTSUM_SNVAR[ibin_SNVAR][IGAL];
-    if(IGAL>0) {WGTSUM_LAST=HOSTLIB_WGTMAP.WGTSUM_SNVAR[ibin_SNVAR][IGAL-1];}
-    if ( USE_SNMAGSHIFT ) 
-      { I2MAGSHIFT = HOSTLIB_WGTMAP.I2MAGSHIFT_SNVAR[ibin_SNVAR][IGAL];}
-  }
-  else {
-    WGTSUM  = HOSTLIB_WGTMAP.WGTSUM[IGAL] ; 
-    if(IGAL>0) { WGTSUM_LAST = HOSTLIB_WGTMAP.WGTSUM[IGAL-1] ; }
-    if ( USE_SNMAGSHIFT ) 
-      { I2MAGSHIFT = HOSTLIB_WGTMAP.I2MAGSHIFT[IGAL]; }
-
-  }
-  xxxxxxxx end mark */
 
 
   WGT        = WGTSUM - WGTSUM_LAST ;
@@ -11528,7 +11291,6 @@ void rewrite_HOSTLIB_plusAppend(char *append_file) {
     LINE_APPEND[0] = 0;
     for( ivar = 0 ; ivar < NVAR_APPEND; ivar++ ) {
       varName = append_varname_list[ivar];
-      // xxx mark delete 1.2025 dVAL = match_cidlist_parval(isn_match,varName,1);
       match_cidlist_parval(isn_match, varName, 1, &dVAL, cVAL);
 
       if ( isn_match >= 0  ) {

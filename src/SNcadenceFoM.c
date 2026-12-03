@@ -564,11 +564,6 @@ double SNcadenceFoM( int OPTMASK, int Nobs, double *MJDLIST, double *M5SIGLIST,
     CUTOFF_DIFMJD   = DEFAULT_cadence_CUTOFF_DIFMJD ; // not used
   }
 
-  // xxxxxxxxxx mark delete Jun 2 2026 xxxxxxxxxxx
-  //  arrayStat_legacy(Nobs, m5sig_array,               // <== input
-  //		   &M5SIG_AVG_t, &M5SIG_RMS_t, &MEDIAN );  // <== returned
-  // xxxxxxxxxxxxxx end mark xxxxxxxxxxx
-
   arrayStat_STD(Nobs, m5sig_array, &WGT_IGNORE, fnam,         // <== input
 		&M5SIG_AVG_t, &M5SIG_RMS_t );  // <== returned
 

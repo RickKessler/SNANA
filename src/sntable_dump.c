@@ -180,7 +180,6 @@ int main(int argc, char **argv) {
   // ------------- BEGIN -----------
 
   print_full_command(stdout, argc, argv);
-  // xxx mark printf(" Begin sntable_dump.exe \n"); fflush(stdout);
 
   parse_args(argc,argv);
 

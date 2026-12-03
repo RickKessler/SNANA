@@ -317,8 +317,6 @@ int init_genmag_SIMSED(char *VERSION      // SIMSED version
   NZBIN  = REDSHIFT_SEDMODEL.NZBIN ;
   NLAMPOW_SEDMODEL = 0 ;
 
-  // xxx mark printf(" xxx %s: SEDMODEL.MXDAY = %d \n", fnam, SEDMODEL.MXDAY);
-
   malloc_FLUXTABLE_SEDMODEL ( NFILT_SEDMODEL, NZBIN, NLAMPOW_SEDMODEL, 
 			      SEDMODEL.MXDAY, SEDMODEL.NSURFACE, fnam );
   fflush(stdout);

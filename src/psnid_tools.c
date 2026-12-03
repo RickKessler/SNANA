@@ -110,7 +110,6 @@ void PSNID_USER_INPUT(int NVAR, double *input_array, char *input_string ) {
 
   ivar++ ; dval = input_array[ivar];
   PSNID_INPUTS.DEBUG_FLAG = (int)dval ;
-  REFAC_LCPLOT = (PSNID_INPUTS.DEBUG_FLAG == 1102);
 
   // load &PSNIDINP doubles ...
   ivar++ ; dval = input_array[ivar];
@@ -1418,7 +1417,6 @@ void psnid_pogson2fluxcal(double mag, double mage,
   int    LMAG, LERR, ibin ;
   double arg;
   double ZP_FLUXCAL = PSNID_INPUTS.ZP_FLUXCAL ;
-  // xxx mark   double ZEROPOINT_FLUXCAL = 27.5 ;
 
   LMAG = (mag  <= PSNID_GOODMAG_HI    && mag  >= PSNID_GOODMAG_LO    ) ;
   LERR = (mage <= PSNID_GOODMAGERR_HI && mage >= PSNID_GOODMAGERR_LO ) ;

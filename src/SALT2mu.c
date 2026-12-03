@@ -446,7 +446,6 @@ double *SCORE_CHI2MAX_RESCORE     = NULL ; // chi2_score of the current iter
 
 #define MXVAR_OVERRIDE 20
 
-// xxx mark #define MXCHAR_DATAFILE_STRING   8*MXPATHLEN // max len of input dataFile_string
 #define MXCHAR_DATAFILE_STRING  10*MXPATHLEN // max len of input dataFile_string
 
 // Maximum number of bins
@@ -2098,7 +2097,6 @@ void SUBPROCESS_OUT_TABLE_HEADER(int itable);
 #include "sntools_genPDF.c"
 
 char KEYNAME_SUBPROCESS_STDOUT[40];
-// xxx mark #define KEYNAME_SUBPROCESS_STDOUT          "SALT2mu_SUBPROCESS:"
 #define KEYNAME_SUBPROCESS_ITERATION_BEGIN "ITERATION_BEGIN:"
 #define KEYNAME_SUBPROCESS_ITERATION_END   "ITERATION_END:"
 #define MXTABLE_SUBPROCESS        6  // max number of output tables
@@ -7121,30 +7119,10 @@ float malloc_MUCOV(int opt, int IDSAMPLE, CELLINFO_DEF *CELLINFO, char *WHAT ) {
 
       f_MEM += malloc_double2D(+1, NCELL, NPERCELL_REALLOC, &CELLINFO->ABSPULL );
 
-      /* xxx mark delete Jun 3 2026 xxxxxxxx
-      CELLINFO->ABSPULL =  (double **) malloc(sizeof(double*)*NCELL);
-      CELLINFO->PULL    =  (double **) malloc(sizeof(double*)*NCELL);
-      int MEMD_REALLOC = sizeof(double)*NPERCELL_REALLOC ;
-      for (i1d=0; i1d<NCELL; i1d++) { 
-	CELLINFO->ABSPULL[i1d] = (double *) malloc(MEMD_REALLOC);
-	CELLINFO->PULL[i1d]    = (double *) malloc(MEMD_REALLOC);
-      }
-      xxxxxxxx end mark xxxxxx */
-
     }
     if ( DO_COVADD ) {
-
       f_MEM += malloc_double2D(+1, NCELL, NPERCELL_REALLOC, &CELLINFO->MURES );
       f_MEM += malloc_double2D(+1, NCELL, NPERCELL_REALLOC, &CELLINFO->MUCOV );
-
-      /* xxx mark delete Jun 3 2026 xxxxxxxx    
-      CELLINFO->MURES =  (double **) malloc(sizeof(double*)*NCELL);
-      CELLINFO->MUCOV =  (double **) malloc(sizeof(double*)*NCELL);
-      for (i1d=0; i1d<NCELL; i1d++){
-	CELLINFO->MURES[i1d] = (double *) malloc(sizeof(double)*NPERCELL_REALLOC);
-	CELLINFO->MUCOV[i1d] = (double *) malloc(sizeof(double)*NPERCELL_REALLOC);
-      }
-      xxxxxxxx end mark xxxxxx */
     }
   }
 
@@ -7601,20 +7579,6 @@ void read_data_override(void) {
     errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err); 	  
   }
     
-  /* xxxx mark delete Aug 25 2026 xxxxxxxx
-  if ( IVAR_OVER_zCMB >= 0 ) {
-    sprintf(c1err,"Cannot override zCMB.");
-    sprintf(c2err,"Try overrid for zHEL or zHD");
-    errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err); 
-  }
-
-  if ( IVAR_OVER_zHELERR >= 0 ) {
-    sprintf(c1err,"Sorry, zHELERR override not implemented yet.");
-    sprintf(c2err,"Please post Github issue if this is important.");
-    errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err); 
-  }
-  xxxxxx end mark xxxxx */
-
   // - - - - - - 
   // if VPEC or zHEL or zCMB is on override list, add recalc zHD to override list.
 
@@ -7826,13 +7790,6 @@ void read_data_override(void) {
 
 	// update zhd and mumodel
 	if ( override_zhd ) {
-
-	  /* xxxxxxxxx mark del 9.14.2026 xxxxxx
-	  double zhel    = INFO_DATA.PTRVAL_OVERRIDE[IVAR_OVER_zHEL][isn] ;
-	  double zcmb    = INFO_DATA.PTRVAL_OVERRIDE[IVAR_OVER_zCMB][isn] ;	  
-	  double vpec    = INFO_DATA.PTRVAL_OVERRIDE[IVAR_OVER_VPEC][isn] ;	  
-	  xxxxxxxx end mark */
-
 	  double zhel    = INFO_DATA.TABLEVAR.zhel[isn];
 	  double zcmb    = INFO_DATA.TABLEVAR.zcmb[isn];
 	  double vpec    = INFO_DATA.TABLEVAR.vpec[isn];
@@ -7846,12 +7803,6 @@ void read_data_override(void) {
 	
 	// update zhd error
 	if ( override_zhderr ) {
-	  /* xxxxxx mark del 9.14.2026 xxxxxx
-	  double zcmb    = INFO_DATA.PTRVAL_OVERRIDE[IVAR_OVER_zCMB][isn] ;	  
-	  double zcmberr = INFO_DATA.PTRVAL_OVERRIDE[IVAR_OVER_zCMBERR][isn] ; 
-	  double vpecerr = INFO_DATA.PTRVAL_OVERRIDE[IVAR_OVER_VPECERR][isn] ;
-	  xxxxxxx end */
-
 	  double zcmb    = INFO_DATA.TABLEVAR.zcmb[isn];
 	  double zcmberr = INFO_DATA.TABLEVAR.zcmberr[isn];
 	  double vpecerr = INFO_DATA.TABLEVAR.vpecerr[isn];
@@ -10420,11 +10371,6 @@ void set_FIELDGROUP_biasCor(void) {
   }
 
   // June 2026: below we keep FIELDGROUP variable names for either fieldgroup or fieldlist.
-
-  /* xxx mark delete Jun 9 2026 xxxxxxx
-  splitString(INPUTS.fieldGroup_biasCor, COMMA, fnam, MXNUM_SAMPLE, // inputs
-	      &NGRP, ptrFIELD );   // outputs
-  xxxxxxxxx end mark xxxxxxx */
 
   splitString(input_fields, COMMA, fnam, MXNUM_SAMPLE, // inputs
 	      &NGRP, ptr_FIELD );   // outputs
@@ -13583,17 +13529,6 @@ void makeMap_sigmu_biasCor(int IDSAMPLE) {
     fmem = malloc_double2D(-1, NCELL, 0, &CELL_MUCOVSCALE->WGT_POP);
     fmem = malloc_double2D(-1, NCELL, 0, &CELL_MUCOVSCALE->ABSPULL);
     fmem = malloc_double2D(-1, NCELL, 0, &CELL_MUCOVSCALE->PULL);
-
-    /* xxxxxxx mark delete Jun 3 2026 xxxxxxxxx
-    for (i1d=0; i1d<NCELL; i1d++) { 
-      free(CELL_MUCOVSCALE->WGT_POP[i1d]); 
-      free(CELL_MUCOVSCALE->ABSPULL[i1d]); 
-      free(CELL_MUCOVSCALE->PULL[i1d]); 
-    }
-    free(CELL_MUCOVSCALE->ABSPULL);
-    free(CELL_MUCOVSCALE->PULL);
-    xxxxxxxx end mark xxxxxxx */
-
   }
   return;
 
@@ -13975,26 +13910,22 @@ void  write_COVINT_biasCor(void) {
 	      covDiag=INFO_BIASCOR.COVINT[idsample][iz][ia][ib][ig].VAL[k0][k0];
 	      sigma[k0] = sqrt(covDiag);
 	      sprintf(cval," %7.4f ", sigma[k0]);    strcat(cline, cval);
-	      // xxx mark sprintf(cline,"%s %7.4f ", cline, sigma[k0] );
 	    }
 	  
 	    // REDCOV01
 	    cov = INFO_BIASCOR.COVINT[idsample][iz][ia][ib][ig].VAL[0][1] ;
 	    rho = cov / (sigma[0]*sigma[1]);
 	    sprintf(cval," %7.4f ", rho);	    strcat(cline, cval);
-	    // xxx mark sprintf(cline,"%s %7.4f ", cline, rho );
 
 	    // REDCOV02
 	    cov = INFO_BIASCOR.COVINT[idsample][iz][ia][ib][ig].VAL[0][2] ;
 	    rho = cov / (sigma[0]*sigma[2]);
 	    sprintf(cval," %7.4f ", rho);	    strcat(cline, cval);
-	    // xxx mark sprintf(cline,"%s %7.4f ", cline, rho );
 
 	    // REDCOV12
 	    cov = INFO_BIASCOR.COVINT[idsample][iz][ia][ib][ig].VAL[1][2] ;
 	    rho = cov / (sigma[1]*sigma[2]);
 	    sprintf(cval," %7.4f ", rho);	    strcat(cline, cval);
-	    // xxx mark sprintf(cline,"%s %7.4f ", cline, rho );
 	    
 	    fprintf(fp,"%s\n", cline);
 	    
@@ -15158,8 +15089,7 @@ int  storeBias_data(int n, int DUMPFLAG) {
 		 ia, ib, ig, istat_muCOVcorr);
 	  fflush(stdout);
       }
-	
-	//xxx mark delete May 28 2026  if ( istat_mubias == 0 ) { ISTAT = 0 ; }
+       
 
       } // end ig
     } // end ib
@@ -17435,7 +17365,6 @@ void setup_MUZMAP_DMUPDF_CCPRIOR(int IDSAMPLE, TABLEVAR_DEF *TABLEVAR, MUZMAP_DE
   int NBIN3D          = MUZMAP->NBIN3D;
   int NMUBIN  	      = MUZMAP->DMUBIN.nbin;
   int NSN_ALL         = TABLEVAR->NSN_ALL;
-  // xxx mark   int EVENT_TYPE      = TABLEVAR->EVENT_TYPE ;
   int MINEVT_PER_CELL = 5; // switch to user input?
  
   int imu, iz, ic, is, icc, i3d, idsample ;
@@ -17473,7 +17402,6 @@ void setup_MUZMAP_DMUPDF_CCPRIOR(int IDSAMPLE, TABLEVAR_DEF *TABLEVAR, MUZMAP_DE
     for(imu=0; imu < NMUBIN; imu++ ) { 
       NCC[i3d][imu] = 0 ;
       MUZMAP->NDMUPDF[IDSAMPLE][i3d][imu] = 0 ;
-      // xxx mark delete MUZMAP->DMUPDF[IDSAMPLE][i3d][imu]  = (1.0/XMU) / DMUBIN ;
       MUZMAP->DMUPDF[IDSAMPLE][i3d][imu]  = (1.0/XMU)  ; // init to flat prior
     }
   }
@@ -17563,7 +17491,6 @@ void setup_MUZMAP_DMUPDF_CCPRIOR(int IDSAMPLE, TABLEVAR_DEF *TABLEVAR, MUZMAP_DE
       // prob in each bin
       for(imu=0; imu < NMUBIN; imu++ ) { 
 	XCC = (double)NCC[i3d][imu];
-	// xxx mark delete   = ( XCC / XCC_SUM ) / DMUBIN ;
 	P   = ( XCC / XCC_SUM ) ;
 	MUZMAP->DMUPDF[IDSAMPLE][i3d][imu]  = P ;
 	MUZMAP->NDMUPDF[IDSAMPLE][i3d][imu] = NCC[i3d][imu];
@@ -18773,8 +18700,6 @@ void print_eventStats(int event_type, char *callFun) {
       IS_PHOTOZ  = SAMPLE_BIASCOR[idsample].IS_PHOTOZ ;
       NAME       = SAMPLE_BIASCOR[idsample].NAME ;
 
-      // xxx mark printf(" xxx %s: BCOR IDSAMPLE=%d(%s)  NSN=%d \n", fnam, idsample, NAME, NSN);
-
       if ( NSN == 0 ) {
 	NMISSING++ ;
 	printf(" WARNING: No BIASCOR events for %s [IDSAMPLE=%d]\n", 
@@ -18913,8 +18838,6 @@ void set_CUTMASK(int isn, TABLEVAR_DEF *TABLEVAR ) {
   // check fieldlist cut. Beware that FIELD column is read/stored
   // only if field is used as cut or biasCor group.
   sprintf(field, "%s", TABLEVAR->field[isn] );
-
-  // xxx mark del   if ( strstr(field,"PRISM") != NULL ) { sprintf(field,"DEEP+DEEP-PRISM");}
 
   sel = select_FIELD(field);
   if ( !sel ) { setbit_CUTMASK(isn, CUTBIT_FIELD, TABLEVAR); } 
@@ -21020,7 +20943,6 @@ void copy_SELECT_VAR(int ivar0,int ivar1, SELECT_VAR_DEF *SELECT_VAR) {
 
   sprintf(NAME,"%s", SELECT_VAR->NAME_LIST[ivar0]); // goofy logic avoids -Wall warnings
   sprintf(SELECT_VAR->NAME_LIST[ivar1], "%s", NAME ); 
-  // xxx mark   sprintf(SELECT_VAR->NAME_LIST[ivar1], "%s", SELECT_VAR->NAME_LIST[ivar0] ); 
 
   SELECT_VAR->RANGE_LIST[ivar1][0] = SELECT_VAR->RANGE_LIST[ivar0][0];  
   SELECT_VAR->RANGE_LIST[ivar1][1] = SELECT_VAR->RANGE_LIST[ivar0][1];
@@ -21598,7 +21520,6 @@ void prep_input_repeat(char *callFun) {
 
       CUTMASK = INFO_DATA.TABLEVAR.CUTMASK[isn];
       
-      // xxx mark delete Oct 21 2025: this fixes Dust2Dust bug, but not sure why? 
       // Feb 19 2026 : restore this line that was removed Oct 21 2025
       CUTMASK -= ( CUTMASK & CUTMASK_LIST[CUTBIT_SPLITRAN] ) ;  // undo previous GENPDF_rewgt
 
@@ -22997,20 +22918,6 @@ void  prep_input_broken_alpha(void) {
     errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err);
   }
 
-
-  /* xxxxxx mark delete 8.11.2026 xxxxxxxxxxx
-  // if alpha1 initial value is not set, start it at the alpha0 initial
-  // value so that the fit begins at the single-alpha limit.
-  if ( fabs(INPUTS.parval[IPAR_ALPHA1]) < 1.0E-12 ) {
-    INPUTS.parval[IPAR_ALPHA1] = INPUTS.parval[IPAR_ALPHA0] ;
-    if ( LDMP ) {
-      fprintf(FP_STDOUT, "\t %s: alpha1 initial value defaults to "
-	      "alpha0 = %.4f \n", fnam, INPUTS.parval[IPAR_ALPHA1] );
-    }
-  }
-  xxxxxxxxxx end mark xxxxxxxxx */
-
-
   // widen alpha0 bounds (default lower bound 0.02 can derail the
   // high-stretch branch); keep positive lower bound for IDEAL COVINT
   // option, whose get_COVINT_biasCor aborts on alpha < 1E-5.
@@ -23027,36 +22934,6 @@ void  prep_input_broken_alpha(void) {
 	    fnam, INPUTS.parbndmin[IPAR_ALPHA0],
 	    INPUTS.parbndmax[IPAR_ALPHA0] );
   }
-
-  /* xxxxxxxx mark deelete 
-  // floating pivot with hard step -> piecewise-constant chi2; require x1_tau>0
-  // xxx mark delet  if ( INPUTS.ipar[IPAR_X1_CEN] && INPUTS.parval[IPAR_X1_TAU] < 1.0E-9 ) {
-  if ( !VALID_INITVAL_X1_CEN ) {
-    sprintf(c1err,"Floating x1_cen (u26=1) requires sigmoid width x1_tau > 0");
-    sprintf(c2err,"Set p27 (e.g. p27=0.3), or fix the pivot with u26=0.");
-    errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err);
-  }
-
-
-  // floated x1_tau starting at 0 has vanishing derivative; start at 0.5
-  if ( INPUTS.ipar[IPAR_X1_TAU] && INPUTS.parval[IPAR_X1_TAU] < 0.01 ) {
-    INPUTS.parval[IPAR_X1_TAU] = 0.5 ;
-    if ( LDMP ) {
-      fprintf(FP_STDOUT, "\t %s: floated x1_tau initial value defaults "
-	      "to %.2f \n", fnam, INPUTS.parval[IPAR_X1_TAU] );
-    }
-  }
-
-  // keep floated x1_tau away from the tau->0 limit (pivot freezes there)
-  if ( INPUTS.ipar[IPAR_X1_TAU] && INPUTS.parbndmin[IPAR_X1_TAU] < 0.05 ) {
-    INPUTS.parbndmin[IPAR_X1_TAU] = 0.05 ;
-    if ( LDMP ) {
-      fprintf(FP_STDOUT, "\t %s: floated x1_tau lower bound raised "
-	      "to %.2f \n", fnam, INPUTS.parbndmin[IPAR_X1_TAU] );
-    }
-  }
-  xxxxxxxxxxxxx end mark xxxxxxxx */
-
 
   if ( LDMP ) {
     fprintf(FP_STDOUT, "\n %s: set USE_ALPHA1 flag (broken alpha enabled) \n",
@@ -23134,7 +23011,6 @@ void  prep_input_varname_missing(void) {
 
   // if varname_pIa is specified, always add it to list
   if ( strlen(varname_pIa) > 0 ) {
-    // xxx mark    sprintf(tmpName, "%s", varname_missing);
     if ( strlen(varname_missing) == 0 )  { 
       sprintf(varname_missing,"%s", varname_pIa); 
       return; 
@@ -23142,7 +23018,6 @@ void  prep_input_varname_missing(void) {
     else {
       // Apr 29 2026: use catVarList which swithes original order
       catVarList_with_comma(varname_missing,varname_pIa);
-      // xxx mark sprintf(varname_missing,"%s,%s", varname_pIa, tmpName); 
     }
   }
 
@@ -24659,9 +24534,6 @@ void write_header_appendcol_fitpar(void) {
 
       sprintf(KEY,"sigint(%s)", NAME);  sprintf(VAL,"%6.4f", sigint);
       SNTABLE_APPENDCOL_HEADER(KEY, VAL);  // this one is not yet tested (Nov 27 2026)
-
-      // xxx mark fprintf(fout,"#  sigint(%s) = %6.4f   [sigint(user) * %.3f]\n",
-      // xxx mark     NAME, sigint, FITINP.COVINT_PARAM_FIX );
     }
 
   }
@@ -28292,7 +28164,6 @@ void SUBPROCESS_COMPUTE_STD(int ITABLE) {
     for(i=0; i < NEVT; i++ )
       { ABSMURES_LIST[i] = fabs(MURES_LIST[i]-MURES_AVG); }
 	
-    // xxx mark arrayStat_legacy(NEVT, ABSMURES_LIST, &DUM_AVG, &DUM_STD, &MEDIAN);
     arrayStat_MEDIAN(NEVT, ABSMURES_LIST, &DUM_WGT, fnam, &MEDIAN); // return MEDIAN
 
     STD        = STD_from_SUMS(NEVT, SUM, SQSUM) ;

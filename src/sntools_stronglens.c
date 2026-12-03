@@ -132,7 +132,6 @@ void init_stronglens(char *MODEL_FILE) {
   // read and store each VARNAME	   
   char **VARLIST;  float fmem=0.0;  (void)fmem;
   fmem = malloc_strlist(+1, NVARS, 40, &VARLIST );
-  // xxx mark delete char VARLIST[NVARS][40];   
 
   for(k=0; k < NVARS+1; k++ ) {
     get_PARSE_WORD(0,k,VARLIST[k], fnam );
@@ -480,8 +479,6 @@ void get_stronglens(double zSN, double *hostpar, int DUMPFLAG,
   k = (int)( FlatRan * numLens );
   if ( k >= numLens ) { k = numLens - 1; }   // guard in case FlatRan == 1
   random_lens_index = possible_lenses[k];
-
-  // xxx mark delete 9.30.2026   int random_lens_index = possible_lenses[ (int)( FlatRan*(numLens-1) ) ];
 
   IDLENS_local  = INPUTS_STRONGLENS.IDLENS[random_lens_index];
   zLENS_local   = (double)INPUTS_STRONGLENS.ZLENS[random_lens_index];

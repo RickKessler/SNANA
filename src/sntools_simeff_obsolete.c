@@ -202,9 +202,6 @@ int init_SIMEFFMAP(char *file, char *varnamesList) {
       strcat(varnamesList, SIMEFFMAP.VARNAME[NVAR_READ]); // Nov 2025
       strcat(varnamesList," ");     
 
-      // xxx mark Nov 14 2025     sprintf(varnamesList,"%s %s ", 
-      // xxx mark                    varnamesList, SIMEFFMAP.VARNAME[NVAR_READ] );
-
       cptr = SIMEFFMAP.VARSCALE[NVAR_READ];
       if ( strcmp(cptr,"LIN") == 0 ) 
 	{ SIMEFFMAP.IFLAGSCALE[NVAR_READ] = 1; }

@@ -24501,10 +24501,26 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
      *.In F90, *.c, *.h, Claude removed all code patched in with HPAK_LEGACY.
        Note that #define HPAK_LEGACY has been commented out the past few weeks
        to help ensure sure that we don't need it and won't miss it.
+       See more details uncer misc below.
 
          *****  USEFUL(v12_02h) *****
          
          *****  MISCELLANEOUS(v12_02h) *****
+
+
+     Follow-up removal of the SNLCPAK and SPECPAK infrastructure (Claude):
+      + remove sntools_hpak_legacy.[cpp,h]
+      + sntools_table_[text,root].c: remove dead SNLCPAK/SPECPAK functions
+        (text LCLIST/LCPLOT/SPECLIST/SPECPLOT and ROOT light-curve trees)
+      + SNLCPAK_USE_ROOT -> ROOT_OUTPUT_OPEN; MAKEDIR_ROOT now always
+        creates the subdir under the top directory (no MONSN subdir)
+      + remove MARZ output: sntools_table_marz.c, MARZFILE_OUT key, and
+        manual section. MARZFILE_OUT is now an unrecognized key
+        (it had produced an empty file since SPECPAK was removed).
+      + remove SNTABLE_LIST table 'spec' (SPECPAK); use LCPLOT for light curves
+      + snana.F90, snlc_fit.F90, psnid.F90: remove legacy else-branches
+        and REFAC_LCPLOT tests. Namelist key REFAC_LCPLOT is still accepted
+        but ignored.
 
 
 END:

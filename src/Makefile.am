@@ -275,7 +275,7 @@ $(OBJ)/psnid.o: $(SRC)/psnid.F90
 # ---------------------------------------------------------------------------
 
 $(OBJ)/sntools_table.o: $(SRC)/sntools_table.cpp $(SRC)/sntools_table.h \
-	$(SRC)/sntools_table_marz.c $(SRC)/sntools_table_text.c  $(SRC)/sntools_table_npz.c
+	$(SRC)/sntools_table_text.c  $(SRC)/sntools_table_npz.c
 	$(MKDIR_P) $(OBJ)
 	(cd $(OBJ); $(CXX) $(SNCXXFLAGS) $(IROOT) $(ICFITSIO) $(SRC)/sntools_table.cpp)
 

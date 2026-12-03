@@ -30,13 +30,11 @@
 #include "MWgaldust.h"
 #include "sntools.h"
 #include "sntools_cosmology.h"
-//xxx #include "sntools_stronglens.h"
+
 
 #include "snlc_sim.h"   
 #include "sntools_devel.h"
 #include "sntools_host.h"
-//xxx #include "sntools_weaklens.h"
-//xxx #include "sntools_stronglens.h"
 #include "sntools_wronghost.h"
 #include "sntools_nonlinearity.h"
 #include "sntools_fluxErrModels.h"
@@ -980,7 +978,6 @@ void set_user_defaults(void) {
   INPUTS.APPLYFLAG_MWEBV     = 0 ;    // default: do NOT correct fluxes
   INPUTS.MWEBV_FLAG          = 1 ;    // default is to do MW extinctio
 
-  // xxx mark delete Jun 20 2026 INPUTS.MWEBV_SIGRATIO      =  0.16;  // default ERR(MWEBV)/MWEBV
   INPUTS.MWEBV_SIGRATIO      = -9.0 ;  // disable default, 6.20.2026
 
   INPUTS.MWEBV_SIG           =  0.0 ;  // add  error in quad on MWEBV (mag)
@@ -10335,7 +10332,6 @@ void dump_modelSmearSigma(void) {
 
   for(ilam=0; ilam < NLAM; ilam++ ) {
     LAM = LAMARRAY[ilam] ;
-    // xxx mark arrayStat_legacy(NRANGEN, MAGSMEAR[ilam], &AVG, &STD, &MEDIAN);
     arrayStat_STD(NRANGEN, MAGSMEAR[ilam], &WGT_IGNORE, fnam,  &AVG, &STD);
     printf("\t LAM = %6.0f : magSmear(AVG,STD) = %6.3f , %5.3f \n", 
 	   LAM, AVG, STD); fflush(stdout);
@@ -18500,7 +18496,6 @@ void SIMLIB_initGlobalHeader(void) {
   SIMLIB_GLOBAL_HEADER.NLIBID             = 0 ;
   SIMLIB_GLOBAL_HEADER.NFIELD_TEXPOSE     = 0 ;
   SIMLIB_GLOBAL_HEADER.NGENSKIP_PEAKMJD   = 0 ;
-  // xxx mark delete sprintf(SIMLIB_GLOBAL_HEADER.FIELD,  "%s", FIELD_NONAME);
   SIMLIB_GLOBAL_HEADER.FIELD[0] = 0;
 
   sprintf(SIMLIB_GLOBAL_HEADER.SKYSIG_UNIT, "%s", 
@@ -19989,21 +19984,6 @@ void  SIMLIB_readNextCadence_TEXT(void) {
 
 	KEEP_MJD =  keep_SIMLIB_MJD(MJD); // return bool
 
-	/* xxxxxxxx mark delete Nov 13 2026 xxxxxxxx
-	KEEP_MJD =  (MJD >= INPUTS.GENRANGE_MJD[0] && MJD <= INPUTS.GENRANGE_MJD[1]) ;
-	if ( MJD > INPUTS.GENRANGE_MJD_EXCLUDE[0] && 
-	     MJD < INPUTS.GENRANGE_MJD_EXCLUDE[1] ) { KEEP_MJD = 0; }
-	
-
-	// RP  11/2026
-	if ( INPUTS.MJD_MASK[0] > 0.0 ) {  // Nov 2026: periodic mask (decon)
-	  double dT = fmod(MJD - INPUTS.MJD_MASK_START, INPUTS.MJD_MASK[0]);
-	  if ( dT < 0.0 ) { dT += INPUTS.MJD_MASK[0]; }
-	  if ( dT < INPUTS.MJD_MASK[1] ) { KEEP_MJD = 0; }
-	}
-	xxxxxxxxx end mark xxxxxxxx*/
-
-
 	// code aborts below if ISTORE is too big, but to avoid corrupting
 	// abort messages, don't exceed array bound here.
 	if ( KEEP_MJD &&  ISTORE < MXOBS_SIMLIB ) {
@@ -21412,7 +21392,6 @@ bool keep_SIMLIB_MJD(double MJD) {
     }
     
     dT  = fmod(MJD_LOCAL - MJD_START, PERIOD);
-    // xxx mark delete    if ( dT < 0.0 ) { dT += INPUTS.MJD_MASK[0]; }
     if ( dT > TIME_UNMASKED ) { KEEP_MJD = false ; }
   }
 
@@ -21456,12 +21435,6 @@ bool keep_SIMLIB_OBS(int OBS) {
   if ( MJD > GENLC.MJD_RANGE[1] ) { return(NOKEEP); }
 
   if (LTRACE) {printf(" xxx 1 pass explicit MJD cut\n"); fflush(stdout); }
-
-  /* xxxxxxx mark obsolete Nov 13 2026 xxxxxxxxx
-  if ( !keep_SIMLIB_MJD(OBS) ) { return(NOKEEP); }
-  if (LTRACE) {printf(" xxx 2 pass keep_SIMLIB_MJD \n"); fflush(stdout); }
-  xxxxxxxxxxx end mark xxxxxxxxx*/
-
 
   // check option to skip field 
   if ( SKIP_SIMLIB_FIELD(1,FIELD) ) { return(NOKEEP); }
@@ -22247,7 +22220,6 @@ double get_TEXPOSE(int epoch) {
 	
   for(ifld = 0; ifld < NFIELD_TEXPOSE; ifld++ ) {
     FIELD_TMP = SIMLIB_GLOBAL_HEADER.FIELD_TEXPOSE[ifld] ;
-    // xxx mark  del May 27 2026  if ( strcmp(FIELD,FIELD_TMP) == 0 )  { ifld_match = ifld; }
     if ( strstr(FIELD,FIELD_TMP) != NULL )  { ifld_match = ifld; }  // partial match sufficient
   }
 
@@ -27025,7 +26997,6 @@ void init_genmodel(void) {
     OPTMASK = INPUTS.USE_BINARY_SIMSED;
     if( INPUTS.JOBID > 0 ) { OPTMASK += OPTMASK_INIT_SIMSED_BATCH; }
 
-    // xxx mark ,GENLC.SURVEY_NAME
     istat = init_genmag_SIMSED (INPUTS.GENMODEL
 				,INPUTS.PATH_BINARY_SIMSED
 				,SIMLIB_GLOBAL_HEADER.SURVEY_NAME
@@ -27189,8 +27160,6 @@ void init_genmodel(void) {
   prep_dustFlags();
 
   malloc_GENFILT(); // Jan 28 2022
-
-  // xxx mark  init_detcor_genmodel(); // Nov 2026: needs filters from model init
 
   return ;
 
@@ -28022,8 +27991,6 @@ void gen_fluxNoise_calc(int epoch, int vbose, FLUXNOISE_DEF *FLUXNOISE) {
   double  skysig     = SIMLIB_OBS_GEN.SKYSIG[epoch] ;
   double  readnoise  = SIMLIB_OBS_GEN.READNOISE[epoch] ;
   double  psfsig1    = SIMLIB_OBS_GEN.PSFSIG1[epoch] ; // pixels
-  // xxx mark?  double  psfsig2    = SIMLIB_OBS_GEN.PSFSIG2[epoch] ;
-  // xxx mark?  double  psfratio   = SIMLIB_OBS_GEN.PSFRATIO[epoch] ;
   double  nea        = SIMLIB_OBS_GEN.NEA[epoch] ;
   double  zpt        = SIMLIB_OBS_GEN.ZPTADU[epoch] ;
   double  zpterr     = SIMLIB_OBS_GEN.ZPTERR[epoch] ;
@@ -28189,7 +28156,6 @@ void gen_fluxNoise_calc(int epoch, int vbose, FLUXNOISE_DEF *FLUXNOISE) {
   }
 
   // calculated ERROR and SNR are for error fudges 
-  // xxx mark?  SQSIG_CALC    = sqsig_data + template_sqerr_pe ;
   SNR_CALC_SZT  = fluxsn_pe / sqrt(sqsig_data + template_sqerr_pe);
   SNR_CALC_ST   = fluxsn_pe / sqrt(sqsig_noZ  + template_sqerr_pe);
   SNR_CALC_S    = fluxsn_pe / sqrt(sqsig_noZ); 

@@ -12,13 +12,11 @@
 
 #include "sntools.h"
 #include "sntools_cosmology.h"
-//xxx #include "sntools_stronglens.h"
 #include "snlc_sim.h"
 #include "sntools_host.h"
 #include "sntools_wronghost.h"
 #include "sntools_nonlinearity.h"
 #include "sntools_genSmear.h"
-//xxx #include "sntools_trigger.h" 
 #include "sntools_genPDF.h"
 #include "sntools_sim_readme.h"
 
@@ -850,11 +848,6 @@ void readme_docana_genmodel(int *iline, char *pad) {
     sprintf(cptr, "%sMUSHIFT:    %s", pad, INPUTS.STRING_MUSHIFT);
   }
 
-  /* xxx mark delete May 20 2025 xxxxxx
-  dval = (double)INPUTS.MUSHIFT[0] ;
-  VERSION_INFO_load(&i, pad, "MUSHIFT:", noComment,
-		    lenkey, false, nval1, &dval, -3.0, 3.0, -9.0);
-  xxxxxxx end mark xxxxxxx */
 
   // - - - - 
   // check extra cosmology keys
@@ -1143,11 +1136,9 @@ void readme_docana_epoch(int *iline, char *pad) {
   VERSION_INFO_load(&i, pad, "GENRANGE_MJD:", noComment, 
 		    lenkey, false, nval2, dptr, 21000.0,79000.0, -1.0); 
 
-  // xxx mark delete May 26 2025 xxxxxxx RESTORE Aug 26 2025
   dptr = INPUTS.GENRANGE_PEAKMJD;
   VERSION_INFO_load(&i, pad, "GENRANGE_PEAKMJD:", noComment, 
 		    lenkey, false, nval2, dptr, 1.0E3,1.0E5, -1.0); 
-  // xxxxxxxx end mark xxxxx*/
 
 
   dval = (double)INPUTS.GENSIGMA_PEAKMJD;
@@ -1356,11 +1347,6 @@ void readme_docana_output(int *iline, char *pad) {
   VERSION_INFO_load(&i, pad, "SNTYPE:", "spec Type, photID type", 
 		    lenkey, true, nval2, dval_list, 0.0,2000.0, -1.0); 
 
-  /* xxx mark delete Nov 12 2023 (check below under Misc) xxxx
-  dval = (double)INPUTS.CIDOFF ;
-  VERSION_INFO_load(&i, pad, "CIDOFF:", noComment, 
-		    lenkey, true, nval1, &dval, 0.0,1.0E9, -1.0); 
-  xxx */
 
   dval = (double)INPUTS.CIDRAN_MIN ;
   VERSION_INFO_load(&i, pad, "CIDRAN_MIN:", noComment, 

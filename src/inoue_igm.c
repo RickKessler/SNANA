@@ -14,12 +14,6 @@ void read_Inoue_coeffs() {
     int j, ix;
     char buff[1024];
 
-    /* xxxxxx mark delete May 5 2026 (caught by -Wall) xxxxxx
-    char *arg,buff[1024];
-    caught by -Wall char delim[]=" \n\t,\r";
-    caught by -Wall    double value;
-    xxxxxxxx end mark xxxxxx */
-
     NA=39;
     lam1 = malloc(sizeof(double)*NA);    
     ALAF1 = malloc(sizeof(double)*NA);    

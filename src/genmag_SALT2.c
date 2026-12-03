@@ -272,7 +272,6 @@ int init_genmag_SALT2(char *MODEL_VERSION, char *MODEL_EXTRAP_LATETIME,
     printf("\t Re-init %s -> skip reading files. \n", version);
     fflush(stdout);
     init_SALT2interp_SEDFLUX();
-    // xxx mark delete May 8 2025    init_SALT2interp_ERRMAP();
     SKIPREAD = 1;  // set logical in case we need it later
     return retval ;
   }
@@ -355,7 +354,6 @@ int init_genmag_SALT2(char *MODEL_VERSION, char *MODEL_EXTRAP_LATETIME,
 
   // init interp (for splines only)
   init_SALT2interp_SEDFLUX();
-  // xxx mark delete May 8 2025  init_SALT2interp_ERRMAP();
 
   NCALL_DBUG_SALT2 = 0;
 
@@ -3642,15 +3640,12 @@ void genSpec_SALT2(double *parList_SN, double *parList_HOST, double mwebv,
     GENFLUX = GENFLUX_LIST[ilam] ;
     LAM     = SPECTROGRAPH_SEDMODEL.LAMAVG_LIST[ilam] ;
     ZP      = SPECTROGRAPH_SEDMODEL.ZP_LIST[ilam] ;
-    // xxx mark delete Nov 9 2026 FTMP    = (LAM/hc) * GENFLUX * MWXT_FRAC; 
     FTMP    = (LAM/hc) * GENFLUX ;  
     
-    // xxxxxxxxx mark delete Nov 9 2026 xxxxxxxx
     if ( RESTORE_MWXT_BUG ) { 
       MWXT_FRAC  = SEDMODEL_TABLE_MWXT_FRAC[JFILT_SPECTROGRAPH][ilam] ;
       FTMP *= MWXT_FRAC ;
     }
-    // xxxxxxxx end mark xxxxxxxx
 
     /*xxxx
     printf(" xxx %s: ilam=%d LAM=%.1f ZP=%.3f  GENFLUX=%le\n",

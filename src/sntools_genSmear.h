@@ -45,7 +45,6 @@ int   exec_genSmear_override(int ipar, char *keyName, double *val) ;
 
 void  read_OIR_INFO(void) ;    // read misc. info/parameters
 void  sort_OIR_BANDS(void);
-void  prep_OIR_COVAR(void) ;
 
 void  read_VCR_VSI(void) ;     // read v_Si distribution
 void  read_VCR_INFO(void) ;    // read misc. info/parameters

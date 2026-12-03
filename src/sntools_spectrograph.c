@@ -50,7 +50,6 @@
 
 #include "fitsio.h"
 #include "sntools.h"
-// xxx mark del 9.05.2026   #include "genmag_SEDtools.h"
 #include "sntools_spectrograph.h"
 #include "sntools_dataformat_fits.h"
 
@@ -1072,7 +1071,6 @@ void read_spectrograph_fits(char *inFile) {
 
   // compute LAMAVG & LAMBIN
   double LBIN;
-  // xxx mark delete Oct 29 2024 INPUTS_SPECTRO.WRITE_MASK = WRITE_MASK_SPEC_DEFAULT;
   INPUTS_SPECTRO.WRITE_MASK = WRITE_MASK_SPECTRA ;   
   for(l=0; l <NBL; l++ ) {
     L0 = INPUTS_SPECTRO.LAMMIN_LIST[l] ;
@@ -1217,68 +1215,6 @@ void read_spectrograph_fits(char *inFile) {
 } // end read_spectrograph_fits
 
 
-
-/* xxxxxxxx mark delete 9.05.2026 xxxxxxxxxxx
-
-// ====================================================
-void compute_spectrograph_filter_overlap(void) {
-
-  // Created Mar 21 2024
-  // For each band, compute transmission-wgted overlap with spectrograph.
-  // This is just a diagnostic for SIMGEN*SPEC dump file, and not used for anything.
-
-  int    ifilt, ifilt_obs, NLAM, ilam ;
-  double LAMOBS, TRANS, SUMTRANS, SUMTRANS_SPEC, MAXTRANS,  OVERLAP ;  
-  double wavecor = 0.0 ;
-  char fnam[] = "compute_spectrograph_filter_overlap";  (void)fnam;
-
-  // ---------- BEGIN ---------
-
-  // define hard-wired cut to compute synthetic mags when
-  // a small fraction of filter-transmission lies outside 
-  // spectrograph wavelength range.
-  GENSPEC.OVERLAP_MIN = 0.99; 
-
-  for(ifilt=0; ifilt < MXFILTINDX; ifilt++ )  {
-    GENSPEC.LAMWIDTH_SYNFILT[ifilt] = 0.0 ;
-    GENSPEC.OVERLAP_SYNFILT[ifilt]  = 0.0 ;
-    GENSPEC.DO_SYNFILT[ifilt]       = false ;
-  }
-
-  // skip ifilt=0 --> spectrograph
-  for(ifilt=1; ifilt <= NFILT_SEDMODEL; ifilt++ ) {
-    ifilt_obs = FILTER_SEDMODEL[ifilt].ifilt_obs;
-
-    SUMTRANS = SUMTRANS_SPEC = MAXTRANS = 0.0 ;
-    NLAM = FILTER_SEDMODEL[ifilt].NLAM;
-    for ( ilam=0; ilam < NLAM; ilam++ ) {
-      get_LAMTRANS_SEDMODEL(ifilt, ilam, wavecor, 
-			    &LAMOBS, &TRANS );  // <== returned
-      SUMTRANS += TRANS ;
-      if ( TRANS > MAXTRANS ) { MAXTRANS = TRANS ; }
-      if ( LAMOBS > INPUTS_SPECTRO.LAM_MIN && LAMOBS < INPUTS_SPECTRO.LAM_MAX)
-	{ SUMTRANS_SPEC += TRANS; }
-    } // end ilam
-
-    OVERLAP = SUMTRANS_SPEC / SUMTRANS ;
-    GENSPEC.OVERLAP_SYNFILT[ifilt_obs] = OVERLAP ;
-    GENSPEC.DO_SYNFILT[ifilt_obs]      = ( OVERLAP > GENSPEC.OVERLAP_MIN );
-
-    GENSPEC.LAMWIDTH_SYNFILT[ifilt_obs] =
-      (SUMTRANS/MAXTRANS) * FILTER_SEDMODEL[ifilt].lamstep ;
-      
-    printf("\t %-12s overlap with spectrograph: %.5f \n",
-	   FILTER_SEDMODEL[ifilt].name, OVERLAP );
-    fflush(stdout);
-
-  } // end ifilt
-
-
-  return;
-
-} // end compute_spectrograph_filter_overlap
-
-xxxxxxx end mark xxxxxxxxxx*/
 
 
 // ====================================================
@@ -1711,7 +1647,6 @@ void create_ideal_spectrograph(double lammin, double lammax, double lambin ) {
   fflush(stdout);
 
   // - - - - - 
-  // xxx mark delete 10-29-2024 INPUTS_SPECTRO.WRITE_MASK = WRITE_MASK_SPEC_SED_TRUE;
   INPUTS_SPECTRO.WRITE_MASK = WRITE_MASK_SED_TRUE;   
   INPUTS_SPECTRO.LAM_MIN = LAM_MIN ;
   INPUTS_SPECTRO.LAM_MAX = LAM_MAX ;  

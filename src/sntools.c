@@ -4345,42 +4345,9 @@ double angSep( double RA1,double DEC1,
   // * scale = 3600 -> output is in arcsec
 
   double sep;
-  bool REFAC = false ;
-  // char fnam[] = "angSep";
-
+  char fnam[] = "angSep";  (void)fnam;
   // ------------- BEGIN ------------------
-
-  if ( REFAC ) {
-
-    double top, bot, arg, tmp ;
-    double cosD1 = cos(RADIAN*DEC1) ;
-    double cosD2 = cos(RADIAN*DEC2) ;
-    double sinD1 = sin(RADIAN*DEC1) ;
-    double sinD2 = sin(RADIAN*DEC2) ;
-
-    double cosRDIF = cos(RADIAN*(RA2-RA1));
-    double sinRDIF = sin(RADIAN*(RA2-RA1));
-    // double cos2RDIF = cosRDIF * cosRDIF;
-    double sin2RDIF = sinRDIF * sinRDIF;
-
-    tmp = (cosD1*sinD2 - sinD1*cosD2*cosRDIF);
-    top = cosD2*cosD2 * sin2RDIF + tmp*tmp ;
-    bot = sinD1*sinD2 + cosD1*cosD2*cosRDIF ;
-    arg = sqrt(top)/bot ;
-    sep = atan(arg)/RADIAN ;
-
-    /*
-    double sep_legacy = angSep_legacy(RA1,DEC1,  RA2,DEC2);
-    double sep_dif    = 3600.0*fabs(sep-sep_legacy);
-    printf(" xxx %s: sepDif = 3600(%f - %f) = %f arcsec  [top=%le]\n",
-	   fnam, sep, sep_legacy, sep_dif, top ) ; fflush(stdout);
-    */
-
-  }
-  else {
-    sep = angSep_dotprod(RA1,DEC1,  RA2,DEC2);
-  }
-
+  sep = angSep_dotprod(RA1,DEC1,  RA2,DEC2);
   return (sep * scale) ;
 
 } // end of angSep

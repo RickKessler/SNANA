@@ -161,7 +161,6 @@ int init_genmag_stretch2 (
       readchar(fp,cfilt);
       NFILT_STRTEMPL++ ;
       strcat(STRTEMPL_FILTERS, cfilt);
-      // xxx mark sprintf(STRTEMPL_FILTERS, "%s%s", STRTEMPL_FILTERS, cfilt);
     }
 
 

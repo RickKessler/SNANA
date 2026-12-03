@@ -313,14 +313,6 @@ double getRan_GENGAUSS_ASYM(GENGAUSS_ASYM_DEF *genGauss) {
   if ( NGRID < 0 || NGRID > 100 ) {
     print_preAbort_banner(fnam);
     dump_GENGAUSS_ASYM(genGauss);
-
-    /* xxxxxxxxx mark delete May 4 2026 xxxxxxxx
-    printf("\t peak = %f \n", peak);
-    printf("\t range(lo,hi) = %f, %f \n", lo, hi );
-    printf("\t sigma(lo,hi) = %f, %f \n", siglo, sighi );
-    printf("\t prob_expon_rewgt = %f \n", genGauss->PROB_EXPON_REWGT );
-    xxxxxxxx end mark */
-
     sprintf(c1err,"Crazy NGRID=%d", NGRID );
     errmsg(SEV_FATAL, 0, fnam, c1err, "" );
   }

@@ -191,7 +191,7 @@ COPY_SNLCINP_FILES = \
 # abort if any of these &SNLCINP inputs are specified 
 ABORT_ON_SNLCINP_INPUTS =  \
   [ "OUT_EPOCH_IGNORE_FILE",  "SNMJD_LIST_FILE", "SNMJD_OUT_FILE", \
-    "SIMLIB_OUT", "SIMLIB_OUTFILE", "MARZFILE_OUT" ]
+    "SIMLIB_OUT", "SIMLIB_OUTFILE" ]
 
 # - - - - - - -
 # define columns in merge file

@@ -196,17 +196,6 @@ void init_genmag_PySEDMODEL(char *MODEL_NAME, char *PATH_VERSION, int OPTMASK,
   // set wavelength range
   set_lamRanges_PySEDMODEL(MODEL_NAME);
 
-  /* xxx mark delete July 1 2023 xxxxxxx
-  // Dec 2022: set SED and filtercen limits; here they are hard wired, 
-  //  but we should really call a python method to return the values  
-  // start with generi default ...
-  SEDMODEL.RESTLAMMIN_FILTERCEN =  2000.0 ;
-  SEDMODEL.RESTLAMMAX_FILTERCEN = 20000.0 ;
-  SEDMODEL.LAMMIN_ALL           =  1000.0 ;
-  SEDMODEL.LAMMAX_ALL           = 25000.0 ;
-  xxxxxxx end mark xxxxxxxxx */
-
-
   // init a few C struct items
   Event_PySEDMODEL.LAST_EXTERNAL_ID = -9;
   Event_PySEDMODEL.LAM  = (double*) malloc( MXLAM_PySEDMODEL*MEMD ) ;

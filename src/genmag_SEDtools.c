@@ -641,7 +641,6 @@ void malloc_FLUXTABLE_SEDMODEL( int NFILT, int NZBIN, int NLAMPOW,
 
   // abort if flattened 1D size exceeds 4-byte pointer size of 2 billion.
   // Make sure to use long (8-byte) integers for local computation.
-  // xxx mark  NSED=32300; NDAY=206; NZBIN=185; NFILT=6; // xxx REMOVE
   long long int NBTMP1 = (NSED+1) * (NDAY+1) * (NLAMPOW+1) ;
   long long int NBTMP2 = (NZBIN+1) * (NFILT+1) ;
   long long int NBTOT_DBL = NBTMP1 * NBTMP2 ;
@@ -1335,7 +1334,6 @@ double getFluxLam_SEDMODEL(int ISED, int IEP, double TOBS, double LAMOBS,
 
   // if GENMODEL_MSKOPT & 16, force Flam<0 to zero  
   bool zero_NEGFLAM = zero_NEGFLAM_SEDMODEL(ISED, LAMSED, TREST, FLUX);
-  // xxx mark delete   if ( zero_NEGFLAM ) { FLUX = 0.0 ; }
   if ( zero_NEGFLAM ) { FLUX = 1.0E-20 ; }
 
   return(FLUX);
@@ -2369,7 +2367,6 @@ void pack_SEDBINARY(int OPT) {
       N++; // bug fix, Jun 2022
       tmpFlux = (double)SEDBINARY[N];
       // apply 1/flux-scale to return to originally stored flux
-      // xxx mark delete N++ ; 
       TEMP_SEDMODEL.FLUX[j] = tmpFlux/FLUXSCALE_LOCAL ; 
     } 
 

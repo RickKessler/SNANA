@@ -694,31 +694,6 @@ yaml_queue_extend(void **start, void **head, void **tail, void **end);
 #define YAML_MALLOC_STATIC(type) (type*)yaml_malloc(sizeof(type))
 #define YAML_MALLOC(size)        (yaml_char_t *)yaml_malloc(size)
 
-/* xxxxxxxxx mark delete xxxxxxxx
-
-// * Get the library version.
-
-
-YAML_DECLARE(const char *)
-yaml_get_version_string(void)
-{
-    return YAML_VERSION_STRING;
-}
-
-
-//  Get the library version numbers.
- 
-
-YAML_DECLARE(void)
-yaml_get_version(int *major, int *minor, int *patch)
-{
-    *major = YAML_VERSION_MAJOR;
-    *minor = YAML_VERSION_MINOR;
-    *patch = YAML_VERSION_PATCH;
-}
-xxxxxxxxxxx end mark xxxxxxx */
-
-
 
 /*
  * Allocate a dynamic memory block.

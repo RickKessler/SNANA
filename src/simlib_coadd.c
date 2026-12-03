@@ -135,7 +135,6 @@
 #include "simlib_tools.c"
 
 #define MXMJD     100000    // max MJDs per LIBID
-// xxx mark #define MXLIBID   6000
 #define MWEBV_MAX    2.0    // reject fields with such large MWEBV
 #define MXLINE_HEADER 200    // max lines for simlib header
 #define MXCHAR_LINE   200     

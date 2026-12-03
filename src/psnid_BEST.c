@@ -337,11 +337,6 @@ void INIT_TABLE_PSNID_LCPLOT(int OPT, char *TEXTFORMAT, int LSIM) ;
 void init_table_psnid_lcplot__(int *OPT, char *TEXTFORMAT, int *LSIM) 
 { INIT_TABLE_PSNID_LCPLOT(*OPT, TEXTFORMAT, *LSIM); }
 
-/* xxxxxx mark delete
-void PSNID_BEST_INIT_SNTABLE(int OPT, char *TEXTFORMAT, int LSIM) ;
-void psnid_best_init_sntable__(int *OPT, char *TEXTFORMAT, int *LSIM) 
-{ PSNID_BEST_INIT_SNTABLE(*OPT,TEXTFORMAT,*LSIM); }
-xxxx */
 
 void PSNID_BEST_TABLEFILE_HEADER(void);
 void PSNID_BEST_UPDATE_OUTPUT(char *CCID) ;
@@ -408,7 +403,7 @@ extern void init_table_simvar__(int *ID_TABLE, char *BLOCK, int len);
 #define PSNID_TABLE_ID    7788     // RK - for SNTABLE
 #define PSNID_TABLE_NAME "FITRES"  // idem
 
-// Nov 2026: LCPLOT table (REFAC_LCPLOT > 0) replaces legacy SNLCPAK
+// Nov 2026: LCPLOT table  replaces legacy SNLCPAK
 #define PSNID_LCPLOT_TABLE_ID    7800       // same as IDTABLE_LCPLOT in snana.F90
 #define PSNID_LCPLOT_TABLE_NAME  "LCPLOT"
 #define PSNID_LCPLOT_BLOCK_NAME  "LCPLOTVAR"
@@ -4243,11 +4238,9 @@ void psnid_best_store_PBayes(char *CCID, int z, double **evidence, int optdump)
   if ( itype_best >= 0 ) {
     sprintf(PSNID_BEST_RESULTS.FINAL_TYPE[z],"%s", 
 	    PSNID_TYPE_NAME[itype_best]);
-    // xxx mark    PSNID_BEST_RESULTS.FINAL_ITYPE[z] = itype_best ;
   }
   else {
     sprintf(PSNID_BEST_RESULTS.FINAL_TYPE[z],"UNKNOWN");
-    // xxx mark PSNID_BEST_RESULTS.FINAL_ITYPE[z] = -9;
   }
 
 
@@ -6208,7 +6201,6 @@ void PSNID_BEST_UPDATE_OUTPUT(char *CCID) {
   // (not snana indices)
   if ( PSNID_INPUTS.LSIM ) {
 
-    // xxx mark char SIMNAME_TYPE[12];
     get_simname_type__(SIMVAR_PSNID.TYPE, 20);
 
     for ( itype=0; itype < PSNID_NTYPES; itype++ ) { 

@@ -1028,7 +1028,6 @@ void interp_prep(void) {
       if ( LDMP_CORNER ) { 
 	sprintf(cval,"%d", J01);
 	strcat(ctmp, cval);
-	// xxx mark delete sprintf(ctmp,"%s%d ", ctmp, J01); 
       }
     } // ipar
 
@@ -1044,7 +1043,6 @@ void interp_prep(void) {
     }
     
     if ( LDMP_CORNER && RDFLAG ) { 
-      //xxx mark delete      sprintf(ctmp, "%s)", ctmp ) ;
       strcat(ctmp,")");
       printf("\t %s ISED=%4d  WGT=%10.6f (%s) \n", 
 	     ctmp, ISED, WGT, SEDMODEL.FILENAME[ISED] ) ;

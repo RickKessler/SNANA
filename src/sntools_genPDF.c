@@ -415,7 +415,6 @@ void init_genPDF_from_GenGauss(int IMAP, GENGAUSS_ASYM_DEF *GENGAUSS) {
   // Jul 30 2026 X.Tang - init IVAR_HOSTLIB/PTRVAL_SNVAR/USE_HOSTLIB per ivar
 
   double PEAK    = GENGAUSS->PEAK ;
-  // xxxx mark Jun 18 2025   double sig_tiny = PEAK/1.0E8; 
   double sig_tiny = PEAK/1.0E6; 
   if ( GENGAUSS->SIGMA[0] == 0.0 )  
     { GENGAUSS->SIGMA[0] = sig_tiny;  GENGAUSS->RANGE[0] = PEAK - 2.0*sig_tiny; }

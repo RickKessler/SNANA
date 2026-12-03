@@ -710,7 +710,6 @@ int interp_GRIDMAP(GRIDMAP_DEF *gridmap, double *data, char *callFun, double *in
     for ( ivar=0; ivar < NVAR; ivar++ ) {
       sprintf(cval," %f", data[ivar]);
       strcat(c2err, cval);
-      // xxx mark sprintf(c2err,"%s %f", c2err, data[ivar] ) ;   //.xyz
     }
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
   }

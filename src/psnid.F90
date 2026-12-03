@@ -425,14 +425,12 @@
 
        CALL INIT_TABLE_PSNID_FITRES(OPT_FITRES, FMT_forC, LSIM_SNANA, LEN_FMT)
        
-       if ( REFAC_LCPLOT > 0 ) then
-          ! use LCPLOT option and text format (not FITRES)
-          FMT_LCPLOT       = TEXTFORMAT_TABLE(ITABLE_LCPLOT)
-          LEN_FMT_LCPLOT   = INDEX(FMT_LCPLOT,' ') - 1
-          FMT_LCPLOT_forC  = FMT_LCPLOT(1:LEN_FMT_LCPLOT) // char(0)
-          CALL INIT_TABLE_PSNID_LCPLOT(OPT_LCPLOT, FMT_LCPLOT_forC, LSIM_SNANA,  &
-               LEN_FMT_LCPLOT)
-       endif
+       ! use LCPLOT option and text format (not FITRES)
+       FMT_LCPLOT       = TEXTFORMAT_TABLE(ITABLE_LCPLOT)
+       LEN_FMT_LCPLOT   = INDEX(FMT_LCPLOT,' ') - 1
+       FMT_LCPLOT_forC  = FMT_LCPLOT(1:LEN_FMT_LCPLOT) // char(0)
+       CALL INIT_TABLE_PSNID_LCPLOT(OPT_LCPLOT, FMT_LCPLOT_forC, LSIM_SNANA,  &
+            LEN_FMT_LCPLOT)
 
        ! xxx CALL PSNID_BEST_INIT_SNTABLE(OPT,FMT_forC,LSIM_SNANA,LEN_FMT)
 
@@ -1096,7 +1094,7 @@
     NVAR = NVAR + 1
     INPUT_ARRAY(NVAR) = W0_REF(1)
 
-    if ( REFAC_LCPLOT > 0 ) DEBUG_FLAG = 1102  ! pass flag to C code
+    DEBUG_FLAG = 1102  ! pass flag to C code (LCPLOT table)
     NVAR = NVAR + 1
     INPUT_ARRAY(NVAR) = DBLE(DEBUG_FLAG)
 
@@ -1313,10 +1311,7 @@
 
        IF ( METHOD_PSNID .EQ. METHOD_BEST ) THEN
 
-          if ( REFAC_LCPLOT > 0 ) then
-             CALL FILL_TABLE_PSNID_LCPLOT(iplot)    ! uses standard table
-          else
-          endif
+          CALL FILL_TABLE_PSNID_LCPLOT(iplot)    ! uses standard table
 
        ELSE IF ( METHOD_PSNID .EQ. METHOD_BEST2 ) THEN
           ! xxx mark delete CALL SNLCPLOT_PSNID_BEST2(iplot)  

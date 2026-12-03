@@ -77,11 +77,8 @@ int main(int argc, char **argv) {
   printf(" Begin %s \n", fnam ); fflush(stdout);
   parse_args(argc,argv);
 
-  // xxx mark  print_elapsed_time(t_start,"INIT", UNIT_TIME_SECOND) ;
-
   // do lots of sanity checks
   checkFiles();
-  // xxx mark print_elapsed_time(t_start,"checkFiles", UNIT_TIME_SECOND);
   print_cputime(t_start, STRING_CPUTIME_INIT,  UNIT_TIME_SECOND, 0);
 
   NF   = INPUTS.NFILE_IN ;

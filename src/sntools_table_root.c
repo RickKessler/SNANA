@@ -664,7 +664,6 @@ int sntable_read_exec_root(int IROW_MIN, int IROW_MAX) {
       { 
 	strcat(scanString,":");
 	strcat(scanString,ptrVar);
-	// xxx mark sprintf(scanString,"%s:%s", scanString, ptrVar); 
       }
 
     // make sure VARNAME exists.
@@ -932,7 +931,6 @@ int prepTreeString(char *treeName, char *string) {
       for(i=0; i < LENNAM; i++ ) {
 	sprintf(c1, "%c", treeName[i] );
 	strcat(TREETMP,c1);
-	// xxx mark sprintf(TREETMP, "%s%s", TREETMP, c1);
       }
     }     
 

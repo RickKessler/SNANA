@@ -14147,32 +14147,6 @@ IAUC name by specifying an IAUC option in {\tt SNTABLE\_LIST},
 If any one table has the IAUC specification then
 all tables will have IAUC written into the CID column.
 
-% ------------------------------------
-%  \clearpage
-   \subsubsection{{\tt MARZ} Format for Spectra}
-   \label{sss:marz}
-% ------------------------------------
-
-After simulating host spectra, the spectra can be translated 
-for analysis with the {\tt Marz} 
-utility\footnote{\url{http://samreay.github.io/Marz} 
-    (works with Chrome \& Firefox, not with Safari)}
-by specifying {\tt Marz} output format for the {\tt snana.exe} program,
-%
-\begin{verbatim}
-    &SNLCINP
-      MARZFILE_OUT = '***marz***.fits'
-      VERSION_PHOTOMETRY = 'XYZ'
-    &END
-           or
-   snana.exe NOFILE VERSION_PHOTOMETRY XYZ   MARZFILE_OUT '**marz**.fits'
-\end{verbatim}
-The argument of {\tt MARZFILE\_OUT} must include ''{\tt marz}'' in the
-file name. Only the first spectrum per event (assumed to be HOST) 
-is stored. SN spectra are not stored because {\tt Marz} works only
-with host spectra. 
-
-
 % --------------------------------------
 %  \clearpage
   \subsection{General Misc. Tools}

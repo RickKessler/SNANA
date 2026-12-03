@@ -1709,7 +1709,6 @@ void rd_ZPOFF(char *sdir, char *zpoff_file_override) {
 
     NZPOFF++;
     strcat(ZPOFF_STORE.FILTLIST,cfilt); 
-    // xxx mark delete  sprintf(ZPOFF_STORE.FILTLIST,"%s%s", ZPOFF_STORE.FILTLIST, cfilt );
     ZPOFF_STORE.FILTVALUES[NZPOFF] = zpoff ;
     ZPOFF_STORE.IFILTPATH[NZPOFF]  = NFILTPATH ;
   }

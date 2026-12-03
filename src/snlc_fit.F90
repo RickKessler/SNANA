@@ -1593,7 +1593,7 @@
        CALL TABLE_SNFIT(IDTABLE_FITRES,IFLAG_INI)
     ENDIF
 
-    IF ( REFAC_LCPLOT>0  .and. OPT_TABLE(ITABLE_LCPLOT) > 0 ) THEN
+    IF ( OPT_TABLE(ITABLE_LCPLOT) > 0 ) THEN
        CALL TABLE_LCPLOT(IDTABLE_LCPLOT, IFLAG_INI)  ! Nov 1 2026
     ENDIF
 
@@ -2348,7 +2348,7 @@
        CALL TABLE_SNFIT(IDTABLE_FITRES,IFLAG_ANA)
     ENDIF
 
-    IF ( REFAC_LCPLOT > 0 .and. OPT_TABLE(ITABLE_LCPLOT) > 0 ) THEN
+    IF ( OPT_TABLE(ITABLE_LCPLOT) > 0 ) THEN
        CALL TABLE_LCPLOT(IDTABLE_LCPLOT, IFLAG_ANA)  ! Nov 1 2026
     ENDIF
 
@@ -8513,9 +8513,6 @@
       STD          = SNLC_REDSHIFT_ERR
       CZTMP        = 'zBEST-Gauss'
       LZDONE       = .TRUE.  ! Feb 2 2026 fix
-
-! Jan 2021: if user has not specified PRIOR_ZERRSCALE, then set it to 1
-      ! xxx mark del 10.22.2026 if ( PRIOR_ZERRSCALE == 1000.01 )  PRIOR_ZERRSCALE = 1.0
       
       if ( SNLC_REDSHIFT_ERR < 0.05 ) then ! avoid crazy zSpec err
          PHOTODZ_REJECT   = SNLC_REDSHIFT_ERR

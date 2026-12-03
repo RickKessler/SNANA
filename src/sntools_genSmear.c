@@ -94,7 +94,6 @@
 #include "fitsio.h"
 #include "sntools.h"
 #include "genmag_SEDtools.h"
-// xxx #include "genmag_extrap.h"
 #include "genmag_SALT2.h"
 #include "sntools_genSmear.h"
 #include "sntools_devel.h"
@@ -1187,26 +1186,13 @@ void  init_genSmear_SALT2(char *versionSALT2, char *smearModel,
       { 
 	sprintf(ctmp," %5.3f", GENSMEAR_SALT2.SIGCOH_LAM.YVAL[ilam]);
 	strcat(tmpLine, ctmp);
-
-	/* xxxxxx mark delete May 4 2026 xxxxxx
-	sprintf(tmpLine, "%s %5.3f", 
-		tmpLine, GENSMEAR_SALT2.SIGCOH_LAM.YVAL[ilam] ); 
-	xxxxxx end mark xxxxxxx */
-
       }
 
     sprintf(ctmp," for LAM ="); strcat(tmpLine, ctmp);
-    // xxx mark delete sprintf(tmpLine, "%s for LAM =", tmpLine );
 
     for(ilam=0; ilam < NBIN; ilam++ ) {
       sprintf(ctmp," %.1f", GENSMEAR_SALT2.SIGCOH_LAM.XVAL[ilam]);
       strcat(tmpLine, ctmp);
-
-      /* xxxxxxx mark delete
-      sprintf(tmpLine, "%s %.1f", 
-		tmpLine, GENSMEAR_SALT2.SIGCOH_LAM.XVAL[ilam] );
-      xxxxxx end mark xxx */
-
     } 
 
   }
@@ -2872,8 +2858,6 @@ void init_genSmear_OIR(char *VERSION) {
   // sort OIR bands by wavelength
   sort_OIR_BANDS();
 
-  // prepare covariance matrix
-  prep_OIR_COVAR();
 
   printf("\t Initialize OIR model of %s correlations (A19) \n", 
 	 FILTERS_OIR );
@@ -3149,32 +3133,6 @@ void sort_OIR_BANDS(void) {
 
 
 } // end of  sort_OIR_BANDS
-
-// ****************************************
-void  prep_OIR_COVAR(void) {
-
-  /* xxxx mark delete May 4 2026 xxxxxx
-  int ic1, ic2, NC, N;
-  double S1, S2, rho ;
-  char fnam[] = "prep_OIR_COVAR" ;
-  // ------------- BEGIN ----------
-  NC = NBAND_OIR ;
-  N  = 0 ;
-  for(ic1=0; ic1<NC; ic1++ ) {
-    for(ic2=0; ic2<NC; ic2++ ) {
-      rho = GENSMEAR_OIR.COLOR_CORMAT[ic1][ic2] ;
-      S1  = GENSMEAR_OIR.COLOR_SIGMA[ic1] ;
-      S2  = GENSMEAR_OIR.COLOR_SIGMA[ic2] ;
-      // COV = (S1 * S2 * rho) ;
-      // xxx      printf("hiiiiiiiiiii8 %f\n",S1);
-      N++ ;
-
-    }  // ic2
-  }    // ic1
-  xxxxxxxx end mark xxxxxx */
-
-} // end of   prep_OIR_COVAR
-
 
 
 // ***************************************

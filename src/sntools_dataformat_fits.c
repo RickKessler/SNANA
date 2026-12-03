@@ -542,12 +542,6 @@ void wr_snfitsio_init_head(void) {
   } // end SNFITSIO_SIMFLAG_SNANA
 
   // - - - - - - - - - - - - 
-  /* xxxxxxxx mark delete Aug 26 2026 xxxxxxxxx
-  if ( SNFITSIO_SIMFLAG_SNANA ) {
-    sprintf(parName,"%s", "SIM_SUBSAMPLE_INDEX" );
-    wr_snfitsio_addCol( "1I", parName, itype );
-  }
-  xxxxxxxxx end mark xxxxxxxxx */
 
   // ----------------------
   // create header table. 
@@ -703,10 +697,10 @@ void wr_snfitsio_init_host(int igal, int itype) {
 
   // add zPHOT quantiles, and logmass zgrid 
   int NZq, NZm;
-  // xxx mark delete Oct 3 2026   if ( REFAC_DATA_FLAG == 701 ) {
+
   NZq = SNDATA.HOSTGALz_QUANTILE_ZPHOT[0].NZ ;  
   NZm = SNDATA.HOSTGALz_LOGMASS[0].NZ ; 
-  // xxxx mark }
+
 
   if ( LEGACY_NZQ_NZM > 0 ) {
     NZq = MXBIN_HOSTGALz_QUANTILE;  // legacy
@@ -846,12 +840,6 @@ void wr_snfitsio_init_phot(void) {
       wr_snfitsio_addCol( "1E" , "YPIX"  , itype ) ;
     }
 
-    /* xxxxxxxx mark delete Aug 17 2026; moved up before DETNUM xxxxxxxxxxxx
-        if ( SNDATA.HAS_IMGNUM ) 	
-      { wr_snfitsio_addCol( "1J",  "IMGNUM" , itype ) ; }  // Oct 2021; 
-    xxxxxxxxx end mark xxxxxxxxx */
-
-    // xxx mark delete sprintf(FMT,"%dA", MXCHAR_FIELDNAME); 
     sprintf(FMT,"%dA", SNDATA.MXLEN_FIELDNAME); 
     wr_snfitsio_addCol( FMT, "FIELD"       , itype ) ; 
     
@@ -883,11 +871,6 @@ void wr_snfitsio_init_phot(void) {
     wr_snfitsio_addCol( "1E" , "ZEROPT_ERR" , itype ) ;
     wr_snfitsio_addCol( "1E" , "TEXPOSE"    , itype ) ; 
     wr_snfitsio_addCol( "1E" , "GAIN"       , itype ) ; 
-
-    /* xxxxxxxx mark delete Aug 17 2026 xxxxxxxxxxx
-    wr_snfitsio_addCol( "1E" , "XPIX" , itype ) ;
-    wr_snfitsio_addCol( "1E" , "YPIX" , itype ) ;
-    xxxxxxxxx end mark xxxxxxx*/
 
     if ( SNFITSIO_ATMOS ) {  // July 2023
       wr_snfitsio_addCol( "1E" , "dRA" ,     itype ) ; // RA(obs) - RA_AVG(band)
@@ -1150,11 +1133,6 @@ void wr_snfitsio_create(int itype ) {
 		  "Zero point for calibrated flux", &istat );
 
   // misc flags
-  /* xxxx mark delete Aug 17 2026 xxxxxxx
-  fits_update_key(fp, TINT, "MWEBV_APPLYFLAG",  // July 2018
-		  &SNDATA.APPLYFLAG_MWEBV,
-		  "1 -> Apply MWEBV cor to FLUXCAL", &istat );
-  xxxxxxx end mark */
 
   fits_update_key(fp, TINT, "DETINFO_FLAG",  // July 2023
 		  &SNFITSIO_DETINFO,
@@ -2514,16 +2492,6 @@ void wr_snfitsio_fillTable_HOSTGALz(int *COLNUM_INDX, int itype, HOSTGALz_DEF *H
   WR_SNFITSIO_TABLEVAL[itype].value_I = HOSTGALz->NZ ;
   wr_snfitsio_fillTable ( ptrColnum, HOSTGALz->VARNAME_NZ, itype );
 
-  // xxx mark del Oct 7 2026 if ( NZ == 0 &&  !LEGACY_NZQ_NZM ) { *COLNUM_INDX = LOC+2; return; } 
-  /* xxxx mark delete oct 3 2026 xxxxxxx
-  if ( REFAC_DATA_FLAG == 701 ) {
-    if ( NZ == 0 ) {
-      *COLNUM_INDX = LOC;
-      return;
-    }
-  }
-  xxxxxxxx end mark */
-
   LOC++ ; 
   if ( NZ > 0 ) {
     ptrColnum = &WR_SNFITSIO_TABLEVAL[itype].COLNUM_LOOKUP[LOC] ;
@@ -2673,16 +2641,6 @@ void wr_snfitsio_update_phot(int ep) {
     LOC++ ; ptrColnum = &WR_SNFITSIO_TABLEVAL[itype].COLNUM_LOOKUP[LOC] ;
     WR_SNFITSIO_TABLEVAL[itype].value_E = SNDATA.GAIN[ep] ;
     wr_snfitsio_fillTable ( ptrColnum, "GAIN", itype );
-
-    /* xxxxxxxxxx mark delete Aug 2026 xxxxxxx
-    LOC++ ; ptrColnum = &WR_SNFITSIO_TABLEVAL[itype].COLNUM_LOOKUP[LOC] ;
-    WR_SNFITSIO_TABLEVAL[itype].value_E = SNDATA.XPIX[ep] ;
-    wr_snfitsio_fillTable ( ptrColnum, "XPIX", itype );
-    
-    LOC++ ; ptrColnum = &WR_SNFITSIO_TABLEVAL[itype].COLNUM_LOOKUP[LOC] ;
-    WR_SNFITSIO_TABLEVAL[itype].value_E = SNDATA.YPIX[ep] ;
-    wr_snfitsio_fillTable ( ptrColnum, "YPIX", itype );
-    xxxxxxx end mark xxxx*/
 
 
     // check writing atmos/DCR information (July 2023)

@@ -14,10 +14,8 @@
 
  Oct 19 2026: add _NPZ variables and function 
 
- Nov 09 2026: move SNLCPAK/SPECPAK declarations to sntools_hpak_legacy.h
-              (refactor only)
-
- Nov 13 2026: comment out HPAK_LEGACY preproc flag ... hopefully forever.
+ Dec 03 2026: remove obsolete SNLCPAK/SPECPAK declarations (HPAK_LEGACY)
+              and MARZ output option.
 
  Nov 26 2026: add SNTABLE_APPENDCOL_[INIT,SELECT,HEADER,STORE,EXEC] tools to append
               entire columns to an existing table file (TEXT or NPZ format).
@@ -31,16 +29,12 @@
 #define USE_TEXT  // always leave this on; same logic as for ROOT, ...
 #define USE_ROOT     
 #define USE_NPZ   // always leave this on (Oct 19 2026)
-#define USE_MARZ  // always leave this on
 
 
 // define global index for each format; may be useful for internal format tracking
 #define IFORMAT_TEXT   1
 #define IFORMAT_ROOT   2
 #define IFORMAT_NPZ    3
-#define IFORMAT_MARZ   4
-
-// #define HPAK_LEGACY // Nov 9 2026 - use legacy SNLCPAK and SPECPAK
 
 // ---------------------------------------
 // flags to identify TABLEFILE_TYPE 
@@ -50,8 +44,7 @@
 #define IFILETYPE_ROOT   2
 #define IFILETYPE_TEXT   3
 #define IFILETYPE_NPZ    4 
-#define IFILETYPE_MARZ   5
-#define MXTABLEFILETYPE  6
+#define MXTABLEFILETYPE  5
 
 #define MXCHAR_FILENAME  300
 #define MXCHAR_VARLIST   2000  
@@ -72,7 +65,6 @@
 #define TABLENAME_SNANA   "SNANA"
 #define TABLEID_FITRES     7788
 #define TABLEID_SNANA      7100
-#define TABLEID_MARZ       8100
 #define MXTABLE              10  // max number of tables declared
 
 char STRING_TABLEFILE_TYPE[MXTABLEFILETYPE][12] ;
@@ -582,7 +574,6 @@ extern"C" {
   int ISFILE_ROOT(char *fileName);
   int ISFILE_TEXT(char *fileName);
   int ISFILE_NPZ (char *fileName);
-  int ISFILE_MARZ(char *fileName);
 				 
 #ifdef __cplusplus
 }          

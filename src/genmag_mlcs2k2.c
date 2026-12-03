@@ -210,8 +210,6 @@ int init_genmag_mlcs2k2(
 
       NFILT_MLCS2k2++ ;
       sprintf(cfilt,"%c", FILTSTRING_MLCS2k2[ifilt] );
-
-      // xxx mark delete Nov 14 2025 sprintf(filtlist,"%s%s", filtlist, cfilt );
       strcat(filtlist, cfilt );
 
       if ( strcmp(cfilt,"Y") == 0 ) LAMRANGE_MLCS2k2[1] = MAXLAM_MLCS2k2_Y ;

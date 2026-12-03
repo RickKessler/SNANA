@@ -943,7 +943,6 @@ void genmag_BAYESN(
       magobs_list[o] = BAYESN_MODEL_INFO.M0 + BAYESN_MODEL_INFO.DELTAM
 	+ DLMAG - 2.5*log10(flux_list[o]/hc_local) + ZP_MODEL; 
 
-      // xxx mark delete Aug 20 2025: magerr_list[o] = 0.01; // RK 0.1 is too big for LCfit
       magerr_list[o] = get_magerr_BAYESN(Trest_list[o],meanlam_rest, parList_SN, parList_HOST);
     }
   } // end second o loop over Nobs bins
@@ -974,7 +973,6 @@ void init_magerr_BAYESN(void) {
 
   // Created Aug 20 2025 by R.Kessler & Mykola
 
-  // xxx mark delete Oct 29 2025    OPT_BAYESN_MAGERR = OPT_BAYESN_MAGERR_POLY;
   OPT_BAYESN_MAGERR = OPT_BAYESN_MAGERR_MAP; 
   bool FOUND_MAGERR_MODEL = false ;
   char fnam[] = "init_magerr_BAYESN" ;

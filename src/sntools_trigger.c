@@ -1205,14 +1205,6 @@ void  init_searcheff_shifts(int imap, SEARCHEFF_INFO_DEF *SEARCHEFF_INFO) {
   MAP->MAGSHIFT = MAGSHIFT ; 
 
   // - - - - - - -
-  /* xxx mark delete May 4 2026 ... SHIFT unclear ?? xxxxx
-  if ( MAGSHIFT != 0.0 ) {
-    printf("\t set SHIFT = %8.2f for %s PEAK & HOST mags \n",
-	   SHIFT, MAPTYPE ); fflush(stdout);
-  }    
-  xxxxxxxxxx end mark xxxxxxx  */
-
-
 
   if ( NSHIFT == 0 ) { return ; }  
 
@@ -1455,13 +1447,6 @@ void read_searcheff_map(char *USER_MAP_FILE, SEARCHEFF_INFO_DEF *SEARCHEFF_INFO)
   sprintf(cptr, "\t %s", "GRID-MAP read from ");
   cptr = SEARCHEFF_INFO->README[N] ;  N++ ;  
   sprintf(cptr, "\t %.*s", MXPATHLEN-5, ptrFile_final );
-
-  /* xxx mark delete Mar 9 2026 xxxxxxxx
-  if ( fabs(SPECEFF_SCALE-1.0) > 0.0001 ) {
-    cptr = SEARCHEFF_SPECID_INFO.README[N] ;    N++ ;  
-    sprintf(cptr, "\t EffSpec from file is scaled by %le", SPECEFF_SCALE );
-  }
-  xxxx */
 
   SEARCHEFF_INFO->NLINE_README = N ;
 
@@ -1919,12 +1904,6 @@ FILE *open_zHOST_FILE(int VBOSE) {
 
   fp = NULL ;
 
-  /* xxxxxx mark delete 
-  INPUTS_SEARCHEFF.IFLAG_zHOST_EFFZERO = 0;
-  INPUTS_SEARCHEFF.IFLAG_zHOST_EFFONE  = 0;  
-  INPUTS_SEARCHEFF.NMAP_zHOST = 0 ;
-  xxxxxx end mark */
-
   ptrFile_user  = INPUTS_SEARCHEFF.USER_zHOST_FILE ; // from sim-input
   ptrFile_final = INPUTS_SEARCHEFF.zHOST_FILE ;      // includes full path
   
@@ -1934,22 +1913,10 @@ FILE *open_zHOST_FILE(int VBOSE) {
   }
   else if ( strcmp(ptrFile_user,"ZERO") == 0 ) {
 
-    /* xxxx mark delete 4.28.2026 xxxxxxx
-    // no file to read, but set all EFF_zHOST=0  (Jun 2018)
-    INPUTS_SEARCHEFF.IFLAG_zHOST_EFFZERO = 1;
-    if ( LPRINT ) 
-      { printf("\n  SEARCHEFF_zHOST_FILE=ZERO -> Force EFF_zHOST=0 \n"); }
-    xxxxxxxxx end mark xxxx */
-
     return(fp) ;
   }
   else if ( strcmp(ptrFile_user,"ONE") == 0 ) {
-    /* xxxx mark delete 4.28.2026 xxxxxxx
-    // no file to read, but set all EFF_zHOST=1  (Nov 2024)
-    INPUTS_SEARCHEFF.IFLAG_zHOST_EFFONE = 1;
-    if ( LPRINT ) 
-      { printf("\n  SEARCHEFF_zHOST_FILE=ONE -> Force EFF_zHOST=1 \n"); }
-    xxxxxxxx end mark xxxxxx */
+
     return(fp) ;
   }
   else { 
@@ -3027,7 +2994,6 @@ int gen_searcheff_map(int ID, SEARCHEFF_INFO_DEF *SEARCHEFF_INFO, double *EFF) {
   *EFF = EFF_LOCAL ;  
 
   // compare spec-eff to random number
-  // xxx mark  RAN = SEARCHEFF_RANDOMS.FLAT_SPEC[0] ;
   RAN = ptr_FLAT_RANDOMS[INDX_RAN];
   if ( RAN > EFF_LOCAL ) { LFIND = 0 ; }
 
@@ -3295,8 +3261,6 @@ bool MATCH_SEARCHEFF_FIELD(char *field_map) {
 
   for(i=0; i < 1; i++ ) { // only check first FIELD among overlaps
     field_data = SEARCHEFF_DATA.FIELDLIST_OVP[i];
-
-    // xxx mark delete Mar 3 2026 if ( strstr(field_map,field_data) != NULL ) { return true ; }
     OVP = ( strstr(field_map,field_data) != NULL );
 
     if ( OVP ) { return true ; }

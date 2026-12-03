@@ -1729,7 +1729,6 @@ void copy_keyword_nocolon(char *key_in, char *key_out) {
   int lenkey = strlen(key_in);
   sprintf(key_out, "%s", key_in) ;
   if ( strstr(key_out,COLON) != NULL ) { key_out[lenkey-1] = 0; } 
-  // xxx mark delete { sprintf(&key_out[lenkey-1],"") ; }
 
   return;
 } // end copy_keyword_nocolon

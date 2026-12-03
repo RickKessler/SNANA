@@ -6,8 +6,6 @@
 ! May 6 2026: define MARK_USED macro to suppress "unused argument" with -Wall compile flag
 #define MARK_USED(FOO) IF(.FALSE.)THEN;DO;IF(SIZE(SHAPE(FOO))==-1) EXIT;ENDDO;ENDIF
 
-!#define HPAK_LEGACY  ! Nov 9 2026; commented out Nov 13 2026
-
 ! =====================================================================
   MODULE SNPAR
     IMPLICIT NONE
@@ -115,8 +113,7 @@
         ,ISTAT_SKIP           = -1  & 
         ,ITABLE_SNANA=1, ITABLE_FITRES=2, ITABLE_OUTLIER=3   & 
         ,ITABLE_LCPLOT=4                                     &
-        ,ITABLE_SNLCPAK=5, ITABLE_SPECPAK=6                  & 
-        ,ITABLE_MODELSPEC=7, ITABLE_MARZ=8, ITABLE_DMPFCN=9  &
+        ,ITABLE_MODELSPEC=7, ITABLE_DMPFCN=9                 &
         ,ITABLE_PRIOR=10, ITABLE_PDF=11                      &
         ,MXTABLE = 11   & 
         ,IDTABLE_SNANA     = 7100   &  ! anaysis variables, every event
@@ -124,7 +121,6 @@
         ,IDTABLE_LCPLOT    = 7800   &  ! LC dump for LCPLOT (Nov 1 2026)
         ,IDTABLE_OUTLIER   = 7900   &  ! outlier fluxes (Mar 2021)
         ,IDTABLE_MODELSPEC = 8000   &  ! SALT2 model spectra from LC fit
-        ,IDTABLE_MARZ      = 8100   &  ! MARZ table for spectra
         ,IDTABLE_DMPFCN    = 8200   &  ! for DMPFCN (jan 2025)
         ,IDTABLE_PRIOR     = 8300   &  ! priors in snlc_fit
         ,IDTABLE_PDF       = 8400   &  ! marg & naive pdf1d
@@ -163,19 +159,6 @@
         ,FLAG_DOCANA_START  =  1   &  ! flags DOCUMENTATION key
         ,FLAG_DOCANA_END    =  2   &  ! flags DOCUMENTATION_END
         ,FLAG_DOCANA_ERROR  = -1   &  ! flags missing DOCANA keys
-        ,SNLCPAK_EPFLAG_FLUXDATA    = 1     &  ! epoch-dependent
-        ,SNLCPAK_EPFLAG_REJECT      = 2  & 
-        ,SNLCPAK_EPFLAG_CHI2        = 3  & 
-        ,SNLCPAK_EPFLAG_FITFUN      = 4  &   ! fit function on MJD grid to see smooth function
-        ,SNLCPAK_EPFLAG_FLUXSIM     = 5  &   ! sim flux at each obs
-        ,SNLCPAK_EPFLAG_FLUXREST    = 6  & 
-        ,SNLCPAK_EPFLAG_KCOR        = 7  & 
-        ,SNLCPAK_EPFLAG_AVWARP      = 8  & 
-        ,SNLCPAK_EPFLAG_SIMFLUXREST = 9  & 
-        ,SNLCPAK_BANDFLAG_NDOF    = 100  & 
-        ,SNLCPAK_BANDFLAG_PKFLUX  = 101   &  ! filter-dependent
-        ,SNLCPAK_BANDFLAG_PKMJD   = 102  & 
-        ,SNLCPAK_BANDFLAG_CHI2    = 103  & 
         ,IFLAG_INI=1, IFLAG_ANA=2, IFLAG_END=3  & 
         ,MASK_FLUXCOR_SNANA    = 1  & 
         ,MASK_FLUXERRCOR_SNANA = 2  & 
@@ -416,7 +399,6 @@
          USE_TABLEFILE_ROOT    &  ! write table in ROOT format
         ,USE_TABLEFILE_TEXT    &  ! write table in TEXT format
         ,USE_TABLEFILE_NPZ     &  ! write table in NPZ  format
-        ,USE_TABLEFILE_MARZ    &  ! write table in MARZ/FITS format
         ,USE_TABLEFILE         &  ! T if either any of the above are set
         ,WRTABLEFILE_IAUC      &  ! T-> add IAUC column(for writing tables)
         ,WRTABLEFILE_SIMVAR    &  ! T-> include SIM_XXX vars for simulation
@@ -519,8 +501,6 @@
     INTEGER  & 
          NEP_OUTLIER_VS_PHOTBIT(2,MXBIT_PHOTFLAG)     &  ! 1=TOT, 2=bit set
         ,NEP_ALL_VS_PHOTBIT(2,MXBIT_PHOTFLAG)        ! 1=TOT, 2=bit set
-
-    ! xxx mark TYPE(EPTABLEVAR_DEF) :: EPTABLEVAR_OUTLIER
 
   END MODULE OUTLIERCOM
 
@@ -1709,7 +1689,6 @@
         ,ROOTFILE_OUT      &  ! I: output filename for root for tables
         ,TEXTFILE_PREFIX   &  ! I: prefix for text file tables
         ,NPZFILE_PREFIX    &  ! I: prefix for NPZ file tables (Oct 19 2026)
-        ,MARZFILE_OUT      &  ! I: output FITS file for input to MARZ (spectra)
         ,SNTABLE_LIST      &  ! I: list of SNTABLEs to create; e.g., 'SNANA FITRES'
         ,SNTABLE_APPEND_VARNAME   &  ! I: add this varname to output tables
         ,SNTABLE_FILTER_REMAP  &  ! I: remap filters in tables
@@ -1793,7 +1772,6 @@
         ,FLAG_USE_SAME_EVENTS  & ! I: same as legacy OPT_SNCID_LIST
         ,OPT_VPEC_COR          &  ! I: 1=apply vpec cor (default)
         ,REFAC_DATA_FLAG       &  ! I: flag to refactor data structure
-        ,REFAC_LCPLOT          &  ! I: flag to refactor LCPLOT to use table structures
         ,FORCE_MAGCOR_ZERO     &  ! I: use magcor infrastructure with magcor=0 (for testing only)
         ,FORCE_WAVECOR_ZERO        ! I: use wavecor infrastructure with wavecor=0 (for testing only)
 
@@ -1844,7 +1822,7 @@
 ! LC plot info
 
     INTEGER  & 
-        MXLC_PLOT       &  ! I: max number of plots to make with SNLCPAK
+        MXLC_PLOT       &  ! I: max number of plots to make
        ,NCCID_PLOT     ! I: size of SNCCID_PLOT array
     CHARACTER  & 
         SNCCID_PLOT(MXLISTNML)*(MXCHAR_CCID) ! I: string-list of CCIDs to plot
@@ -1910,7 +1888,7 @@
           , REFORMAT_KEYS, OPT_REFORMAT_FITS, ZP_FLUXCAL_REFORMAT  & 
           , SNMJD_LIST_FILE, SNMJD_OUT_FILE, MNFIT_PKMJD_LOGFILE  & 
           , rootfile_out, textfile_prefix, npzfile_prefix  & 
-          , SNTABLE_LIST, SNTABLE_FILTER_REMAP, MARZFILE_OUT  & 
+          , SNTABLE_LIST, SNTABLE_FILTER_REMAP  & 
           , SNTABLE_APPEND_VARNAME, SNTABLE_APPEND_VALUE  & 
           , CALIB_FILE, KCOR_FILE, OVERRIDE_RESTLAM_BOUNDARY  & 
           , USERTAGS_FILE  & 
@@ -1929,7 +1907,7 @@
           , USESIM_SNIA, USESIM_NONIA, USESIM_TRUEFLUX, USESIM_REDSHIFT  & 
           , USE_SNHOST_ZPHOT, USE_HOSTGAL_PHOTOZ, USE_SNHOST_QZPHOT  & 
           , RESTORE_WRONG_VPEC, RESTORE_OVERRIDE_ZBUG  & 
-          , RESTORE_MWEBV_ERR_BUG, RESTORE_DES5YR, REFAC_DATA_FLAG, REFAC_LCPLOT  & 
+          , RESTORE_MWEBV_ERR_BUG, RESTORE_DES5YR, REFAC_DATA_FLAG  & 
           , REQUIRE_DOCANA, FORCE_STDOUT_BATCH  & 
           , LPROB_TRUEFLUX  & 
           , ABORT_ON_NOEPOCHS, ABORT_ON_BADAVWARP, ABORT_ON_NOPKMJD  & 
@@ -2614,8 +2592,6 @@
     ENDIF
 #endif
 
-    !xxxx mark delete 11.09.2026   CALL INIT_OUTFILES_LEGACY(NFIT_PER_SN)
-
     CALL INIT_OUTPUT_TABLEFILES()
 
 
@@ -3155,8 +3131,7 @@
     REFORMAT_LOCAL    = (REFORMAT_SNANA .or. REFORMAT_SPECTRA_ONLY)
     WR_SIMLIB_OUTFILE = (.not. IGNOREFILE_fortran(SIMLIB_OUTFILE) )
 
-    LRDFLAG_SPEC   = (REFORMAT_LOCAL .or. USE_TABLEFILE_MARZ .or.  & 
-         WR_SIMLIB_OUTFILE) 
+    LRDFLAG_SPEC   = (REFORMAT_LOCAL .or. WR_SIMLIB_OUTFILE) 
 
     ! check reasons to suppress reading SPEC
     if ( DEBUG_FLAG == -333 ) LRDFLAG_SPEC = .FALSE.  
@@ -5912,7 +5887,6 @@
     rootfile_out      = ' '
     textfile_prefix   = ' '
     npzfile_prefix    = ' '
-    MARZFILE_OUT      = ' '  ! May 2020
 
     SNCID_LIST_FILE   = ' '
     OPT_SNCID_LIST       = 0  ! default 0 => AND with other cuts
@@ -6057,9 +6031,6 @@
     RESTORE_MWEBV_ERR_BUG = .FALSE. ! Jul 2022
     RESTORE_DES5YR        = .FALSE. ! May 28 2025
     REFAC_DATA_FLAG       = 0   ! set to 701 for writing NZ bins of HOSTGALz 
-
-    REFAC_LCPLOT       = 1
-
     REQUIRE_DOCANA     =  0       ! use integer to match sim usage
 
 
@@ -6573,7 +6544,7 @@
 
 ! Created Nov 2026
 ! Move table-init code from original INIT_OUTFILES to here,
-! and remove obsolete SNLCPAK and SPECPAK calls.
+! and remove obsolete SNLCPAK and SPECPAK calls (see README_UPDATES).
 !
 ! Call appropriate init function for  root, etc ...
 ! Note that multiple output files can be initialized
@@ -6605,27 +6576,6 @@
     USE_TABLEFILE_ROOT   = .FALSE.
     USE_TABLEFILE_TEXT   = .FALSE.     ! May 2 2020 
     USE_TABLEFILE_NPZ    = .FALSE.     ! Oct 19 2026
-    USE_TABLEFILE_MARZ   = .FALSE.     ! May 2 2020 (new table)
-
-    ! MARZ (host spectra only)
-
-    LENFILE   = INDEX(MARZFILE_OUT,' ') - 1
-    CFILE     = MARZFILE_OUT(1:LENFILE) // char(0)
-    IF ( IGNOREFILE(cFILE,LENFILE) == 0 ) THEN
-       COPT          = "new" // char(0)
-       CALL ENVreplace(MARZFILE_OUT)
-       IFILETYPE = TABLEFILE_OPEN(CFILE, COPT, FNAM,   LENFILE, 20, 20)
-
-       USE_TABLEFILE_MARZ = .TRUE.
-       USE_TABLEFILE      = .TRUE.
-
-       IF ( IFILETYPE < 0 ) THEN
-          C1ERR = 'Could not open MARZ fits-file'
-          C2ERR = MARZFILE_OUT(1:LENFILE)
-          CALL  MADABORT(FNAM, C1ERR, C2ERR)
-       ENDIF
-    ENDIF
-
 
     LENFILE   = INDEX(ROOTFILE_OUT,' ') - 1
     CFILE     = ROOTFILE_OUT(1:LENFILE) // char(0)
@@ -6706,7 +6656,7 @@
 !   TEXTFORMAT_TABLE  ! key, csv, col, none
 ! 
 ! This input string controls which tables are produced
-! (SNANA, FITRES, SNLCPAK) and what text formats if
+! (SNANA, FITRES, LCPLOT) and what text formats if
 ! TEXTFILE_PREFIX is given.
 ! 
 ! 
@@ -6716,7 +6666,7 @@
 ! Jan 30 2019: MXTYPE -> 1000 (was 400)
 ! May 09 2019:
 !  + ITABLE_SPECTRA renamed to ITABLE_MODELSPEC (for SALT2 only)
-!       (to avoid confusion with ITABLE_SPECPAK
+!       (ITABLE_SPECPAK has been removed)
 !  + fix bug parsing options with comma; see new MSKOPT argument
 !    to store_PARSE_WORDS()
 ! 
@@ -6774,10 +6724,7 @@
     TEXTFORMAT_TABLE(ITABLE_FITRES)    = 'key'
     TEXTFORMAT_TABLE(ITABLE_LCPLOT)    = 'key'  ! Nov 2026
     TEXTFORMAT_TABLE(ITABLE_OUTLIER)   = 'key'
-    TEXTFORMAT_TABLE(ITABLE_SNLCPAK)   = 'key'  !
-    TEXTFORMAT_TABLE(ITABLE_SPECPAK)   = 'none' ! Apr 2019
     TEXTFORMAT_TABLE(ITABLE_MODELSPEC) = 'none'
-    TEXTFORMAT_TABLE(ITABLE_MARZ)      = 'none'
     TEXTFORMAT_TABLE(ITABLE_PRIOR)     = 'key'  ! Feb 2026
     TEXTFORMAT_TABLE(ITABLE_PDF)       = 'key'  ! Feb 2026
 
@@ -6851,9 +6798,6 @@
 
        CALL PARSE_SNTABLE_LIST(locase_STRING, TBNAME, NOPT, COPT_LIST)
 
-       ! check MARZ outpout option (May 2020)
-       if ( MARZFILE_OUT .NE. ' ' ) OPT_TABLE(ITABLE_SPECPAK)=2
-
        ! - - - - - - - - - - - - - - - - - -
        ! check table-names
 
@@ -6894,11 +6838,7 @@
           endif
        else if ( TBname(1:6) .EQ. 'lcplot' .or. TBname(1:6) .EQ. 'lcphot' ) then
 
-          if ( REFAC_LCPLOT > 0 ) then
-             ITAB = ITABLE_LCPLOT   ! refact to table system for matplotlib
-          else
-             ITAB = ITABLE_SNLCPAK  ! legacy table system designed for obsolete hbook
-          endif
+          ITAB = ITABLE_LCPLOT   ! table system for matplotlib
 
           ! Oct 27 2025; special key to allow more events in LCPLOT gable
           DISABLE = ( ISJOB_BATCH .and. ISJOB_SIM )
@@ -6913,10 +6853,6 @@
              OPT_TABLE(ITAB) = 1
           ENDIF
 
-       ! xxx mark del Nov 2026 else if ( TBname(1:4) .EQ. 'specplot' ) then
-       else if ( TBname(1:4) .EQ. 'spec' ) then
-          ITAB = ITABLE_SPECPAK    ! spectra in the data files
-          OPT_TABLE(ITAB) = 1
 
        else if ( TBname(1:9) .EQ. 'modelspec' ) then
           ITAB = ITABLE_MODELSPEC  ! SALT2 model spec
@@ -6957,11 +6893,7 @@
           endif
 
           MATCH = (copt(1:5) .EQ. 'mxlc:' )
-          if ( REFAC_LCPLOT > 0 ) then
-             RD_MXLC_PLOT = ( MATCH  .and. ITAB .EQ. ITABLE_LCPLOT)
-          else
-             RD_MXLC_PLOT = ( MATCH  .and. ITAB .EQ. ITABLE_SNLCPAK)
-          endif
+          RD_MXLC_PLOT = ( MATCH  .and. ITAB .EQ. ITABLE_LCPLOT)
           if ( RD_MXLC_PLOT ) then
              read(copt(6:LENOPT),*) MXLC_PLOT
              USEOPT = .TRUE.
@@ -7018,14 +6950,7 @@
        
 
     ! if LCPLOT/LCPHOT is not specified, set MXLC_PLOT to zero.
-    if ( REFAC_LCPLOT > 0 ) then
-       IF  ( OPT_TABLE(ITABLE_LCPLOT) == 0 ) MXLC_PLOT = 0
-    else
-       ! legacy
-       IF  ( OPT_TABLE(ITABLE_SNLCPAK) == 0 .and. OPT_TABLE(ITABLE_SPECPAK) == 0 ) then
-          MXLC_PLOT = 0
-       endif
-    endif
+    IF  ( OPT_TABLE(ITABLE_LCPLOT) == 0 ) MXLC_PLOT = 0
 ! -------------
 ! summarize
 
@@ -7042,9 +6967,6 @@
 
     ITAB = ITABLE_MODELSPEC
     write(6,40) 'MODELSPEC', OPT_TABLE(ITAB),TEXTFORMAT_TABLE(ITAB)
-
-    ITAB = ITABLE_MARZ
-    write(6,40) 'MARZ', OPT_TABLE(ITAB),TEXTFORMAT_TABLE(ITAB)
 
     ITAB = ITABLE_PRIOR
     write(6,40) 'PRIOR', OPT_TABLE(ITAB),TEXTFORMAT_TABLE(ITAB)
@@ -7516,10 +7438,6 @@
                    1, iArg, ARGLIST) ) then
          NPZFILE_PREFIX = ARGLIST(1)(1:MXCHAR_FILENAME)
 
-       else if ( MATCH_NMLKEY('MARZFILE_OUT',  & 
-                   1, iArg, ARGLIST) ) then
-         MARZFILE_OUT = ARGLIST(1)(1:MXCHAR_FILENAME)
-
        else if ( MATCH_NMLKEY('SNTABLE_LIST',  & 
                    1, iArg, ARGLIST) ) then
          SNTABLE_LIST = ARGLIST(1)(1:MXCHAR_FILENAME)
@@ -7715,10 +7633,6 @@
        else if ( MATCH_NMLKEY('REFAC_DATA_FLAG',  & 
                    1, iArg, ARGLIST) ) then
          READ(ARGLIST(1),*) REFAC_DATA_FLAG
-
-       else if ( MATCH_NMLKEY('REFAC_LCPLOT',  & 
-                   1, iArg, ARGLIST) ) then
-         READ(ARGLIST(1),*) REFAC_LCPLOT
 
 ! - - - - -
        else if ( MATCH_NMLKEY('REQUIRE_DOCANA',  & 
@@ -9310,7 +9224,6 @@
     ! bail for subset option for which this update makes no sense
     if ( .NOT. ISJOB_BATCH     ) RETURN
     if ( NCID_LIST > 0         ) RETURN
-    ! xxx mark delete Dec 1 2026 if ( MXEVT_PROCESS < 10000 ) RETURN  .xyz
 
     if ( MXEVT_PROCESS < 9999999 ) then
        NSN_TOT = MXEVT_PROCESS
@@ -9869,11 +9782,6 @@
     IF ( USE_TABLEFILE_NPZ ) THEN
        ! protect empty file like text above ???
        CALL TABLEFILE_CLOSE("NPZ"//char(0),10)
-    ENDIF
-
-    IF ( USE_TABLEFILE_MARZ ) THEN  ! April 2019
-       LENF = index(MARZFILE_OUT,' ') - 1
-       CALL TABLEFILE_CLOSE(MARZFILE_OUT(1:LENF)//char(0), LENF)
     ENDIF
 
     CALL MAKE_SIMLIB_FILE(3)  ! end optional SIMLIB FILE
@@ -11666,7 +11574,6 @@
 ! check CIDs from separate file (table format, or unformatted)
 
     IF ( IS_FILE ) THEN
-       ! xxx mark delete if ( FLAG_USE_SAME_EVENTS > 0 ) OPT_SNCID_LIST = FLAG_USE_SAME_EVENTS  ! Sep 2026
 
        if ( NFIT_ITERATION > 0 .and. OPT_SNCID_LIST>1 ) then
            ! store SALT2 fit pars for INIVAL in snlc_fit evt sync
@@ -12047,7 +11954,6 @@
     cSUB = callfun(1:LENF) // '->' // "get_PARSE_WORD_fortran" //  char(0)
     
     CALL GET_PARSE_WORD(ONE, iwd_C, WORD_C,  cSUB, LEN_WORD, 60)
-    ! xxx mark "get_PARSE_WORD_fortran"//char(0), LEN, 40)
 
     LEN_WORD  = INDEX(WORD_C, ' ' ) - 1
     WORD = WORD_C(1:LEN_WORD)
@@ -20790,7 +20696,6 @@
 
 ! Re-Created Feb 2013
 ! Driver for monitor tables.
-! May 2 2020: add call to TABLE_MARZ
 
     USE SNDATCOM
     USE SNLCINP_NML
@@ -20822,7 +20727,7 @@
 
 
 #if defined(SNANA)
-    if ( OPT_TABLE(ITABLE_LCPLOT) > 0 .and. REFAC_LCPLOT > 0 ) THEN
+    if ( OPT_TABLE(ITABLE_LCPLOT) > 0 ) THEN
        CALL TABLE_LCPLOT(ITABLE_LCPLOT,IFLAG)  
     ENDIF
 #endif
@@ -22188,11 +22093,7 @@
 
     DOPLOT = .FALSE.
 
-    if ( REFAC_LCPLOT > 0 ) then
-       if ( OPT_TABLE(ITABLE_LCPLOT) == 0 ) goto 888 
-    else
-       if ( OPT_TABLE(ITABLE_SNLCPAK) == 0 ) goto 888   ! legacy
-    endif
+    if ( OPT_TABLE(ITABLE_LCPLOT) == 0 ) goto 888 
 
     if ( N_SNLC_PLOT < MXLC_PLOT ) THEN
        DOPLOT = .TRUE.
@@ -22220,52 +22121,6 @@
    RETURN
   END FUNCTION DOPLOT_SNLC
 
-! =============================
-    LOGICAL FUNCTION DOPLOT_SPEC()
-
-! Created May 30 2020
-! Returns T to make spectra plot(s) for this SN
-! 
-! ----------
-
-
-    USE SNDATCOM
-    USE SNLCINP_NML
-
-    IMPLICIT NONE
-
-    INTEGER i, LENTMP
-    LOGICAL DOPLOT
-
-! ------------ BEGIN -------------
-
-    DOPLOT = .FALSE.
-    if ( OPT_TABLE(ITABLE_SPECPAK) == 0 ) goto 888
-
-    if ( N_SNLC_PLOT < MXLC_PLOT ) THEN
-       DOPLOT = .TRUE.
-       GOTO 888
-    endif
-
-! check list of CCIDs to plot
-
-    DO 100 i = 1, NCCID_PLOT
-      LENTMP = INDEX( SNCCID_PLOT(i)//' ', ' ') - 1
-
-      IF ( LENTMP .NE. ISNLC_LENCCID ) GOTO 100
-
-      if ( SNCCID_PLOT(i) .EQ. SNLC_CCID ) then
-        DOPLOT = .TRUE.
-        GOTO 888
-      endif
-
-100   CONTINUE
-
-888   CONTINUE
-    DOPLOT_SPEC = DOPLOT
-
-    RETURN
-  END FUNCTION DOPLOT_SPEC
 
 
 
@@ -23079,14 +22934,7 @@
     endif
     
     TOBS   = SNGL(MJD8 - GET_FITPEAKMJD() )   ! overwrite
-    TREST  = TOBS/(1.0+SNLC_REDSHIFT)  ! xxx doesn't work for zPHOT ???
-
-    ! xxxxx mark delete xxxxx
-    !EPTABLEVAR_OUTLIER%FLUXCAL_FIT        = SNLC_FLUXCAL_FIT(ep)
-    !EPTABLEVAR_OUTLIER%FLUXCAL_ERR_FIT    = SNLC_FLUXCAL_ERR_FIT(ep)
-    !EPTABLEVAR_OUTLIER%FLUXCAL_ERRTOT_FIT = SNLC_FLUXCAL_ERRTOT_FIT(ep)
-    ! xxxx end mark 
-    
+    TREST  = TOBS/(1.0+SNLC_REDSHIFT)  ! xxx doesn't work for zPHOT ???    
 #endif
 
     ! store TOBS & TREST using either PKMJDINI or best fit PEAKMJD
@@ -23125,14 +22973,11 @@
     REAL  FLUXCAL_FIT, FLUXCAL_ERR_FIT
     REAL  FLUXCAL_DATA, FLUXCAL_ERR_DATA, ERRTOT, NSIG
 
-    ! xxx mark  REAL  SQERR, CHI2
-    ! xxx mark LOGICAL REJECT
 ! --------- BEGIN ---------
 
     NSIG = 0.0
 
     ! get model error needed for ERRTOT
-    ! xxx mark CALL GET_FITFLUX(ep, FLUXCAL_FIT, FLUXCAL_ERR_FIT, CHI2, REJECT)
 
     FLUXCAL_DATA     = SNLC_FLUXCAL(ep)
     FLUXCAL_ERR_DATA = SNLC_FLUXCAL_ERRTOT(ep)
@@ -23152,12 +22997,6 @@
        NSIG   = -9.0  ! epoch not used
     ENDIF
 
-    ! xxxxxxxx mark del Nov 1 2026 xxxxxxxx
-    ! load fit flux info to global so that it can be used elsewhere
-    ! SNLC_FLUXCAL_FIT(ep)        = FLUXCAL_FIT
-    ! SNLC_FLUXCAL_ERR_FIT(ep)    = FLUXCAL_ERR_FIT
-    ! SNLC_FLUXCAL_ERRTOT_FIT(ep) = ERRTOT
-    ! xxxxxxx end mark xxxxxxxx
 
 ! set function value
     NSIG_OUTLIER_FIT = NSIG

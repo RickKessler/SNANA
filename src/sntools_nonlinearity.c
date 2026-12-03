@@ -268,21 +268,7 @@ double GET_NONLIN(char *CCID, char *cfilt, double Texpose, double NEA, double *F
 	   Fpe_source, Fpe_sky, Fpe_galaxy);
     fflush(stdout);
   }
-  
-
-  /* xxxxxxxx mark delete Oct 15 2024 xxxxxxxxxxx
-  if ( DO_SPEED_TEST_PSF ) {
-    double rsq, PSF_DUMMY, sigsq = 0.334 ;
-    int ncalc = 0.0 ;
-    for(rsq = 0.01; rsq< 1.0; rsq += 0.01 ) {
-      PSF_DUMMY = exp(-rsq/sigsq);
-      ncalc++ ;
-    }
-    printf(" xxx %s: finished %s SPEED_TEST_PSF with %d exp calcs.\n",
-	   fnam, cfilt, ncalc); fflush(stdout);
-  } // end SPEED_TEST
-  xxxxxxxxxxx end mark xxxxxxxxx */
-  
+    
   scale_nonlin = 1.000 ; // default is no non-linearity
 
   // bail if there are no maps.

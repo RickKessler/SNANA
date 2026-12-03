@@ -2121,7 +2121,7 @@ void genmag_SALT2(
     ;
     
 
-  double fluxmin = 1.0E-30,  epsT = 1.0E-5, wavecor=0.0 ;
+  double fluxmin = 1.0E-30,  epsT = 1.0E-5, wavecor=0.0 , prop_detcor= -9.0 ;
 
 
   char *cfilt;
@@ -2186,13 +2186,20 @@ void genmag_SALT2(
     }
     
     if (DO_DETCOR_SALT2) {
-      // need MJD 
-      // get property (ice thickness) = GET_DETCOR_PROP(MJD)
-      // get ratio vs wavelength = GET_DETCOR_RATIO(double prop, double *ratio_out) 
-      // where RATIO = trans (prop) / trans (prop=0)
-      // 
-      // get_ZP_MODEL_DETCOR_SEDMODEL(ifilt, detcor(prop), &ZP_MODEL); // per-epoch ZP_MODEL
+      // Dec 1 2026: DETCOR property (e.g. ice thickness) for this epoch,
+      // computed by caller from MJD (GET_PROP_DETCOR); -9 = no ice (peak-mag epoch)
+      prop_detcor = prop_detcor_list[epobs];
+
+      if ( prop_detcor > -8.0 )
+        { get_ZP_MODEL_DETCOR_SEDMODEL(ifilt, prop_detcor, &ZP_MODEL); } // per-epoch ZP_MODEL
+      else
+        { ZP_MODEL = FILTER_SEDMODEL[ifilt].ZP_MODEL ; } // no ice: nominal ZP
+
+      // next: pass prop_detcor to INTEG_zSED_SALT2 -> get_LAMTRANS_SEDMODEL,
+      // where TRANS *= interp_detcor_ratio(prop_detcor, LAM)
+      // xyz
     }
+
 
     Tobs    = Tobs_list[epobs];
     Trest   = Tobs / z1 ;

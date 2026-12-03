@@ -71,7 +71,7 @@ void   READ_DETCOR_MJD(char *fileName, char *column_name);
 void   free_detcor_mjd(void);
 
 /* Property value at mjd (linear interp); aborts if mjd outside table range. */
-double GET_DETCOR_PROP(double mjd);
+void GET_PROP_DETCOR(int N, double *MJD_list, double *prop_list);
 
 /* R(wave; prop) at one wavelength [A]; 1 outside the map's WAVE range. */
 double interp_detcor_ratio(double prop, double wave_A);

@@ -7739,7 +7739,7 @@ void init_detcor_genmodel(void) {
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err);
   }
   
-  // the sim later calls GET_DETCOR_PROP(&DETCOR_MJD_TABLE, MJD)                                                                 
+  // the sim later calls GET_PROP_DETCOR(MJD)                                                                 
   // for each observation.
   READ_DETCOR_MJD(MJD_FILE, COLUMN_NAME); // Nov 30 2026: R.Purohit fills global DETCOR_MJD_TABLE
 
@@ -7774,7 +7774,7 @@ void dump_detcor_genmodel(int ifilt_obs, int NEP, double *detcor_list) {
   // Created Nov 2026
   // Diagnostic: for the first NEVT_DUMP events, print each epoch's MJD and
   // DETCOR property as passed per filter to genmodel, and cross-check
-  // against GET_DETCOR_PROP(MJD) to verify the epoch alignment.
+  // against GET_PROP_DETCOR(MJD) to verify the epoch alignment.
   // DETCOR property = -9 means no DETCOR (artificial peak-mag or
   // template epoch).
 
@@ -7802,7 +7802,7 @@ void dump_detcor_genmodel(int ifilt_obs, int NEP, double *detcor_list) {
 	     fnam, GENLC.CID, cfilt, ep, MJD, COLUMN_NAME);
       continue ;
     }
-    prop_check = GET_DETCOR_PROP(MJD) ;
+    GET_PROP_DETCOR(1, &MJD, &prop_check) ; // Dec 2 2026: N=1
     printf(" xxx %s: CID=%d band=%s ep=%2d MJD=%.4f  %s=%7.2f  (check=%7.2f)%s\n",
 	   fnam, GENLC.CID, cfilt, ep, MJD, COLUMN_NAME, prop, prop_check,
 	   (fabs(prop-prop_check) > 0.01 ? "  <== MISMATCH" : "") );
@@ -20969,7 +20969,7 @@ void  SIMLIB_prepCadence(int REPEAT_CADENCE) {
     // Nov 2026: DETCOR property (e.g. ice thickness) at this MJD;
     // aborts if MJD is outside the DETCOR MJD-file range.
     if ( DETCOR_MJD_TABLE.NMJD > 0 ) 
-      { GENLC.DETCOR_PROP[NEP] = GET_DETCOR_PROP(MJD); }
+      { GET_PROP_DETCOR(1, &MJD, &GENLC.DETCOR_PROP[NEP]); } // Dec 2 2026: N=1
 
     // store min/max TREST (Apr 2021) for efficiency studies.
     // If event is accepted, TRESTMIN/MAX are overwritten in gen_cutwin(),
@@ -29710,9 +29710,8 @@ void genmodel(
     double parList_SN[4]   = { S2x0, S2x1, S2c, S2x1 } ;
     double parList_HOST[3] = { RV, AV, logMass } ;
     double wavecor_list[2] = { 0.0, 0.0 } ;
-    double prop_detcor_list[3] = {0.0, 0.0, 0.0} ;
     double *ptr_wavecor_list = wavecor_list ;
-    double *ptr_prop_detcor_list = prop_detcor_list ; //xxx
+    double *ptr_prop_detcor_list = ptr_detcor ; // Dec 1 2026 R Purohit
 
     genmag_SALT2 (
 		  OPTMASK         // (I) bit-mask options

@@ -66,9 +66,6 @@
 #include "sndata.h"
 #include "sntools_table.h"
 
-#ifdef HPAK_LEGACY
-#include "sntools_hpak_legacy.h"   // SNLCPAK/SPECPAK decl (also pulled in by sntools_table.h; guarded)
-#endif
 
 // include the package-specific code(s) here.
 
@@ -166,11 +163,6 @@ void TABLEFILE_INIT(void) {
 
   // useful string for cast manipulations
   sprintf(CCAST_TABLEVAR," CISF---D-------L--" );
-
-  // global init for for SNLCPAK & SPECPAK
-#ifdef HPAK_LEGACY
-  HPAK_INIT(); 
-#endif
 
 
 #ifdef USE_TEXT
@@ -3142,13 +3134,6 @@ void cdtopdir_output__ (int *VBOSE) {
 }
 
 
-// ==========================================
-//   Legacy SNLCPAK and SPECPAK functions (moved Nov 09 2026)
-// ==========================================
-
-#ifdef HPAK_LEGACY
-#include "sntools_hpak_legacy.cpp"
-#endif
 
 // ===============================================
 char *replace_str(char *st, const char *orig, const char *repl) {

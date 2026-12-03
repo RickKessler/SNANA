@@ -349,7 +349,6 @@ OBJ_SIM	 = 	\
 SNTOOLS_OUTPUT = \
 	$(SRC)/sntools_table.cpp \
 	$(SRC)/sntools_table.h \
-	$(SRC)/sntools_hpak_legacy.cpp \
 	$(SRC)/sntools_hpak_legacy.h \
 	$(SRC)/sntools_table_marz.c \
 	$(SRC)/sntools_table_text.c \

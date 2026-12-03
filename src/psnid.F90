@@ -1287,9 +1287,6 @@
     ! external functions (declared external Aug 17 2014)
     EXTERNAL MAKEDIR_OUTPUT, CDTOPDIR_OUTPUT, FILL_TABLE_PSNID_LCPLOT, DOPLOT_PSNID
 
-#ifdef HPAK_LEGACY
-    EXTERNAL SNLCPLOT_PSNID_BEST_LEGACY, SNLCPLOT_PSNID_BEST2
-#endif
 
 ! ---------------- BEGIN -------------
 
@@ -1306,9 +1303,6 @@
        IF ( DOPLOT_PSNID(iplot) > 0 ) NFUNPLOT=NFUNPLOT+1
     ENDDO
 
-#ifdef HPAK_LEGACY
-    CALL SNLCPAK_NFIT(NFUNPLOT)   
-#endif
 
     ! - - - - - - - - -
     DO 3000 iplot = 0, MXFUNPLOT-1
@@ -1322,9 +1316,6 @@
           if ( REFAC_LCPLOT > 0 ) then
              CALL FILL_TABLE_PSNID_LCPLOT(iplot)    ! uses standard table
           else
-#ifdef HPAK_LEGACY
-             CALL SNLCPLOT_PSNID_BEST_LEGACY(iplot)  ! uses legacy SNLCPAK
-#endif
           endif
 
        ELSE IF ( METHOD_PSNID .EQ. METHOD_BEST2 ) THEN

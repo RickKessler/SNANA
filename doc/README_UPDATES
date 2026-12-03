@@ -24491,6 +24491,22 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
       appending predictions.csv, but these keys are stale when BBC stage
       does another merge with sntable_cat.
 
+
+# =============================================================
+         v12_02h (Dec 3 2026) <--- start date of git tag
+
+         ***** IMPORTANT(v12_02h) *****
+
+   OBSOLETE CODE REMOVAL (less code to maintain, easier translation to JAX ...):
+     *.In F90, *.c, *.h, Claude removed all code patched in with HPAK_LEGACY.
+       Note that #define HPAK_LEGACY has been commented out the past few weeks
+       to help ensure sure that we don't need it and won't miss it.
+
+         *****  USEFUL(v12_02h) *****
+         
+         *****  MISCELLANEOUS(v12_02h) *****
+
+
 END:
 
 

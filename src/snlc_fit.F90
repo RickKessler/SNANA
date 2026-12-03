@@ -2238,14 +2238,6 @@
        RETURN
     ENDIF
 
-#if defined(HPAK_LEGACY)    
-    ! set default of NFIT=1 to plot (before calling FITRESTMAG or FITMAGDIF)
-    ! This call is not needed, but avoids confusion with NFIT=0 inside the
-    ! sntools_table routines.
-    IF ( ITER .EQ. 1 ) THEN
-       CALL SNLCPAK_NFIT(1)   ! 5/01/2014
-    ENDIF
-#endif
 
     ! check optional rest-mag  (Feb 2012)
     CALL FITRESTMAG_CALC(ITER)
@@ -2348,20 +2340,6 @@
     ! ---------------------------------------------------------
     ! book plots for this SN; all plots are vs. relative epoch
 
-#if defined(HPAK_LEGACY)
-    IF ( DOLC_PLOT .and. REFAC_LCPLOT == 0 ) THEN
-
-       CCID = SNLC_CCID(1:LCID) // char(0)
-       CALL MAKEDIR_OUTPUT(CCID,SNLC_CID,LCID)
-
-      if ( LTRACE ) CALL DMPTRACE("inside DOLC_PLOT if-block")
-
-      CALL SNLCPLOT()
-
-      CALL CDTOPDIR_OUTPUT(STDOUT_UPDATE)  ! back to topdir
-
-    ENDIF
-#endif
 
     ! ---------------------------------
     ! check tables to fill
@@ -15537,9 +15515,6 @@
 
     CHARACTER  FILTLIST*(MXFILT_ALL), CTMP*28
 
-#if defined(HPAK_LEGACY)
-    INTEGER NFIT_PER_SN
-#endif
 
     ! function
     INTEGER FILTINDX
@@ -15553,10 +15528,6 @@
 
     CALL PRBANNER ( GLOBAL_BANNER(1:60) )
 
-#if defined(HPAK_LEGACY)
-    NFIT_PER_SN = 3
-    CALL SNLCPAK_NFIT_PER_SN(NFIT_PER_SN)   ! see sntools_table.c
-#endif
 
     ! get filter index (absolute and sparse) for test filter.
     IFILTDEF  = FILTINDX(FILTER_FITMAGDIF)
@@ -15815,12 +15786,6 @@
     REAL*8  CHI8, PROB8
 
 
-#if defined(HPAK_LEGACY)
-    CHARACTER CCID*40
-    LOGICAL DO_LCPLOT
-    INTEGER NFUNPLOT, LCID
-    LOGICAL DOPLOT_SNLC
-#endif
 
     ! function
     REAL*8  PROB_CHI2NDOF
@@ -15864,24 +15829,6 @@
     ENDIF
 
     ! ----
-#if defined(HPAK_LEGACY)
-    DO_LCPLOT = ( ITER < NFIT_ITERATION  ) .and.  ( DOPLOT_SNLC() )
-
-    IF ( DO_LCPLOT ) THEN
-
-       IF ( IFLAG .EQ. IFLAG_FITMAGDIF_1FILT ) THEN
-          NFUNPLOT = 3
-          CALL SNLCPAK_NFIT(NFUNPLOT)  ! store NFIT
-       ENDIF
-     
-       LCID = ISNLC_LENCCID
-       CCID = SNLC_CCID(1:LCID) // char(0)
-       CALL MAKEDIR_OUTPUT(CCID,SNLC_CID,LCID)
-       CALL FITANA_STORE()
-       CALL SNLCPLOT()
-       CALL CDTOPDIR_OUTPUT(STDOUT_UPDATE)  ! back to topdir
-    ENDIF
-#endif
 
 ! after both fits, compute mag difference & error.
 
@@ -16194,9 +16141,6 @@
     INTEGER  NFILT, NTMP, IERR, IFILT, IFILTDEF, i, ITER
     CHARACTER CFILT*2
 
-#if defined(HPAK_LEGACY)    
-    INTEGER NPLOT_PER_SN
-#endif    
     ! function
     INTEGER FILTINDX
 
@@ -16216,12 +16160,6 @@
 
     CALL PRBANNER ( GLOBAL_BANNER(1:60) )
 
-#if defined(HPAK_LEGACY)    
-    ! -------------
-    ! init number of LC plots per SN to prepare SNLCPAK utility
-    NPLOT_PER_SN = NFILTDEF_FITRESTMAG + 1    ! each filter, and total
-    CALL SNLCPAK_NFIT_PER_SN(NPLOT_PER_SN)   ! see sntools_table.c
-#endif
 
 ! ------------
 
@@ -16848,11 +16786,6 @@
     ! function
     REAL*8  GET_DIST8
 
-#if defined(HPAK_LEGACY)
-    INTEGER    NFUNPLOT
-    CHARACTER  CCID*(MXCHAR_CCID)
-    LOGICAL DOPLOT_SNLC
-#endif
     
     ! ----------- BEGIN FITRESTMAG_CALC -----------
 
@@ -16956,24 +16889,6 @@
     ! --------------------------
     ! check option for single-band plot (Sep 2013)
 
-#if defined(HPAK_LEGACY)        
-    IF ( DOPLOT_SNLC() ) THEN
-
-       NLCPLOT_FITRESTMAG = NLCPLOT_FITRESTMAG + 1
-       IF ( NLCPLOT_FITRESTMAG .EQ. 1 ) THEN
-          ! problem: if next fit fails we have already committed
-          !          to NFUNPLOT plots ???
-          NFUNPLOT = NFILTDEF_FITRESTMAG + 1
-          CALL SNLCPAK_NFIT(NFUNPLOT)  ! store NFIT
-       ENDIF
-
-       CCID = SNLC_CCID(1:LCHAR_CCID) // char(0)
-       CALL MAKEDIR_OUTPUT(CCID, SNLC_CID, LCHAR_CCID)
-       CALL FITANA_STORE()
-       CALL SNLCPLOT()
-       CALL CDTOPDIR_OUTPUT(STDOUT_UPDATE)  ! back to topdir
-    ENDIF
-#endif
 
     RETURN
   END SUBROUTINE FITRESTMAG_CALC
@@ -18495,424 +18410,6 @@
     RETURN
   END SUBROUTINE TEST_TRANSFORM
 
-#if defined(HPAK_LEGACY)
-  ! ===========================
-  SUBROUTINE SNLCPLOT()
-
-    ! ---------------------------------------------
-    ! Created Feb 2013 by R.Kessler
-    ! 
-    ! Pack light curve & best-fit function for snlc_fit.exe.
-    ! Also pack optional info such as marginalized distributions.
-    ! 
-    ! ---------------------------------------------
-
-    USE SNDATCOM
-    USE SNANAFIT
-    USE SNFITCOM
-    USE SNLCINP_NML
-    USE FILTCOM
-    USE FITRESTCOM
-
-    IMPLICIT NONE
-
-    INTEGER, PARAMETER :: MXEP_SNLCPAK = 10*MXEPOCH
-
-    CHARACTER  CCID*(MXCHAR_CCID)
-
-    REAL*8  & 
-         VMJD(MXEP_SNLCPAK)      & 
-        ,VTOBS(MXEP_SNLCPAK)     & 
-        ,VFLUXOBS(MXEP_SNLCPAK)  & 
-        ,VFLUXOBS_ERR(MXEP_SNLCPAK)  & 
-        ,VFLUXREST(MXEP_SNLCPAK)   &  ! K-corrected rest-frame flux
-        ,VKCOR(MXEP_SNLCPAK)  & 
-        ,VAVWARP(MXEP_SNLCPAK)  & 
-        ,VSIMFLUXREST(MXEP_SNLCPAK)  & 
-        ,VSIMFLUXOBS(MXEP_SNLCPAK)    &  ! May 20 2016
-        ,VZERO(MXEP_SNLCPAK)          &  ! zeros for true simFlux error
-        ,VCHI2(MXEP_SNLCPAK)  & 
-        ,VREJECT(MXEP_SNLCPAK)  & 
-        ,VDUMERR(MXEP_SNLCPAK)   &  ! all zeros
-        ,VBAND_NDOF(MXFILT_OBS)  & 
-        ,VBAND_CHI2(MXFILT_OBS)  & 
-        ,VBAND_PKFLUX(MXFILT_OBS)  & 
-        ,VBAND_PKFLUX_ERR(MXFILT_OBS)  & 
-        ,VBAND_PKMJD(MXFILT_OBS)  & 
-        ,VBAND_PKMJD_ERR(MXFILT_OBS)  & 
-! 
-        ,COR, FPEAK, FPERR, PKMJD  & 
-        ,TMIN, TMAX, TBIN, xi, TOBS, WAVECOR
-
-    INTEGER  & 
-         LENCCID, NOBS, i, ifilt, ifilt_obs, NFILT, NBT  & 
-        ,NFILTARG, IFILTARG, IFILTARG_MAP_SURVEY(MXFILT_ALL), NDOF  & 
-        ,IFILTOBS_REMAP, IFILT_REMAP_TMP  & 
-        ,VFILTOBS(MXEP_SNLCPAK)  & 
-        ,VFILTREST(MXEP_SNLCPAK)
-
-    LOGICAL DO_RESTFLUX
-
-! functions
-    REAL*8 GET_FLUX_FITFUN
-    LOGICAL DOPLOT_SNLC
-
-! -------------------- BEGIN SNLCPLOT ---------------
-
-! check if plot should be made
-    IF ( .NOT. DOPLOT_SNLC() ) RETURN
-
-    LENCCID = ISNLC_LENCCID
-    CCID = SNLC_CCID(1:LENCCID) // char(0)
-    NFILT = NFILTDEF_SURVEY
-
-    write(6,10) SNLC_CCID(1:LENCCID)
- 10   format(T10,'SNLCPAK: pack CID = ',A,' for plotting.')
-    call flush(6)
-
-    DO_RESTFLUX = ( LREST_FITMODEL .or. NFILTDEF_FITRESTMAG > 0 )
-
-! generate text strings
-    CALL SNLCPAK_DISPLAYTEXT_FIT()
-
-! -------------------------------------------
-! load data flux, reject flags, chi2 ...
-
-    DO IFILT = 1, MXFILT_OBS
-        VBAND_NDOF(IFILT)   = 0.0
-        VBAND_CHI2(IFILT)   = 0.0
-        VBAND_PKMJD(IFILT)  = 0.0
-        VBAND_PKFLUX(IFILT) = 0.0
-    ENDDO
-
-    DO 100 IFILT = 1, NFILT
-       ifilt_obs = IFILTDEF_MAP_SURVEY(ifilt)
-
-       IFILTARG  = IFILT
-       NFILTARG  = NFILT
-       IFILTARG_MAP_SURVEY(IFILTARG) = IFILT_OBS
-
-       IF ( NFILT_REMAP_TABLE > 0 ) THEN
-         CALL FILTER_REMAP_FETCH(IFILT_OBS,    &  ! (I)
-                     IFILTOBS_REMAP, IFILTARG)    ! (O)
-         IFILTARG = IFILTARG + 1   ! C -> fortran
-         NFILTARG = NFILT_REMAP_TABLE
-         IFILTARG_MAP_SURVEY(IFILTARG) = IFILTOBS_REMAP
-       ENDIF
-
-       NDOF = int( XNFITDOF(IFILT) )
-       IF ( NDOF == 0 ) GOTO 100  ! needed for REMAP filters
-
-!  load each filter with the same PEAK-MJD value
-       PKMJD                     = LCVAL_STORE(IPAR_PEAKMJD)
-       VBAND_PKMJD(IFILTARG)     = PKMJD
-       VBAND_PKMJD_ERR(IFILTARG) = LCERR_STORE(IPAR_PEAKMJD)
-       VBAND_NDOF(IFILTARG)      = XNFITDOF(IFILT)     ! Ndof
-       VBAND_CHI2(IFILTARG)      = LC_FITCHI2(IFILT)   ! chi2 per filter
-
-! peak flux
-       cor   =  PEAKFLUX_OBS_MODEL_COR(ifilt)
-       Fpeak =  PEAKFLUX_OBS_MODEL(ifilt) * cor
-       Fperr =  PEAKFLUX_OBS_MODEL_ERR(ifilt) * cor
-       VBAND_PKFLUX(IFILTARG)     = Fpeak
-       VBAND_PKFLUX_ERR(IFILTARG) = Fperr
- 100  CONTINUE
-
-
-! - - - - - - - - - - -
-
-    NOBS = 0
-    DO 101 i   = 1, NFITDATA + NFITDATA_REJECT
-
-       NOBS = NOBS + 1
-
-       IF ( NOBS .GT. MXEP_SNLCPAK ) THEN
-          write(C1ERR,661) NOBS, MXEP_SNLCPAK
- 661        format('NOBS=',I5,' exceeds bound of MXEP_SNLCMAX=',I5)
-          c2err = 'Increase bound for data array.'
-          CALL MADABORT('SNLCPLOT(SNFIT)', C1ERR, C2ERR)
-       ENDIF
-
-       IFILT_OBS       = I4EP_FIT(i,IEP_IFILT_OBS)
-       VFILTOBS(NOBS)  = IFILT_OBS
-
-! Dec 10 2017: check for filter-remap option
-       IF ( NFILT_REMAP_TABLE > 0 ) THEN
-         CALL FILTER_REMAP_FETCH(IFILT_OBS,             &  ! (I)
-                     IFILTOBS_REMAP, IFILT_REMAP_TMP)    ! (O)
-          VFILTOBS(NOBS)  = IFILTOBS_REMAP
-       ENDIF
-
-       VMJD(NOBS)           = R4EP_FIT(i,JEP_MJD) + MJDOFF
-       VTOBS(NOBS)          = R4EP_FIT(i,JEP_TOBS)
-       VFLUXOBS(NOBS)       = R4EP_FIT(i,JEP_DATAFLUX)
-       VFLUXOBS_ERR(NOBS)   = R4EP_FIT(i,JEP_DATAFLUX_ERR)
-!         VMODELFLUX(NOBS)     = R4EP_FIT(i,JEP_MODELFLUX)       ! Mar 2025
-!         VMODELFLUX_ERR(NOBS) = R4EP_FIT(i,JEP_MODELFLUX_ERR)   ! Mar 2025
-       VREJECT(NOBS)        = I4EP_FIT(i,IEP_REJECT)
-       VCHI2(NOBS)          = R4EP_FIT(i,JEP_DELCHI2)
-       VSIMFLUXOBS(NOBS)    = R4EP_FIT(i,JEP_SIM_FLUXCAL)  ! May 20 2016
-       VZERO(NOBS)          = 0.0
-
-       IF ( DO_RESTFLUX ) THEN
-         VFILTREST(NOBS)    = I4EP_FIT(i,IEP_IFILT_REST1)
-         VFLUXREST(NOBS)    = R4EP_FIT(i,JEP_DATAFLUX_REST)
-         VKCOR(NOBS)        = R4EP_FIT(i,JEP_KCOR)
-         VAVWARP(NOBS)      = R4EP_FIT(i,JEP_AVWARP)
-         VSIMFLUXREST(NOBS) = R4EP_FIT(i,JEP_SIM_FLUXREST)
-       ENDIF
- 101  CONTINUE
-
-    CALL SNLCPAK_DATA(CCID, NOBS, VMJD,VTOBS, VFLUXOBS, VFLUXOBS_ERR,  & 
-           VFILTOBS, SNLCPAK_EPFLAG_FLUXDATA, LENCCID)
-
-! store REJECT flags
-    CALL SNLCPAK_DATA(CCID, NOBS, VMJD,VTOBS, VREJECT, VDUMERR,  & 
-           VFILTOBS, SNLCPAK_EPFLAG_REJECT, LENCCID)
-
-! store data-FITFUN chi2
-    CALL SNLCPAK_DATA(CCID, NOBS, VMJD,VTOBS, VCHI2, VDUMERR,  & 
-           VFILTOBS, SNLCPAK_EPFLAG_CHI2, LENCCID)
-
-    IF ( LSIM_SNANA .or. LSIM_MAGOBS ) THEN
-!      pack generated SIM fluxes (May 20 2016)
-      CALL SNLCPAK_DATA(CCID, NOBS, VMJD, VTOBS,  & 
-           VSIMFLUXOBS, VZERO,    &  ! VZERO = zero error for each true flux
-           VFILTOBS, SNLCPAK_EPFLAG_FLUXSIM, LENCCID)
-    ENDIF
-
-! Jan 2014: store rest-frame filter and flux (mlcs,snoopy ...)
-! Jan 2020: add KCOR and AVwarp
-
-    IF ( DO_RESTFLUX ) THEN
-      CALL SNLCPAK_DATA(CCID, NOBS, VMJD, VTOBS, VFLUXREST, VDUMERR,  & 
-           VFILTREST, SNLCPAK_EPFLAG_FLUXREST, LENCCID)
-
-      CALL SNLCPAK_DATA(CCID, NOBS, VMJD, VTOBS, VKCOR, VDUMERR,  & 
-           VFILTREST, SNLCPAK_EPFLAG_KCOR, LENCCID)
-
-      CALL SNLCPAK_DATA(CCID, NOBS, VMJD, VTOBS, VAVWARP, VDUMERR,  & 
-           VFILTREST, SNLCPAK_EPFLAG_AVWARP, LENCCID)
-
-      if ( LSIM_SNANA ) then
-         CALL SNLCPAK_DATA(CCID, NOBS, VMJD, VTOBS,  & 
-             VSIMFLUXREST, VDUMERR, VFILTREST,  & 
-             SNLCPAK_EPFLAG_SIMFLUXREST, LENCCID)
-      endif
-    ENDIF
-
-! store filter-dependent quantities.
-
-    VMJD(1)  = -9999.
-    VTOBS(1) = -9999.0  ! dummy for unused TOBS arg
-    CALL SNLCPAK_DATA(CCID, NFILTARG, VMJD, VTOBS,  & 
-           VBAND_NDOF, VDUMERR,  & 
-           IFILTARG_MAP_SURVEY, SNLCPAK_BANDFLAG_NDOF, LENCCID)
-
-    CALL SNLCPAK_DATA(CCID, NFILTARG, VMJD, VTOBS,  & 
-           VBAND_CHI2, VDUMERR,  & 
-           IFILTARG_MAP_SURVEY, SNLCPAK_BANDFLAG_CHI2, LENCCID)
-
-    CALL SNLCPAK_DATA(CCID, NFILTARG, VMJD, VTOBS,  & 
-         VBAND_PKFLUX,VBAND_PKFLUX_ERR,  & 
-         IFILTARG_MAP_SURVEY, SNLCPAK_BANDFLAG_PKFLUX, LENCCID)
-
-    CALL SNLCPAK_DATA(CCID, NFILTARG, VMJD, VTOBS,  & 
-         VBAND_PKMJD,VBAND_PKMJD_ERR,  & 
-         IFILTARG_MAP_SURVEY, SNLCPAK_BANDFLAG_PKMJD, LENCCID)
-
-! ---------------------------------------
-! load best-fit model
-
-    NOBS = 0
-    TMIN = -60.0
-    TMAX = 140.0
-    TBIN = DTOBS_MODEL_PLOT
-    NBT  = int( (TMAX-TMIN+1.0E-6)/TBIN )
-
-    DO 510 IFILT = 1, NFILT
-
-       ifilt_obs = IFILTDEF_MAP_SURVEY(ifilt)
-       if ( .not. USE_FILT(ifilt_obs) ) goto 510
-
-    DO 520 i  = 1, NBT
-      NOBS    = NOBS + 1
-
-       IF ( NOBS .GT. MXEP_SNLCPAK ) THEN
-          write(C1ERR,661) NOBS, MXEP_SNLCPAK
-          c2err = 'Increase bound for best-fit array.'
-          CALL MADABORT('SNLCPLOT(SNFIT)', C1ERR, C2ERR)
-       ENDIF
-
-      xi      = float(i) - 0.5
-      TOBS    = TMIN + TBIN * xi
-      WAVECOR = 0.0  
-      VFILTOBS(NOBS)      = IFILT_OBS
-      VMJD(NOBS)          = TOBS + PKMJD + MJDOFF
-      VTOBS(NOBS)         = TOBS
-      VFLUXOBS(NOBS)      = GET_FLUX_FITFUN(ifilt_obs, Tobs,  WAVECOR,  0)
-      VFLUXOBS_ERR(NOBS)  = GET_FLUX_FITFUN(ifilt_obs, Tobs,  WAVECOR, 60)
-
-! Dec 10 2017: check for filter-remap option
-      IF ( NFILT_REMAP_TABLE > 0 ) THEN
-        CALL FILTER_REMAP_FETCH(IFILT_OBS,             &  ! (I)
-                    IFILTOBS_REMAP, IFILT_REMAP_TMP)    ! (O)
-        VFILTOBS(NOBS)  = IFILTOBS_REMAP
-      ENDIF
-
-       IF ( DO_RESTFLUX ) THEN
-         VFILTREST(NOBS) = -9
-         VFLUXREST(NOBS) = -999.
-       ENDIF
-
- 520  CONTINUE
- 510  CONTINUE
-
-    call flush(6)
-
-    CALL SNLCPAK_DATA(CCID, NOBS, VMJD,VTOBS, VFLUXOBS, VFLUXOBS_ERR,  & 
-           VFILTOBS, SNLCPAK_EPFLAG_FITFUN, LENCCID)
-
-! fill output structure and write to disk
-    CALL SNLCPAK_FILL(CCID, LENCCID)
-
-! set global flag.
-    MADE_LCPLOT = .TRUE.
-
-    RETURN
-  END SUBROUTINE SNLCPLOT
-
-  ! ============================================
-  SUBROUTINE SNLCPAK_DISPLAYTEXT_FIT()
-
-    ! Create strings and pass them to generic wrapper SNLCPAK_DISPLAYTEXT()
-
-
-    USE SNDATCOM
-    USE SNANAFIT
-    USE SNFITCOM
-    USE FILTCOM
-
-    IMPLICIT NONE
-
-    CHARACTER  & 
-         CCID*(MXCHAR_CCID), TEXT_forC*80  & 
-        ,CPAR*20, SPAR*20  & 
-        ,cDIST*60, cZPH*60, cCHI2*60  & 
-        ,cMAGDIF*28
-
-    INTEGER  & 
-         LENCCID, LENTEXT, LENc, LENs, LENDIST, LENZPH, LENCHI2  & 
-        ,NDOF
-
-    REAL*8  D, DERR, ZPH, ZPHERR, CHI2
-
-    REAL*4 MAGVAL4, MAGERR4, PROB_MAGDIF4(2)
-
-    LOGICAL LTMP
-
-! -------------- BEGIN ------------
-
-    LENCCID = ISNLC_LENCCID
-    CCID = SNLC_CCID(1:LENCCID) // char(0)
-
-    LENTEXT = LEN(TEXT_forC)
-
-! ----------------------------------
-! type and redshift
-    write(TEXT_forC,40) ISNLC_TYPE,  & 
-                      SNLC_REDSHIFT, SNLC_REDSHIFT_ERR
- 40   format('TYPE = ', I3, 5x,'z = ', F5.3,' +- ', F5.3 )
-
-
-! tack on optional FITMAGDIF result (May 2013)
-    LTMP = FILTER_FITMAGDIF .NE. ''
-    CALL GET_FITMAGDIF(MAGVAL4, MAGERR4, PROB_MAGDIF4 )
-    IF ( LTMP .and. MAGERR4 .GE. 0.0 ) THEN
-       write(cMAGDIF,44) FILTER_FITMAGDIF, MAGVAL4, MAGERR4
-44       format('DELTA',A1,' = ', F5.2, ' +-',F5.2)
-       TEXT_forC = TEXT_forC(1:50) // cMAGDIF
-    ENDIF
-
-! termination char
-    TEXT_forC = TEXT_forC(1:LENTEXT-1) // char(0)
-
-    CALL SNLCPAK_DISPLAYTEXT(CCID, TEXT_forC, LENCCID, LENTEXT )
-
-! ----------------------------------
-! color and stretch params
-    CPAR = PARNAME_STORE(IPAR_COLOR) ;  LENc = INDEX(CPAR, ' ') - 1
-    SPAR = PARNAME_STORE(IPAR_SHAPE) ;  LENs = INDEX(SPAR, ' ') - 1
-    write(TEXT_forC,41)  & 
-          CPAR(1:LENc)  & 
-         ,LCVAL_STORE(IPAR_COLOR), LCERR_STORE(IPAR_COLOR)  & 
-         ,SPAR(1:LENs)  & 
-         ,LCVAL_STORE(IPAR_SHAPE), LCERR_STORE(IPAR_SHAPE)  & 
-         ,char(0)
- 41   format(A,' = ',F6.3, ' +-', F6.3, 5x,  & 
-             A,' = ',F6.3, ' +-', F6.3, A)
-    CALL SNLCPAK_DISPLAYTEXT(CCID, TEXT_forC, LENCCID, LENTEXT )
-
-! ---------------------------------
-! now distance (MU and or PHOTOZ) and chi2
-
-    cDIST = ''  ; LENDIST = 0
-    cZPH  = ''  ; LENZPH  = 0
-    cCHI2 = ''  ; LENCHI2 = 0
-
-    if ( INISTP(IPAR_DLMAG) > 0.0 ) then
-       D    = LCVAL_STORE(IPAR_DLMAG)  ! MU or x0
-       DERR = LCERR_STORE(IPAR_DLMAG)  ! error on above
-       if ( D < 0.01 ) then  ! x0 in units of E-4
-          write(cDIST,51) 10000.*D, 10000.*DERR
-          LENDIST = INDEX(cDIST,'E') + 2
-       else if ( D < 2.0 ) then ! x0 in units of E-2
-          write(cDIST,52) 100.*D, 100.*DERR
-          LENDIST = INDEX(cDIST,'E') + 2
-       else  ! it's MU
-          write(cDIST,55) D, DERR
-          LENDIST = INDEX(cDIST,'+') + 7
-       endif
- 51      format( 'x0 = ('F6.3, ' +-', F6.3, ')xE-4'  )
- 52      format( 'x0 = ('F6.3, ' +-', F6.3, ')xE-2'  )
- 55      format( 'mu = ',F6.3, ' +-', F6.3  )
-    endif
-
-    if ( INISTP(IPAR_zPHOT) > 0.0 ) then
-       ZPH    = LCVAL_STORE(IPAR_zPHOT)
-       ZPHERR = LCERR_STORE(IPAR_zPHOT)
-       write(cZPH,60) ZPH, ZPHERR
- 60      format('zPHOT = ', F6.3, ' +-',F6.3 )
-       LENZPH = INDEX(cDIST,'+') + 7
-    endif
-
-! and finall the chi2/dof
-    CHI2 = LCCHI2_STORE(1)
-    NDOF = INT( XNFITDOF(0))
-    if ( CHI2 .LT. 999.99 ) then
-      write(cCHI2,71) CHI2, NDOF
-      LENCHI2 = 24
-    else
-      write(cCHI2,72) CHI2, NDOF
-      LENCHI2 = 27
-    endif
- 71   format('chi2/dof = ',F5.1,' /', I5)
- 72   format('chi2/dof = ',F8.1,' /', I5)
-
-
-
-! glue the pieces together into one string.
-
-    TEXT_forC = cDIST(1:LENDIST) // '   '  & 
-               // cZPH(1:LENZPH)   // '   '  & 
-               // cCHI2(1:LENCHI2) // char(0)
-
-    CALL SNLCPAK_DISPLAYTEXT(CCID, TEXT_forC, LENCCID, LENTEXT )
-
-    RETURN
-  END SUBROUTINE SNLCPAK_DISPLAYTEXT_FIT
-
-#endif
 
 
 ! =====================================================

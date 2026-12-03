@@ -16,11 +16,6 @@
 #define ZPMIN_SPECTROGRAPH -10.0 
 #define ZPMAX_SPECTROGRAPH  30.0
 
-/* xxx mark delete Oct 29 2024 xxxxx
-#define WRITE_MASK_SPEC_DEFAULT  2  // lammin lammax Flam FlamERR SIM_FLAM
-#define WRITE_MASK_SPEC_SED_TRUE 4  // <lam> and SIM_FLAM only 
-xxxx end mark */
-
 int  SPECTROGRAPH_USEFLAG ;
 int  NERR_SNR_SPECTROGRAPH ;
 int  NERR_BADSNR_SPECTROGRAPH ;
@@ -158,8 +153,6 @@ void dump_INPUTS_SPECTRO(int nbin_dump, char *comment);
 int  read_TEXPOSE_LIST(FILE *fp); 
 int  read_SPECBIN_spectrograph(FILE *fp);
 void reset_VALUES_SPECBIN(void) ;
-
-// xxx mark delete void compute_spectrograph_filter_overlap(void);
 
 void malloc_spectrograph(int OPT, int NBIN_LAM, int NBIN_TEXPOSE) ;
 void solve_spectrograph(void) ;

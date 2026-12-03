@@ -24,7 +24,6 @@ struct {
 } LENSING_PROBMAP ;
 
 
-// xxx mark void   init_lensDMU(char *mapFileName, float dsigma_dz) ;
 void   init_lensDMU(void) ;
 double gen_lensDMU(double z, double ran1, int DUMP_FLAG);
 double gen_lensDMU_smear(double lensDMU);

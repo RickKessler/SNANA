@@ -24522,6 +24522,7 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
         and REFAC_LCPLOT tests. Namelist key REFAC_LCPLOT is still accepted
         but ignored.
 
+    mass removal of "xxx mark delete" blocks
 
 END:
 

@@ -74,7 +74,6 @@ int NROW_DUMP_FLUXERRMAP;
 
 int NREDCOV_FLUXERRMODEL ;
 int NREDCOV_CPUWARN;
-// xxx mark #define SNRMIN_REDCOV 2.0 
 struct { 
 
   // variables to init

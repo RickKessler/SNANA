@@ -81,7 +81,6 @@
 #define MAXRADIUS_SERSIC   100.0   // max R/Re value for integ table
 #define MINRADIUS_SERSIC  1.0E-4   // min R/Re value for integ table
 
-// xxx mark del  #define NRBIN_GALMAG        100    // No. of radius bins for Galmag 
 #define NRBIN_GALMAG        200    // No. of radius bins for Galmag 
 #define NTHBIN_GALMAG        36    // No. theta bins for galmag
 #define MXBIN_SERSIC_bn     2000   // max bins in Sersic_bn file
@@ -90,14 +89,12 @@
 #define DZPTR_HOSTLIB      0.01   // logz-binning for Z-pointers
 #define MINLOGZ_HOSTLIB   -3.00    // zmin = 0.001
 static const double MAXLOGZ_HOSTLIB = log10(ZMAX_SNANA)  ;
-// xxx mark del Oct 5 2026   #define MAXLOGZ_HOSTLIB log10(ZMAX_SNANA)
 
 #define LOGZRANGE_HOSTLIB  MAXLOGZ_HOSTLIB-MINLOGZ_HOSTLIB
 #define ZMIN_HOSTLIB       pow(10.0,MINLOGZ_HOSTLIB)
 #define ZMAX_HOSTLIB       pow(10.0,MAXLOGZ_HOSTLIB)
 #define ZMAX_STAR          0.001   // give warnings for ZTRUE < ZMAX_STAR
 
-// xxx mark #define NMAGPSF_HOSTLIB    9    // number of aperture mags vs. PSF to compute
 #define NMAGPSF_HOSTLIB   13    // number of aperture mags vs. PSF to compute (9->13, Oct 2026)
 #define DEG_ARCSEC    (1./3600.)  // 1 arcsec in deg.
 #define DEBUG_WGTFLUX2    0.0    // fix 2nd WGTFLUX if non-zero
@@ -135,7 +132,6 @@ static const double MAXLOGZ_HOSTLIB = log10(ZMAX_SNANA)  ;
 #define HOSTLIB_VARNAME_SQRADIUS     "sqradius"
 #define HOSTLIB_SUFFIX_MAGOBS        "_obs"     // key = [filt]$SUFFIX
 #define HOSTLIB_SUFFIX_MAGOBS_ERR    "_obs_err"     // key = [filt]$SUFFIX
-// xxx mark #define HOSTLIB_PREFIX_ZPHOT_Q       PREFIX_ZPHOT_Q // see sndata.h
 #define HOSTLIB_VARNAME_A_DLR        "a_DLR" // use this to measure DLR
 #define HOSTLIB_VARNAME_B_DLR        "b_DLR"
 #define HOSTLIB_VARNAME_WEAKLENS_DMU  "WEAKLENS_DMU" // Kevin Wang June 2022
@@ -243,7 +239,6 @@ struct HOSTLIB_DEF {
   int IVAR_ZPHOT ;
   int IVAR_ZPHOT_ERR  ;
   int IVAR_Q0ZPHOT; // index of first ZPHOT_Q (not necessarily 0th quantile)
-  // xxx mark   int NZPHOT_Q;
   int NQZPHOT;
   int IVAR_VPEC ;
   int IVAR_VPEC_ERR  ;

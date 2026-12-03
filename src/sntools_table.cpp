@@ -3200,10 +3200,6 @@ int ISFILE_TEXT(char *fileName) {
       { return 0 ; }
   }
 
-  /* xxxx mark delete xxxxxxxx
-  if ( strstr(fileName,".fits") != NULL ) { return 0; }
-  if ( strstr(fileName,".FITS") != NULL ) { return 0; }
-  xxxxxxx */
 
   // ------ try each suffix --------
   for ( isuf=0; isuf < NSUFFIX_TEXT;  isuf++ ) {

@@ -87,7 +87,7 @@ void  gen_dcr_coordShift(int ep);
 void  gen_dcr_magShift(int ep);
 
 double compute_DCR_angle_approx(double LAM, double tan_ZENITH, 
-				int IFILT_OBS, int DUMPFLAG); // xxx mark delete
+				int IFILT_OBS, int DUMPFLAG); 
 
 double compute_DCR_angle(int ep, int DUMPFLAG);
 

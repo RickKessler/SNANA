@@ -54,7 +54,6 @@ bool ISWGTMAP_SIMSED;  // True = user-provided SIMSED_WGTMAP file
 
 char SIMSED_PATHMODEL[MXPATHLEN];
 char SIMSED_KCORFILE[2*MXPATHLEN];
-// xxx mark delete Dec 2021 char SIMSED_PATHBINARY[MXPATHLEN]; 
 
 struct { 
   bool USE ;   // flat that binary table is used (read or write mode)

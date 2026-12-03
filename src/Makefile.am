@@ -55,9 +55,6 @@ ICFITSIO  = @ICFITSIO@
 LCFITSIO  = @CFITSIOLIB@
 LGSL      = @GSLLIB@ @GSLCBLASLIB@
 
-#xxx mark LCFITSIO  = $(CFITSIOLIB)
-#xxx mark LGSL      = $(GSLLIB) $(GSLCBLASLIB)
-
 # ROOT (conditionally set by configure.ac)
 if USE_ROOT
 LROOT  = -L$(ROOT_DIR)/lib -lCore -lRIO -lNet -lHist -lGraf -lGraf3d \
@@ -278,17 +275,6 @@ $(OBJ)/sntools_table.o: $(SRC)/sntools_table.cpp $(SRC)/sntools_table.h \
 	$(SRC)/sntools_table_text.c  $(SRC)/sntools_table_npz.c
 	$(MKDIR_P) $(OBJ)
 	(cd $(OBJ); $(CXX) $(SNCXXFLAGS) $(IROOT) $(ICFITSIO) $(SRC)/sntools_table.cpp)
-
-# xxxxxx mark delete Oct 19 2026 xxxxxxxx
-#$(OBJ)/sntools_npz.o: $(SRC)/sntools_npz.cpp
-#	$(MKDIR_P) $(OBJ)
-#	(cd $(OBJ); $(CXX) $(SNCXXFLAGS) -I$(CONDA_PREFIX)/include $(SRC)/sntools_npz.cpp)
-#
-#$(OBJ)/cnpy.o: $(SRC)/cnpy.cpp $(SRC)/cnpy.h
-#	$(MKDIR_P) $(OBJ)
-#	(cd $(OBJ); $(CXX) $(SNCXXFLAGS) -I$(CONDA_PREFIX)/include $(SRC)/cnpy.cpp)
-# xxxxxxxxxxxx end mark xxxxxxx
-
 
 # ---------------------------------------------------------------------------
 # C — core sntools

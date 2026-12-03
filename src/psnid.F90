@@ -437,7 +437,6 @@
 ! ------------
     ELSE IF ( METHOD_NAME .EQ. 'BEST2' ) THEN
 
-       ! xxx mark CALL PSNID_BEST2_INIT_SNTABLE(OPT,FMT_forC,LSIM_SNANA,LEN_FMT)
 
 !      ELSE IF ( METHOD_NAME .EQ. 'SOFT' ) THEN
 ! ccccccccccc PLACE-HOLDER
@@ -1314,7 +1313,6 @@
           CALL FILL_TABLE_PSNID_LCPLOT(iplot)    ! uses standard table
 
        ELSE IF ( METHOD_PSNID .EQ. METHOD_BEST2 ) THEN
-          ! xxx mark delete CALL SNLCPLOT_PSNID_BEST2(iplot)  
 
        ELSE
 

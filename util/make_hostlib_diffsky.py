@@ -968,6 +968,7 @@ def add_col_pd(df_cat, config):
 
     t0 = time.time()
     if VARNAME_LOGMASS == VARNAME_LOGMASS_INTEGRATED and VARNAME_LOGMASS in colnames:
+        config['replace_col_logmass'] = True
         df_cat = replace_col_logmass(df_cat, config)
         print_proc_time(t0, "REPLACE_COL_LOGMASS", None)
 
@@ -1697,7 +1698,8 @@ def write_hostlib_header(fp, hlib_file, ngal, config):
     HOSTLIB_VARNAMES_STRING =  config['HOSTLIB_VARNAMES_STRING'] 
     HOSTLIB_VARNAMES_MAP    =  config[KEY_HOSTLIB_VARNAMES_MAP]
     do_magerr_scatter       =  config['do_magerr_scatter']
-    
+    replace_col_logmass     =  config.setDefault('replace_col_logmass', False)
+
     cat_dir      = config[KEY_CAT_DIR]
     cat_dir_base = os.path.basename(cat_dir)
     
@@ -1732,8 +1734,9 @@ def write_hostlib_header(fp, hlib_file, ngal, config):
     fp.write(f"    NGAL:       {ngal} \n")
     fp.write(f"    RA_RANGE:   {str_ra}      # degrees \n")
     fp.write(f"    DEC_RANGE:  {str_dec}     # degrees \n")
-    fp.write(f"    MAGERR_SCATTER:  {do_magerr_scatter} \n")
-    
+    fp.write(f"    MAGERR_SCATTER:     {do_magerr_scatter} \n")
+    fp.write(f"    REPLACE_LOGMASS:    {replace_col_logmass}  " \
+             f"# replace integrated logmass with surviving mass\n")
     if config['USE_SERIAL_TAG'] :
         fp.write("#   WARNING: GALID is sequential number unrelated to diffsky cat\n")
 

@@ -74,7 +74,6 @@
 #define  MXGENSKIP_PEAKMJD_SIMLIB  10
 #define  MXSEASON_SIMLIB  30      // max number of seasons
 #define  MXFLUXERR_COR_SIMLIB 100  // max number of FLUXERR_COR keys in header
-// xxx mark delete #define  TGAP_SEASON_SIMLIB 90.0  // gap (days) to define new season
 #define  GENRANGE_TOBS_PAD  0.1   // Tobs padding for MJD-selection
 #define  SIMLIB_ID_REWIND -7   // rewind flag
 #define  ISOURCE_PEAKMJD_RANDOM 1 // PEAKMJD is randomly generated
@@ -683,7 +682,6 @@ struct INPUTS {
   // DETCOR_MJD:  <COLUMN_NAME>  <RATIO_NAME>  <MJD file>  <detcor_file>
   // e.g. DETCOR_MJD:  ICE_THICKNESS  RATIO_THUSHARA  <MJD file>  <detcor_file>
   char DETCOR_MJD[4][MXPATHLEN];  // effdet cor vs. wavelength and property at each MJD
-  // xxx mark  DETCOR_MAP_DEF DETCOR_MAP;
 
   int  NGEN_LC;            // number of LCs to generate & write
   int  NGENTOT_LC;         // number of LCs to generate

@@ -38,7 +38,6 @@ bool REQUIRE_SURVEY_KCOR = true ; // flip to require SURVEY in kcor-input
 #define MXAV        50    // max size of AV grid
 #define MXMWEBV      4    // max number of MW E(B-V) bins
 #define MXPRIMARY    6    // max number of primary standards
-// xxx mark del May 14 2026   #define MXCHAR_FILENAME 200
 #define MXCHAR_MAGSYSTEM_NAME 40
 
 #define MXSED  MXLAM_SN*MXEP // max flattened array size for lam x epoch

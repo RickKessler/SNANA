@@ -125,19 +125,11 @@ struct  {
   char   SPEC_FILE[MXPATHLEN];     
   char   zHOST_FILE[MXPATHLEN] ;   
 
-  /* xxxxxx mark delete 4.28.2026 xxxxxx
-  int    IFLAG_zHOST_EFFZERO;      // flag to set EFF_zHOST=0
-  int    IFLAG_zHOST_EFFONE;       // flag to set EFF_zHOST=1 (Nov 2024)
-  
-  int    IFLAG_SPECID_EFFZERO;       // flag to set EFF_SPEC=0
-  int    IFLAG_SPECID_EFFONE;        // flag to set EFF_SPEC=1 (Nov 2024)
-  xxxxxxx end mark xxxxx */
   int    IVERSION_zHOST;           // 1=legacy, 2=multi-D
 
   int    APPLY_DETECT_SINGLE;    // check EFF(pipe) on each exposure, not coadd
 
   double USER_SPECEFF_SCALE; // default=1.0 ?? obsolete ??
-  // xxx mark delete Mar 8 2026   double CUTWIN_SNRMAX_zHOST[2]; // extra requirement for zHOST
 
   // time-window (days) in which all detections count as 1 detection
   // e.g.,  0.3 -> 1 roughly night, 0.007 -> 10 minutes, or SDSS ugriz

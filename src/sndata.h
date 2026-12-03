@@ -159,8 +159,6 @@ struct SNDATA_FILTER {
 } SNDATA_FILTER ;  // observer filters
 
 
-// xxx mark delete char FLUXUNIT[8] ; // default flux unit is raw ADU
-
 // define structure with info about SN photometry version
 
 struct VERSION
@@ -285,7 +283,6 @@ struct SNDATA {
 
   int   DETNUM[MXEPOCH] ; // detector/CCD number or sensor id
   int   IMGNUM[MXEPOCH] ; // 10.13.2021 image number (e.g. EXPNUM, VISIT_ID)
-  // xxx mark del Aug 17 2026  bool  HAS_IMGNUM, HAS_DETNUM, HAS_XYPIX, 
   int   HAS_TEXPOSE;
 
   bool   OBSFLAG_WRITE[MXEPOCH];

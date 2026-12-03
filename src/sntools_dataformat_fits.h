@@ -334,7 +334,6 @@ bool  MATCH_SNID_SAVELIST_SNFITSIO(void);
 int   ifile_snfitsio(int isn);
 
 void  check_required_headkeys(int OPTMASK) ; 
-// xxx mark int   formIndex_snfitsio(char *form, char *callFun) ;
 int   index_tform_snfitsio(char *form, char *callFun) ;
 int   nelem_tform_snfitsio(char *form, char *callFun) ;
 

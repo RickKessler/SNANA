@@ -9328,6 +9328,8 @@
     !   Processed ~12% of events in mm minutes -> mm minutes remaining.
     ! 
     ! Used only for BATCH mode.
+    !
+    ! Dec 01 2026: fix to work with MXEVT_PROCESS
     ! ----------------
 
     USE SNDATCOM
@@ -9347,9 +9349,14 @@
     ! bail for subset option for which this update makes no sense
     if ( .NOT. ISJOB_BATCH     ) RETURN
     if ( NCID_LIST > 0         ) RETURN
-    if ( MXEVT_PROCESS < 10000 ) RETURN
+    ! xxx mark delete Dec 1 2026 if ( MXEVT_PROCESS < 10000 ) RETURN  .xyz
 
-    NSN_TOT = N_SNLC_VERS(1)
+    if ( MXEVT_PROCESS < 9999999 ) then
+       NSN_TOT = MXEVT_PROCESS
+    else
+       NSN_TOT = N_SNLC_VERS(1)
+    endif
+
     FRAC    = FLOAT(ISN) / FLOAT(NSN_TOT)
     PERCENT = INT(FRAC*100.0 + 0.5)
 

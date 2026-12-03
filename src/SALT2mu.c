@@ -26819,6 +26819,7 @@ void print_SALT2mu_HELP(void) {
     "dustflag_keep_sim_alpha=1   # BS21 dust flag: keep per-event SIM_ALPHA (still force SIM_BETA=p2)",
     "restore_des5yr=1            # restore DES-SN5YR bug in which CC prior events are not bias-corrected.",
     "restore_sn_unite=1          # restore SN_UNITE with sigma_scat(STD) instead of using MAD.",
+    "restore_bug_ccprior=1       # restore CC prior bug in #1839",
     0
   } ;
 

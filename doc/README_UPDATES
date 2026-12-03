@@ -24429,7 +24429,7 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
        fit worked easily. The hard part was reworking the output using a
        new and generic set of "appendcol" functions to append BBC-generated
        columns for text or NPZ. The outout table header was also modififed
-       to be a more format dictionary that works in text and npz format.
+       to be a more formal dictionary that works in text and npz format.
     
     submit_prog_bbc.py: 
       + lots of misc changes to handle TEXT or NPZ format.

@@ -7441,7 +7441,10 @@ void prep_user_input(void) {
       { INPUTS.SPECTROGRAPH_OPTIONS.LAMBIN_SED_TRUE = 10.0 ; }
   }
 
-  
+  // Dec 3 2026: set DETCOR bit before init_genmag_SALT2 reads OPTMASK
+  if ( !IGNOREFILE(INPUTS.DETCOR_MJD[0]) )
+    { INPUTS.GENMODEL_MSKOPT |= GENMODEL_MSKOPT_SALT2_DETCOR ; }
+
   // init all of the WRFLAGs to zero
   WRFLAG_VBOSE     = 0 ;
   WRFLAG_TEXT      = 0 ;
@@ -7760,7 +7763,8 @@ void init_detcor_genmodel(void) {
   }
 
   // set global flag for detcor; should work for any model not just SALT2
-  INPUTS.GENMODEL_MSKOPT |= GENMODEL_MSKOPT_SALT2_DETCOR ; //.xyz
+  //xxx mark delete
+  //  INPUTS.GENMODEL_MSKOPT |= GENMODEL_MSKOPT_SALT2_DETCOR ; //.xyz
 
   return;
 } // end init_detcor_genmodel
@@ -29531,9 +29535,9 @@ void genmodel(
 
   // Nov 2026: DETCOR property (e.g. ice thickness) for each epoch of this
   // filter, in the same order as ptr_epoch. Not yet passed to genmag_xxx;
-  // waiting on decision for genmag_SALT2 argument.
+  // waiting on decision for genmag_SALT2 argument. 
   double *ptr_detcor = &GENFILT.detcor_prop[ifilt_obs][1] ;
-  if ( DETCOR_MJD_TABLE.NMJD > 0 ) 
+  if ( DETCOR_MJD_TABLE.NMJD > 0  && INPUTS.DEBUG_FLAG == 4) 
     { dump_detcor_genmodel(ifilt_obs, NEPFILT, ptr_detcor); }
 
   ptr_template = &GENLC.genmag_obs_template[ifilt_obs];
@@ -29544,6 +29548,7 @@ void genmodel(
   // light curve shape such as changing the rise time.
   // Note that shift is positive for positive risetime shifts,
   // and negative for positive falltime shifts.
+
   for ( iep=0; iep <= NEPFILT ; iep++ ) {
     Tep    = ptr_epoch[iep] ;
     Tshift = genmodel_Tshift(Tep,z); // generate epoch shift    

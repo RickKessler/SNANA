@@ -35,7 +35,6 @@ char FILEPREFIX_TEXT[MXPATHLEN];
 
 #define MXTABLE_TEXT 10 
 #define MXVAR_TEXT   MXVAR_TABLE
-#define MXEPVAR_TEXT 50   // for light curve epoch
 #define MXCHAR_LINE  4000 
 
 #define OPT_FORMAT_KEY   1
@@ -45,10 +44,7 @@ char FILEPREFIX_TEXT[MXPATHLEN];
 
 #define SUFFIX_TEXT           "TEXT"   
 #define SUFFIX_LCPLOT_TEXT    "LCPLOT.TEXT" 
-#define SUFFIX_LCLIST_TEXT    "LCLIST.TEXT" 
 #define SUFFIX_LCPHOT_TEXT    "LCPHOT.TEXT"    // Feb 8 2026: altername name for LCPLOT table
-#define SUFFIX_SPECPLOT_TEXT  "SPECPLOT.TEXT" 
-#define SUFFIX_SPECLIST_TEXT  "SPECLIST.TEXT" 
 #define TEXTMODE_rt           "rt"
 #define TEXTMODE_wt           "wt"
 
@@ -58,15 +54,6 @@ char FILEPREFIX_TEXT[MXPATHLEN];
 FILE *PTRFILE_TEXT ;                   // generic ascii file pointer
 char FILENAME_TEXT[MXCHAR_FILENAME];   // name of opened text file
 int  GZIPFLAG_TEXT;                    // gzipped or not
-
-FILE *PTRFILE_LCLIST ;  // list-file for LC ascii files
-FILE *PTRFILE_LCPLOT ;      
-FILE *PTRFILE_SPECLIST ; 
-FILE *PTRFILE_SPECPLOT ;    
-
-int  NVAR_LCPLOT, NVAR_LCPLOT_REQ, NVAR_SPECPLOT ;
-char VARNAME_SNLC[MXEPVAR_TEXT][40] ; 
-char VARDEF_SNLC[MXEPVAR_TEXT][80] ; // short definition
 
 
 // structure for writing table.
@@ -118,20 +105,6 @@ extern"C" {
   void OPEN_TEXTFILE(char *FILENAME, char *mode) ;
   void CLOSE_TEXTFILE(void);
 
-  // fill SNLC plots
-  void OPEN_TEXTFILE_LCLIST(char *PREFIX) ;  
-  void open_textfile_lclist__(char *PREFIX) ;   
-  void SNLCPAK_FILL_TEXT(void) ;
-  void snlcpak_textLine(FILE *fp, int FLAG, int obs, int ifilt, int OUTFLAG);
-  void SNLCPAK_WRITE_HEADER_TEXT(FILE *fp) ;
-
-  // fill SPEC
-  void OPEN_TEXTFILE_SPECLIST(char *PREFIX) ;  
-  void open_textfile_speclist__(char *PREFIX) ;   
-  void SPECPAK_FILL_TEXT(void) ;
-  void specpak_textLine(FILE *fp, char *CCID, int ilam, int OUTFLAG);
-  void SPECPAK_WRITE_HEADER_TEXT(void) ;
-
   void get_sepchar(int OPT_FORMAT, char *comment, char *sep) ;
   int  get_OPT_FORMAT(char *FORMAT, char *comment) ;
 
@@ -180,11 +153,8 @@ void INIT_TEXTFILES(char *PREFIX) {
   // store prefix, and misc inits.
   // Cannot open table file(s) here because we don't know
   // which one(s). Table File(s) opened at SNTABLE_CREATE stage.
-  // If lightcurve text-format has been specified, then call
-  // function to open list-file.
 
   int LEN_PREFIX = strlen(PREFIX);
-  char *FMT, comment[200];
   char fnam[] = "INIT_TEXTFILES" ;
 
   // -------------- BEGIN ----------------
@@ -199,26 +169,6 @@ void INIT_TEXTFILES(char *PREFIX) {
   }
 
   sprintf(FILEPREFIX_TEXT, "%s", PREFIX);
-  
-  NVAR_LCPLOT = NVAR_LCPLOT_REQ = NVAR_SPECPLOT = 0 ; // for LCPLOT
-
-  // check for lightcurve dump in ascii formats
-  SNLCPAK_OUTPUT.OPT_TEXT_FORMAT = -9 ; // init no ascii light curves
-  FMT = SNLCPAK_OUTPUT.TEXT_FORMAT ;
-  if ( strlen(FMT) > 0 && strcmp(FMT,"none") != 0 ) {  
-    sprintf(comment,"called from %s with PREFIX=%.140s", fnam, PREFIX);
-    SNLCPAK_OUTPUT.OPT_TEXT_FORMAT = get_OPT_FORMAT(FMT,comment);
-    OPEN_TEXTFILE_LCLIST(PREFIX) ; 
-  }
-
-
-  SPECPAK_OUTPUT.OPT_TEXT_FORMAT = -9 ; // init no ascii light curves
-  FMT = SPECPAK_OUTPUT.TEXT_FORMAT ;
-  if ( strlen(FMT) > 0 && strcmp(FMT,"none") != 0 ) {  
-    sprintf(comment,"called from %s with PREFIX=%s", fnam, PREFIX);
-    SPECPAK_OUTPUT.OPT_TEXT_FORMAT = get_OPT_FORMAT(FMT,comment);
-    OPEN_TEXTFILE_SPECLIST(PREFIX);
-  }
 
 } // end of INIT_TEXTFILES
 
@@ -793,164 +743,9 @@ void CLOSE_TEXTFILE(void) {
       if ( FP != NULL ) {  fclose(FP); }
   }
 
-  if ( NVAR_LCPLOT ) {
-    printf("   Close TEXT LCPLOT files \n"); fflush(stdout);
-    fclose(PTRFILE_LCLIST);
-    fclose(PTRFILE_LCPLOT);
-  }
-
-  if ( NVAR_SPECPLOT ) {
-    printf("   Close TEXT SPECPLOT files \n"); fflush(stdout);
-    fclose(PTRFILE_SPECLIST);
-    fclose(PTRFILE_SPECPLOT);
-  }
-
 } // end of CLOSE_TEXTFILE
 
-// =============================================
-void OPEN_TEXTFILE_LCLIST(char *PREFIX) {
-  
-  // Sep 2014: (changed from OPEN_TEXTFILE_LEGACY)
-  // Open ascii LIST file for each SN light curves dumped in text format,
-  // and define variable names and definitions in string arrays.
-  // Used for SNTABLE_LIST = 'LCPLOT(text:[fmt])' and also for
-  // legacy option LDMP_SNLFUX=T .
-  //
-  // Apr 26 2015: open LCPLOT file to store all SN LC in one file.
-  //              See lcplotFile[]
-  //
 
-  int GZIPFLAG ;
-  char listFile[MXCHAR_FILENAME];
-  char lcplotFile[MXCHAR_FILENAME];
-  char fnam[] = "OPEN_TEXTFILE_LCLIST" ;
-
-  // ------------- BEGIN -----------
-
-  sprintf(listFile,   "%s.%s", PREFIX, SUFFIX_LCLIST_TEXT );
-  sprintf(lcplotFile, "%s.%s", PREFIX, SUFFIX_LCPLOT_TEXT );
-
-  PTRFILE_LCLIST = open_TEXTgz(listFile,TEXTMODE_wt, 0, &GZIPFLAG, fnam );
-  if ( !PTRFILE_LCLIST ) {
-    sprintf(MSGERR1, "Could not open ascii LC list-file = ");
-    sprintf(MSGERR2, "%.*s", MXCHAR_MSGERR, listFile);    
-    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2);
-  }
-
-  PTRFILE_LCPLOT = open_TEXTgz(lcplotFile,TEXTMODE_wt, 0, &GZIPFLAG, fnam );
-  if ( !PTRFILE_LCPLOT ) {
-    sprintf(MSGERR1, "Could not open ascii LCPLOT file = ");
-    sprintf(MSGERR2, "%.*s", MXCHAR_MSGERR, lcplotFile);    
-    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2);
-  }
-
-
-  // -------------------------------------------
-  // define columns, including optional rest-frame variables
-
-  int NVAR = 0 ;
-
-  sprintf(VARNAME_SNLC[NVAR], "CID" );           
-  sprintf(VARDEF_SNLC[NVAR],  "Candidate ID");
-  NVAR++ ;
-
-  sprintf(VARNAME_SNLC[NVAR], "MJD" );  
-  sprintf(VARDEF_SNLC[NVAR],  "time of observation");
-  NVAR++ ;
-
-  sprintf(VARNAME_SNLC[NVAR], "Tobs" );          
-  sprintf(VARDEF_SNLC[NVAR],  "MJD-PKMJD");
-  NVAR++ ;
-
-
-  if ( SNLCPAK_OUTPUT.SIMFLAG ) {  // Dec 2019
-    sprintf(VARNAME_SNLC[NVAR], "SIM_FLUXCAL" );  
-    sprintf(VARDEF_SNLC[NVAR],  "true flux"   );
-    NVAR++ ;
-  }
-
-  sprintf(VARNAME_SNLC[NVAR], "FLUXCAL" );  
-  sprintf(VARDEF_SNLC[NVAR],  "calibrated flux");
-  NVAR++ ;
-
-  sprintf(VARNAME_SNLC[NVAR], "FLUXCAL_ERR" );   
-  sprintf(VARDEF_SNLC[NVAR],  "error on calibrated flux");
-  NVAR++ ;
-
-
-  sprintf(VARNAME_SNLC[NVAR], "DATAFLAG" );      
-  sprintf(VARDEF_SNLC[NVAR],  "1=>data, 0=>fit, -1=>data rejected in fit");
-  NVAR++ ;
-
-  sprintf(VARNAME_SNLC[NVAR], "BAND" );          
-  sprintf(VARDEF_SNLC[NVAR],  "1 char band/filter");
-  NVAR++ ;
-
-  sprintf(VARNAME_SNLC[NVAR], "CHI2" );          
-  sprintf(VARDEF_SNLC[NVAR],  "data-fit chi2");
-  NVAR++ ;
-
-  sprintf(VARNAME_SNLC[NVAR], "IFIT" );     
-  sprintf(VARDEF_SNLC[NVAR],  "fit number out of %d fits per SN", 
-	  SNLCPAK_OUTPUT.NFIT_PER_SN );
-  NVAR++ ;
-
-  NVAR_LCPLOT_REQ = NVAR ; // required
-
-  // - - - - - -
-
-  // below are optional if using rest-frame model
-  sprintf(VARNAME_SNLC[NVAR], "BAND_REST" );     
-  sprintf(VARDEF_SNLC[NVAR],  "optional rest-frame band");
-  NVAR++ ;
-
-  sprintf(VARNAME_SNLC[NVAR], "FLUX_REST" );   
-  sprintf(VARDEF_SNLC[NVAR],  "optional rest-frame flux");
-  NVAR++ ;
-
-  sprintf(VARNAME_SNLC[NVAR], "KCOR" );   
-  sprintf(VARDEF_SNLC[NVAR],  "optional kcor");
-  NVAR++ ;
-
-  sprintf(VARNAME_SNLC[NVAR], "AVWARP" );   
-  sprintf(VARDEF_SNLC[NVAR],  "optional AVwarp");
-  NVAR++ ;
-
-  sprintf(VARNAME_SNLC[NVAR], "SIM_FLUX_REST" ); 
-  sprintf(VARDEF_SNLC[NVAR],  "optional rest-frame SIM flux");
-  NVAR++ ;
-
-  NVAR_LCPLOT = NVAR;
-
-  // ----------------------------------
-  fprintf(PTRFILE_LCLIST,
-	  "# column defintion in each lightcurve file: \n");
-
-  int ivar;
-  for(ivar=0; ivar < NVAR_LCPLOT ; ivar ++ ) {
-    fprintf(PTRFILE_LCLIST,
-	    "# col %2d -> %-14s :  %s \n", 
-	    ivar+1, VARNAME_SNLC[ivar], VARDEF_SNLC[ivar] );
-  }
-
-  fprintf(PTRFILE_LCLIST, "VARNAMES: CID IFIT\n");
-  fflush(PTRFILE_LCLIST);
-
-  SNLCPAK_USE_TEXT = true ;
-  sprintf( SNLCPAK_OUTPUT.TEXTFILE_PREFIX, "%s", PREFIX );
-
-
-  char banner[200];
-  sprintf(banner,"%s: open text list-file with PREFIX=%s", 
-	  fnam, PREFIX);
-  print_banner(banner);
-
-
-} // end of OPEN_TEXTFILE_LCLIST
-
-void open_textfile_lclist__(char *PREFIX) {
-  OPEN_TEXTFILE_LCLIST(PREFIX);
-}
 
 // ===========================================
 int SNTABLE_NEVT_TEXT(char *FILENAME) {
@@ -1459,439 +1254,14 @@ int ICAST_for_textVar(char *varName) {
 
 
 
-// ==========================================
-void SNLCPAK_FILL_TEXT(void) {
 
 
-  int ifilt, USE, obs, FLAG, OUTFLAG, i ;
-  int NOBS, REJECT, ISDATA, ISFIT ;
-  int FLAGLIST[2], IFIT ;
 
-  char *CCID, BAND[2] ;
-  char  fnam[] = "SNLCPAK_FILL_TEXT" ;
 
-  // --------------- BEGIN ------------
 
-  CCID   = SNLCPAK_OUTPUT.CCID ;
-  IFIT   = SNLCPAK_OUTPUT.NLCPAK     ;
 
-  // update list file
-  fprintf(PTRFILE_LCLIST, "SN: %s  %d \n", CCID, IFIT );
-  fflush(PTRFILE_LCLIST);
 
-  // Aug 4 2015: write header on first call to make sure that
-  //             all variables are defined.
-  if ( NCALL_SNLCPAK_FILL == 1 ) 
-    { SNLCPAK_WRITE_HEADER_TEXT(PTRFILE_LCPLOT);  }
 
-  for(ifilt=0; ifilt < SNLCPAK_OUTPUT.NFILTDEF_SURVEY; ifilt++ ) {
-
-    USE = SNLCPAK_OUTPUT.USEFILT[SNLCPAK_EPFLAG_FLUXDATA][ifilt] ;
-    sprintf(BAND,"%c", SNLCPAK_OUTPUT.SURVEY_FILTERS[ifilt] );
-
-    if ( USE == 0 ) { continue ; }
-
-    FLAGLIST[0] = SNLCPAK_EPFLAG_FLUXDATA ;
-    FLAGLIST[1] = SNLCPAK_EPFLAG_FITFUN ;
-
-    for(i=0; i < 2; i++ ) {
-      FLAG = FLAGLIST[i] ;
-      NOBS = SNLCPAK_OUTPUT.NOBS[FLAG];
-
-      ISDATA = ( FLAG == SNLCPAK_EPFLAG_FLUXDATA  ) ;
-      ISFIT  = ( FLAG == SNLCPAK_EPFLAG_FITFUN    ) ;  // fit-fun on grid
-      OUTFLAG = -9 ;  REJECT=0;
-
-      for(obs=0; obs<NOBS; obs++ )  {  
-    
-	if ( ISDATA ) { OUTFLAG = 1; }
-	if ( ISFIT  ) { OUTFLAG = 0; }
-	
-	if ( ISDATA ) {
-	  REJECT = (int)SNLCPAK_OUTPUT.EPDATA[SNLCPAK_EPFLAG_REJECT][obs] ;
-	  if ( REJECT ) { OUTFLAG = -1; }
-	}
-		
-	if ( SNLCPAK_OUTPUT.IFILT[FLAG][obs] == ifilt ) { 
-	  if ( OUTFLAG == -9 ) {
-	    sprintf(MSGERR1,"Invalid OUTFLAG=%d for obs=%d", OUTFLAG, obs);
-	    sprintf(MSGERR2,"ISDATA=%d  ISFIT=%d  REJECT=%d",
-		    ISDATA, ISFIT, REJECT);
-	    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2 );
-	  }
-	  snlcpak_textLine(PTRFILE_LCPLOT,FLAG,obs,ifilt,OUTFLAG);  
-	}
-
-      } // obs   
-    }  // FLAG loop
-
-  }  // ifilt
-
-  return ;
-
-}  // end of SNLCPAK_FILL_TEXT
-
-// ==============================
-void SNLCPAK_WRITE_HEADER_TEXT(FILE *fp) {
-  
-  // Created Sep 7 2014 by R.Kessler
-  // write header info to LC ascii file, based on user-select format
-  // in SNTABLE_LIST = 'LCPLOT(text:[fmt])' ; see OPT_FORMAT below.
-  
-  char fnam[] = "SNLCPAK_WRITE_HEADER_TEXT" ;
-  int  OPT_FORMAT = SNLCPAK_OUTPUT.OPT_TEXT_FORMAT ;
-  int  ivar, NVAR, NOBS_REST, NOBS_SIMREST ;
-
-  // ----------- BEGIN ------------
-
-  NOBS_REST    = SNLCPAK_OUTPUT.NOBS[SNLCPAK_EPFLAG_FLUXREST] ;
-  NOBS_SIMREST = SNLCPAK_OUTPUT.NOBS[SNLCPAK_EPFLAG_SIMFLUXREST] ;
-
-  NVAR = NVAR_LCPLOT_REQ ;
-  if ( NOBS_REST    > 0 ) { NVAR +=4 ; }
-  if ( NOBS_SIMREST > 0 ) { NVAR +=1 ; }
-
-  if ( OPT_FORMAT == OPT_FORMAT_COL ) {
-    return ; // do nothing 
-  }
-  else if ( OPT_FORMAT == OPT_FORMAT_CSV ) {
-    for(ivar=0; ivar < NVAR; ivar++ ) {
-      fprintf(fp, "%s", VARNAME_SNLC[ivar] );
-      if ( ivar < NVAR-1 ) { fprintf(fp,", "); }
-    }
-  }
-  else if ( OPT_FORMAT == OPT_FORMAT_KEY ) {
-    fprintf(fp, "VARNAMES: ");
-    for(ivar=0; ivar < NVAR; ivar++ ) 
-      { fprintf(fp, "%s ", VARNAME_SNLC[ivar] ); }
-  }
-  else {
-    sprintf(MSGERR1, "Invalid OPT_FORMAT = %d", OPT_FORMAT);
-    sprintf(MSGERR2, "Check &SNLCINP variable SNTABLE_LIST");
-    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2);
-  }
-
-  fprintf(fp, "\n");   fflush(fp);
-
-} // end of   SNLCPAK_WRITE_HEADER_TEXT
-
-// ==============================
-void snlcpak_textLine(FILE *fp, int FLAG, int obs, int ifilt, int OUTFLAG) {
-
-  // Inputs
-  //  FLAG    : indicates data or fit, and used as index
-  //  obs     : epoch/obs index
-  //  ifilt   : sparse filter index
-  //  OUTFLAG : 1->data, 0->best-fit, -1->rejected data
-  //
-  // Dec 19 2019: write SIM_FLUXCAL for sim
-  // Jan 23 2020: write KCOR and AVWARP (for rest-frame model only)
-  // Feb 11 2026: write MJD as %.4f instead of %.3f
-  //
-  int ISFIT       = ( FLAG == SNLCPAK_EPFLAG_FITFUN    ) ;
-  int ISDATA      = ( FLAG == SNLCPAK_EPFLAG_FLUXDATA  ) ;
-  int NOBS_FITFUN = SNLCPAK_OUTPUT.NOBS[SNLCPAK_EPFLAG_FITFUN];
-
-  int IFILT_REST, NOBS_REST, NOBS_SIMREST, flag ;
-  int OPT_FORMAT ;
-  double chi2,  FLUX_REST, KCOR, AVWARP, SIM_FLUXCAL ;
-  char BAND[2], BAND_REST[2], sep[4], comment[200], LINE[400], CVAL[80];
-
-  char fnam[] = "snlcpak_textLine" ;
-
-  // ------------ BEGIN --------------
-
-
-  if ( NOBS_FITFUN == 0 || ISFIT ) 
-    { chi2 = 0.0 ; }
-  else
-    { chi2 = SNLCPAK_OUTPUT.EPDATA[SNLCPAK_EPFLAG_CHI2][obs] ; }
-
-  sprintf(BAND,"%c", SNLCPAK_OUTPUT.SURVEY_FILTERS[ifilt] );
-
-
-  // get value-separate string for specified format.
-  OPT_FORMAT = SNLCPAK_OUTPUT.OPT_TEXT_FORMAT ;
-  sprintf(comment,"Called from %s", fnam);
-  get_sepchar(OPT_FORMAT,comment, sep);
-
-
-  if ( OPT_FORMAT == OPT_FORMAT_KEY ) 
-    {  sprintf(LINE,"OBS: ");  }
-  else
-    {  LINE[0] = 0 ;  }
-
-  strcat(LINE,SNLCPAK_OUTPUT.CCID);
-  
-  sprintf(CVAL,"%s %.4f",  sep, SNLCPAK_OUTPUT.MJD[FLAG][obs] );
-  strcat(LINE,CVAL);
-
-  sprintf(CVAL,"%s %7.2f", sep, SNLCPAK_OUTPUT.TOBS[FLAG][obs] );
-  strcat(LINE,CVAL);
-
-  
-  if ( SNLCPAK_OUTPUT.SIMFLAG ) {
-    int EPFLAG_SIM = SNLCPAK_EPFLAG_FLUXSIM ;
-    SIM_FLUXCAL = 0.0 ;
-    if ( ISDATA ) { SIM_FLUXCAL = SNLCPAK_OUTPUT.EPDATA[EPFLAG_SIM][obs]; }
-    sprintf(CVAL,"%s %11.4le", sep, SIM_FLUXCAL );
-    strcat(LINE,CVAL);    
-  }
-
-
-  sprintf(CVAL,"%s %11.4le", sep, SNLCPAK_OUTPUT.EPDATA[FLAG][obs] );
-  strcat(LINE,CVAL);
-
-  sprintf(CVAL,"%s %11.4le", sep, SNLCPAK_OUTPUT.EPDATA_ERR[FLAG][obs] );
-  strcat(LINE,CVAL);
-
-  sprintf(CVAL,"%s %2d",   sep, OUTFLAG );
-  strcat(LINE,CVAL);
-
-  sprintf(CVAL,"%s %s",    sep, BAND );
-  strcat(LINE,CVAL);
-
-  sprintf(CVAL,"%s %.2f",  sep, chi2 );
-  strcat(LINE,CVAL);
-
-  sprintf(CVAL,"%s %d",    sep, SNLCPAK_OUTPUT.NLCPAK );
-  strcat(LINE,CVAL);
-
-  /*
-  fprintf(fp,"%-8s %.3f  %7.2f   %11.4le  %11.4le  %2d  %s  %.2f %d"
-	  ,SNLCPAK_OUTPUT.CCID 
-	  ,SNLCPAK_OUTPUT.MJD[FLAG][obs]
-	  ,SNLCPAK_OUTPUT.TOBS[FLAG][obs]
-	  ,SNLCPAK_OUTPUT.EPDATA[FLAG][obs]		
-	  ,SNLCPAK_OUTPUT.EPDATA_ERR[FLAG][obs]		
-	  ,OUTFLAG              // DATAFLAG		
-	  ,BAND		
-	  ,chi2
-	  ,SNLCPAK_OUTPUT.NLCPAK   	  ); */
-
-  // check optoin to write rest-frame flux for both data and sim
-
-  NOBS_REST    = SNLCPAK_OUTPUT.NOBS[SNLCPAK_EPFLAG_FLUXREST] ;
-  NOBS_SIMREST = SNLCPAK_OUTPUT.NOBS[SNLCPAK_EPFLAG_SIMFLUXREST] ;
-
-  if ( NOBS_REST > 0 ) {  // Jan 2014: rest-frame info
-
-    // default is no rest-frame info
-    FLUX_REST  = -999. ;
-    KCOR       = -99. ;
-    AVWARP     = -99. ;
-    IFILT_REST = -9;
-    sprintf(BAND_REST, "!" );
-    
-    if ( OUTFLAG == 1 )   {  
-      flag        = SNLCPAK_EPFLAG_FLUXREST ;
-      IFILT_REST  = SNLCPAK_OUTPUT.IFILTOBS[flag][obs]; 
-    }
-
-    if ( OUTFLAG == 1 && IFILT_REST > 0 ) {
-      // rest info for each data point used in fit
-      FLUX_REST  = SNLCPAK_OUTPUT.EPDATA[SNLCPAK_EPFLAG_FLUXREST][obs];
-      KCOR   = SNLCPAK_OUTPUT.EPDATA[SNLCPAK_EPFLAG_KCOR][obs];
-      AVWARP = SNLCPAK_OUTPUT.EPDATA[SNLCPAK_EPFLAG_AVWARP][obs];
-      sprintf(BAND_REST, "%c", FILTERSTRING[IFILT_REST] );
-    }
-
-    //    sprintf(CVAL,"%s  %s%s %.5le",  sep, BAND_REST, sep, FLUX_REST);    
-    sprintf(CVAL,"%s  %s%s %.5le%s %.3f%s %.3f",  
-	    sep, BAND_REST, sep, FLUX_REST, sep,KCOR, sep, AVWARP);    
-    strcat(LINE,CVAL);
-
-  }  // NOBS_REST
-
-
-  // and now check the sim rest-flux
-  if ( NOBS_SIMREST > 0 ) { 
-    flag   = SNLCPAK_EPFLAG_SIMFLUXREST ;
-    
-    if ( OUTFLAG == 1 ) {
-      // rest info for each data point used in fit
-      FLUX_REST  = SNLCPAK_OUTPUT.EPDATA[flag][obs];
-      sprintf(CVAL,"%s %.5le", sep, FLUX_REST);
-      strcat(LINE,CVAL);
-    }
-    else {
-      // no info for fit-function
-      FLUX_REST  = -999. ;
-      sprintf(CVAL,"%s %.0f", sep, FLUX_REST);
-      strcat(LINE,CVAL);
-    } 
-  }  // NOBS_REST
-
-  fprintf(fp,"%s\n", LINE );
-  fflush(fp);
-
-  return ;
-
-}  // end of snlcpak_textLine
-
-
-// ==============================================
-void OPEN_TEXTFILE_SPECLIST(char *PREFIX) {
-
-  int  GZIPFLAG;
-  char specFile[MXCHAR_FILENAME] ;
-  char fnam[] = "OPEN_TEXTFILE_SPECLIST" ;
-
-  // ------------- BEGIN -------------
-
-  sprintf(specFile, "%s.%s", PREFIX, SUFFIX_SPECLIST_TEXT );
-  PTRFILE_SPECLIST = open_TEXTgz(specFile,TEXTMODE_wt, 0, &GZIPFLAG, fnam );
-  if ( !PTRFILE_SPECLIST ) {
-    sprintf(MSGERR1, "Could not open ascii SPECLIST file = ");
-    sprintf(MSGERR2, "%.*s", MXCHAR_MSGERR, specFile);    
-    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2);
-  }
-
-  sprintf(specFile, "%s.%s", PREFIX, SUFFIX_SPECPLOT_TEXT );
-  PTRFILE_SPECPLOT = open_TEXTgz(specFile,TEXTMODE_wt, 0, &GZIPFLAG, fnam );
-  if ( !PTRFILE_SPECPLOT ) {
-    sprintf(MSGERR1, "Could not open ascii SPECPLOT file = ");
-    sprintf(MSGERR2, "%.*s", MXCHAR_MSGERR, specFile);    
-    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2);
-  }
-
-  SPECPAK_USE_TEXT = true ;
-
-  return ;
-
-} // end OPEN_TEXTFILE_SPECLIST
-
-void open_textfile_speclist__(char *PREFIX) {OPEN_TEXTFILE_SPECLIST(PREFIX);}
-
-// ==============================
-void SPECPAK_WRITE_HEADER_TEXT(void) {
-
-  // April 2019
-  // write VARNAMES header line to both SPECLIST and SPECPLOT file.
-  // Beware that VARNAMES lists are hard-coded here.
-
-  FILE *FP_LIST      = PTRFILE_SPECLIST ;
-  char VARLIST_KEY[] = "CID ID NLAMBIN MJD TOBS TEXPOSE";
-  char VARLIST_CSV[] = "CID,ID,NLAMBIN,MJD,TOBS,TEXPOSE";
-
-  FILE *FP_PLOT      =  PTRFILE_SPECPLOT ;
-  char VARPLOT_KEY[] = "CID ID LAMMIN LAMMAX FLAM FLAMERR";
-  char VARPLOT_CSV[] = "CID,ID,LAMMIN,LAMMAX,FLAM,FLAMERR";
-
-  int  OPT_FORMAT = SPECPAK_OUTPUT.OPT_TEXT_FORMAT ;
-
-  char fnam[] = "SPECPAK_WRITE_HEADER_TEXT" ;
-
-  // ----------- BEGIN ------------
-
-  NVAR_SPECPLOT = store_PARSE_WORDS(MSKOPT_PARSE_WORDS_STRING,VARPLOT_KEY, fnam );
-
-  if ( OPT_FORMAT == OPT_FORMAT_COL ) {
-    return ; // do nothing 
-  }
-  else if ( OPT_FORMAT == OPT_FORMAT_CSV ) {
-    fprintf(FP_LIST, "%s", VARLIST_CSV );
-    fprintf(FP_PLOT, "%s", VARPLOT_CSV );
-  }
-  else if ( OPT_FORMAT == OPT_FORMAT_KEY ) {
-    fprintf(FP_LIST, "VARNAMES: %s", VARLIST_KEY);
-    fprintf(FP_PLOT, "VARNAMES: %s", VARPLOT_KEY);
-  }
-  else {
-    sprintf(MSGERR1, "Invalid OPT_FORMAT = %d", OPT_FORMAT);
-    sprintf(MSGERR2, "Check &SNLCINP variable SNTABLE_LIST");
-    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2);
-  }
-
-  fprintf(FP_LIST, "\n");   fflush(FP_LIST);
-  fprintf(FP_PLOT, "\n");   fflush(FP_PLOT);
-
-} // end of   SNLCPAK_WRITE_HEADER_TEXT
-
-// ==========================================
-void SPECPAK_FILL_TEXT(void) {
-
-  // Apr 2019
-  // Write spectra data
-  // If CID is of the form nnn[z=xxx], remove stuff in brackets
-  // since [z=xxx] is only for marz table.
-
-  int   NLAMBIN_TOT = SPECPAK_OUTPUT.NLAMBIN_TOT;
-  int   NSPEC       = SPECPAK_OUTPUT.NSPEC;
-  int   ispec, ilam, LENCCID;
-  char  CCID[MXCHAR_CCID], *ctmp;
-  //  char  fnam[] = "SPECPAK_FILL_TEXT" ;
-
-  // --------------- BEGIN ------------
-
-  if ( NCALL_SPECPAK_FILL == 1 ) 
-    { SPECPAK_WRITE_HEADER_TEXT();  }
- 
-  sprintf(CCID,"%s", SPECPAK_OUTPUT.CCID);
-  if ( SPECPAK_USE_MARZ ) {
-    ctmp = strchr(CCID,'[') ;
-    if ( ctmp != NULL ) {  LENCCID = (int)(ctmp-CCID); CCID[LENCCID] = 0 ; }
-  }
-
-  // fill SPEC-LIST table vs. ID
-  for(ispec=0; ispec < NSPEC; ispec++ ) {
-
-    fprintf(PTRFILE_SPECLIST,"OBS: %8s  %2d  %4d  %.3f %6.1f  %.1f \n",
-	    CCID,
-	    SPECPAK_OUTPUT.ID_LIST[ispec],
-	    SPECPAK_OUTPUT.NLAMBIN_LIST[ispec],
-	    SPECPAK_OUTPUT.MJD_LIST[ispec],
-	    SPECPAK_OUTPUT.TOBS_LIST[ispec],
-	    SPECPAK_OUTPUT.TEXPOSE_LIST[ispec] );	    
-    fflush(PTRFILE_SPECLIST);
-  }
-
-  // fill SPEC-PLOT table vs. wavelength
-  for(ilam=0; ilam < NLAMBIN_TOT; ilam++ )
-    { specpak_textLine(PTRFILE_SPECPLOT, CCID, ilam, 0); }
-
-
-}  // end of SNLCPAK_FILL_TEXT
-
-// ==============================
-void specpak_textLine(FILE *fp, char *CCID, int ilam, int OUTFLAG ) {
-
-  // Inputs
-  //  *fp      : file pointer to write to
-  //  ilam     : wave bin
-  //  OUTFLAG  : not used
-
-  int    ID       = SPECPAK_OUTPUT.ID[ilam];
-  double LAMMIN   = SPECPAK_OUTPUT.LAMMIN[ilam];
-  double LAMMAX   = SPECPAK_OUTPUT.LAMMAX[ilam];
-  double FLAM     = SPECPAK_OUTPUT.FLAM[ilam];
-  double FLAMERR  = SPECPAK_OUTPUT.FLAMERR[ilam];
-  int  OPT_FORMAT = SPECPAK_OUTPUT.OPT_TEXT_FORMAT ;
-  char LINE[400]  = "" ;
-  char sep[2]     = "" ;
-  char CVAL[80];
-  char fnam[]     = "specpak_textLine" ;
-
-  // ------------ BEGIN --------------
-
-  get_sepchar(OPT_FORMAT, fnam, sep); // return sep (blank or comma)
-
-  if ( OPT_FORMAT == OPT_FORMAT_KEY ) 
-    {  sprintf(LINE,"OBS: ");  }
-  else
-    {  LINE[0] = 0 ;  }
-
-  sprintf(CVAL,"%8s",             CCID    ) ; strcat(LINE,CVAL);
-  sprintf(CVAL,"%s %d",      sep, ID      ) ; strcat(LINE,CVAL);
-  sprintf(CVAL,"%s %7.1f",   sep, LAMMIN  ) ; strcat(LINE,CVAL);
-  sprintf(CVAL,"%s %7.1f",   sep, LAMMAX  ) ; strcat(LINE,CVAL);
-  sprintf(CVAL,"%s %10.3le", sep, FLAM    ) ; strcat(LINE,CVAL);
-  sprintf(CVAL,"%s %10.3le", sep, FLAMERR ) ; strcat(LINE,CVAL);
-
-  fprintf(fp,"%s\n", LINE );
-  fflush(fp);
-
-}  // end of specpak_textLine
 
 
 

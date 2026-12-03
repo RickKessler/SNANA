@@ -198,11 +198,6 @@ struct READTABLE_POINTERS {
 } READTABLE_POINTERS ;
 
 
-// -------------------------------------------------
-// Nov 09 2026: legacy SNLCPAK/SPECPAK declarations, structs and
-// prototypes moved to sntools_hpak_legacy.h
-#include "sntools_hpak_legacy.h"
-
 
 
 // special struct for outlier option (8.03.2014)
@@ -543,8 +538,6 @@ extern"C" {
   void CDTOPDIR_OUTPUT(int VBOSE) ;
   void cdtopdir_output__ (int *VOBSE) ;
 
-
-  // SNLCPAK and SPECPAK prototypes are in sntools_hpak_legacy.h
 
   // generic string utility; used by sntools_table_root.c
   char *replace_str(char *st, const char *orig, const char *repl) ;

@@ -2949,7 +2949,7 @@ void SNHIST_INIT(int NDIM, int ID, char *TITLE,
   
 
 #ifdef USE_ROOT
-  if ( SNLCPAK_USE_ROOT ) 
+  if ( ROOT_OUTPUT_OPEN ) 
     { SNHIST_INIT_ROOT( NDIM, ID, TITLE, NBIN, XMIN, XMAX ) ; }
 #endif
 
@@ -2966,7 +2966,7 @@ void SNHIST_FILL(int NDIM, int ID, double *VALUE, double WGT) {
   // ---------------- BEGIN ----------
   
 #ifdef USE_ROOT
-  if ( SNLCPAK_USE_ROOT ) 
+  if ( ROOT_OUTPUT_OPEN ) 
     { SNHIST_FILL_ROOT(NDIM,ID,VALUE,WGT); }
 #endif
 
@@ -3096,7 +3096,7 @@ void MAKEDIR_OUTPUT( char *CCID, int CID ) {
   if ( NOPEN_TABLEFILE == 0 ) { return ; }
 
 #ifdef USE_ROOT
-  if ( SNLCPAK_USE_ROOT ) { MAKEDIR_ROOT(CCID,CID); }
+  if ( ROOT_OUTPUT_OPEN ) { MAKEDIR_ROOT(CCID,CID); }
 #endif
 
 #ifdef USE_TEXT
@@ -3124,7 +3124,7 @@ void CDTOPDIR_OUTPUT(int VBOSE) {
 
 #ifdef USE_ROOT
   NEW = USE_TABLEFILE[OPENFLAG_NEW][IFILETYPE_ROOT] ;
-  if ( NEW && SNLCPAK_USE_ROOT )  { CDTOPDIR_ROOT(VBOSE);  }
+  if ( NEW && ROOT_OUTPUT_OPEN )  { CDTOPDIR_ROOT(VBOSE);  }
 #endif
   
 } // end of CDTOPDIR_OUTPUT

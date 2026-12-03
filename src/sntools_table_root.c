@@ -90,42 +90,13 @@ char  HROOT_DIRNAMES[MXHIST_ROOT][40] ; // store dirname for each histo
 
 
 int ROOT_OPENFLAG ;
+bool ROOT_OUTPUT_OPEN = false ;  // true after ROOT output file is opened
 
 TH1F *H1_ROOT[MXHIST_ROOT] ;
 TH2F *H2_ROOT[MXHIST_ROOT] ;
 
 
-#define MONSN_DIRNAME  "MONSN"  // contains subdir(s) for each SN with plots
-TDirectory *TD_MONSN, *TD_MONSN_SUBDIR, *TD_TEMP ;
-
-// define compact structre to fill for tree.
-
-struct SNLCPAK_TREEDATA {
-  int   MXEP  ; // max epochs to allocate
-  int   NDATA, NFITFUN, NTOT ;
-
-  char TREENAMES[200]; // space-separated list of SNLCPAK tree names
-
-  // pointers to externally-generated text strings to display avove plots
-  char *DISPLAYTEXT[MXFIT_PER_SN];
-
-  // quantities vs. epoch
-  float  *TOBS_F, *FLUX_F, *FLUXERR_F, *CHISQ_F ;
-  float  *SIMFLUX_F ; // May 2016
-  double *MJD_D ;  // added Feb 2016
-  int   *IFILTOBS, *IREJECT, *IFLAGDATA;
-  char  **CFILTOBS ;
-
-  // quantities vs. filter index  (0 to NSURVEY_FILTERS-1)
-  int     NFILT ;
-  double *BAND_PKMJD, *BAND_PKMJDERR ;
-  float  *BAND_PKFLUX_F,  *BAND_CHI2_F ;
-  int    *BAND_NDOF ;
-
-} SNLCPAK_TREEDATA ;
-
-
-TTree *SNLCPAK_TREE[MXFIT_PER_SN] ;
+TDirectory *TD_TEMP ;
 
 
 // define info for reading back a root tree
@@ -180,14 +151,6 @@ extern"C" {
 
   int select_outlier_root(double *DARRAY);
 
-  void SNLCPAK_SURVEY_ROOT(void);
-  void SNLCPAK_makeTree_ROOT(int ipak) ;
-  void SNLCPAK_MALLOC_TREEDATA(void);
-  void SNLCPAK_Branch_DISPLAYTEXT(int ipak);
-  void SNLCPAK_Branch_lightCurve(int ipak);    // light curve info
-  void SNLCPAK_Branch_filter(int ipak);    // filter info
-  void SNLCPAK_FILL_TREEDATA(void) ;
-  void SNLCPAK_FILL_ROOT(void) ;
 
   void SNHIST_INIT_ROOT( int NDIM, int ID, char *TITLE, 
 			 int *NBIN, double *XMIN, double *XMAX ) ; 
@@ -240,7 +203,7 @@ void OPEN_ROOTFILE(char *FILENAME, char *COPT, int *IERR, char *callFun) {
     sprintf(cstat,"RECREATE"); //   new file; clobber old one 
     ROOT_OPENFLAG    = OPENFLAG_NEW ;
     TFILE_ROOT_NEW   = new TFile(FILENAME,cstat);
-    SNLCPAK_USE_ROOT = true ;  
+    ROOT_OUTPUT_OPEN = true ;  
 
     NH_ROOT[1]  = 0 ;  // 1D histos
     NH_ROOT[2]  = 0 ;  // 2D histos
@@ -1248,38 +1211,16 @@ void MAKEDIR_ROOT(char *CCID, int CID) {
 
   char fnam[] = "MAKEDIR_ROOT" ;
   char dirName[80];
-  int IFIT, NFIT ;
-
 
   if ( CID >= 0 ) 
     {  sprintf(dirName, "SN%s", CCID);   }
   else
     {  sprintf(dirName, "%s", CCID); }
 
-
-  //  add _FIT[IFIT] suffix to subdir if there are multiple fits per SN
-  if ( CID >= 0 ) {
-    NFIT   = SNLCPAK_OUTPUT.NFIT_PER_SN  ;
-    IFIT   = SNLCPAK_OUTPUT.NLCPAK  ; // starts at 0 since it sums later
-    if ( NFIT > 1 ) { sprintf(dirName,"SN%s_FIT%d", CCID, IFIT); }
-    // xxx mark if ( NFIT > 1 ) { sprintf(dirName,"%s_FIT%d", dirName, IFIT); }
-  }
-
-
-
-  if ( CID >= 0 ) {
-    // create subdir under /MONSN dir.
-    TD_MONSN->cd(); 
-    TD_MONSN_SUBDIR = TD_MONSN->mkdir(dirName);  
-    TD_MONSN_SUBDIR->cd();
-    printf("\t %s : Created %s/%s\n", fnam, MONSN_DIRNAME, dirName);
-  }
-  else {
-    // create subdir under top directory
-    TD_TEMP = TFILE_ROOT_NEW->mkdir(dirName) ;
-    TD_TEMP->cd();
-    printf("\t %s : Created %s\n", fnam, dirName);
-  }
+  // create subdir under top directory
+  TD_TEMP = TFILE_ROOT_NEW->mkdir(dirName) ;
+  TD_TEMP->cd();
+  printf("\t %s : Created %s\n", fnam, dirName);
 
   fflush(stdout);
 
@@ -1294,517 +1235,19 @@ void CDTOPDIR_ROOT(int VBOSE) {
   TFILE_ROOT_NEW->cd();  
 }
 
-// ==========================================
-//
-//          SNLCPAK FUNCTIONS
-//
-// ==========================================
 
 
-void SNLCPAK_SURVEY_ROOT(void) {
 
-  // one-time init
-  // * store global information 
-  // * init Tree(s) for plotting
 
-  int ipak, NLCPAK ;
 
-  // allocate TREEDATA memory
-  SNLCPAK_MALLOC_TREEDATA();
 
 
-  // set NLCPAK = number of plots to make per SN.
-  // Note that NFIT_PER_SN = NLCPAK if fits are done.
-  // But to sotre/plot raw data with no fit, 
-  // NFIT_PER_SN=0 and NLCPAK=1.
-  NLCPAK = SNLCPAK_OUTPUT.NFIT_PER_SN ;
-  if ( NLCPAK == 0 ) { NLCPAK = 1; }
 
 
-  // create and fill global tree with global info
-  // (mostly char strings)
-  TTree *Tree_global ;
-  Tree_global = new TTree("GLOBAL", "GLOBAL INFO") ;
 
-  Tree_global->Branch( "SURVEY", SNLCPAK_OUTPUT.SURVEY, 
-		       "SURVEY/C"  ) ;
 
-  Tree_global->Branch( "SURVEY_FILTERS", SNLCPAK_OUTPUT.SURVEY_FILTERS,
-		       "SURVEY_FILTES/C"  ) ;
 
-  Tree_global->Branch( "FILTERSTRING", FILTERSTRING, 
-		       "FILTERSTRING/C"  ) ;
 
-  Tree_global->Branch( "VERSION_PHOTOMETRY", 
-		       SNLCPAK_OUTPUT.VERSION_PHOTOMETRY,
-		       "VERSION_PHOTOMETRY/C"  ) ;
-
-  Tree_global->Branch( "VERSION_SNANA", 
-		       SNLCPAK_OUTPUT.VERSION_SNANA,
-		       "VERSION_SNANA/C"  ) ;
-
-  Tree_global->Branch( "NLCPAK", &NLCPAK, "NLCPAK/I" );
-
-  Tree_global->Branch( "SNLCPAK_TREENAMES", 
-		       SNLCPAK_TREEDATA.TREENAMES,
-		       "SNLCPAK_TREENAMES/C"  ) ;
-
-  // -------------------------------
-  // create tree for each set of plots/fit
-
-  SNLCPAK_TREEDATA.TREENAMES[0] = 0 ;
-  for ( ipak=0; ipak < NLCPAK; ipak++ ) 
-    { SNLCPAK_makeTree_ROOT(ipak) ; }
-
-
-  // fill the global tree after the makeTree calls so that
-  // we have the list of TREENAMES
-  Tree_global->Fill();
-
-
-  // create MONSN subdir to contain subdir for each SN with plots
-  TD_MONSN = TFILE_ROOT_NEW->mkdir(MONSN_DIRNAME);
-
-} // end of SNLCPAK_SURVEY_ROOT
-
-
-// ------------------------------------------------
-void SNLCPAK_makeTree_ROOT(int ipak) {
-
-  // Create tree to store light curve data and best-fit.
-  // For each fit (ipak), create a separate tree.
-
-  int NFIT ;
-  char  TREE_NAME[40], TREE_TITLE[100] ;
-  //  char  fnam[] = "SNLCPAK_makeTree_ROOT"  ;
-
-  // --------------- BEGIN ---------------
-
-  NFIT = SNLCPAK_OUTPUT.NFIT_PER_SN ; 
-
-
-  if ( NFIT > 0  ) 
-    {  sprintf(TREE_TITLE,"light curves and best-fit function"); }
-  else
-    {  sprintf(TREE_TITLE,"light curves" ); }
-
-
-  // get name of tree based on number of expected fits per SN
-  if ( NFIT <= 1 ) 
-    { sprintf(TREE_NAME,"SNLCPAK"); }
-  else
-    { sprintf(TREE_NAME,"SNLCPAK_FIT%d", ipak ); }
-
-  // increment space-separated list of tree names
-  strcat(SNLCPAK_TREEDATA.TREENAMES,TREE_NAME);
-  strcat(SNLCPAK_TREEDATA.TREENAMES,"  ");
-
-  printf("\t Create LightCurve Tree %s \n", TREE_NAME ) ;
-  fflush(stdout);
-
-  // define new TTree
-  SNLCPAK_TREE[ipak] = new TTree(TREE_NAME, TREE_TITLE) ;
-
-  SNLCPAK_TREE[ipak]->Branch( "CCID", SNLCPAK_OUTPUT.CCID, "CCID/C"  ) ;
-
-  // init variable-length arrays for Tree-Branches
-  SNLCPAK_Branch_DISPLAYTEXT(ipak);  // display strings
-  SNLCPAK_Branch_lightCurve(ipak);  // light curve info
-  SNLCPAK_Branch_filter(ipak);      // filter info: MJD, NDOF, CHI2
-
-
-
-
-} // end of SNLCPAK_makeTree_ROOT
-
-
-// ------------------------------------------------
-void SNLCPAK_FILL_TREEDATA(void) {
-
-  // fill memory SNLCPAK_TREEDATA struct for root.
-  // There are NO root calls here.
-  //
-  // Apr 17, 2013: fix aweful index bug setting ep2 for FITFUN
-  // May 20, 2016: fill SIMFLUX_F
-
-  int FLAG, ep, ep2, NTOT, NDATA, NFITFUN, IFILTOBS, NSIM ;
-  double dval;
-  char *cfiltobs;
-  char fnam[] = "SNLCPAK_FILL_TREEDATA" ;
-
-  // ----------- BEGIN ----------
-
-
-  NDATA   = SNLCPAK_OUTPUT.NOBS[SNLCPAK_EPFLAG_FLUXDATA] ;  
-  NSIM    = SNLCPAK_OUTPUT.NOBS[SNLCPAK_EPFLAG_FLUXSIM] ;  
-  NFITFUN = SNLCPAK_OUTPUT.NOBS[SNLCPAK_EPFLAG_FITFUN] ;
-  NTOT    = NDATA + NFITFUN ;
-
-  SNLCPAK_TREEDATA.NDATA    = NDATA ;
-  SNLCPAK_TREEDATA.NFITFUN  = NFITFUN ;
-  SNLCPAK_TREEDATA.NTOT     = NTOT ;
-  SNLCPAK_TREEDATA.NFILT    = SNLCPAK_OUTPUT.NFILTDEF_SURVEY ; 
-
-
-  if ( NTOT >= SNLCPAK_TREEDATA.MXEP ) {
-    sprintf(MSGERR1,"NEPTOT=%d(DATA) + %d(FITFUN) = %d",
-	    NDATA, NFITFUN, NTOT);
-    sprintf(MSGERR2,"exceeds memory alloc. of MXEP=%d",
-	    SNLCPAK_TREEDATA.MXEP ) ;
-    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2); 
-  }
-
-  // now fill relevant structure
-
-  FLAG = SNLCPAK_EPFLAG_FLUXDATA ;
-  for(ep=0; ep < NDATA; ep++ ) {
-
-    dval          = SNLCPAK_OUTPUT.TOBS[FLAG][ep] ;
-    SNLCPAK_TREEDATA.TOBS_F[ep]    = (float)dval ;
-
-    dval          = SNLCPAK_OUTPUT.MJD[FLAG][ep] ;
-    SNLCPAK_TREEDATA.MJD_D[ep]    = dval ;
-
-    IFILTOBS      = SNLCPAK_OUTPUT.IFILTOBS[FLAG][ep] ;
-    SNLCPAK_TREEDATA.IFILTOBS[ep]  = IFILTOBS ;
-
-    cfiltobs = SNLCPAK_TREEDATA.CFILTOBS[ep] ;
-    sprintf(cfiltobs,"%c", FILTERSTRING[IFILTOBS]) ; 
-
-    dval          = SNLCPAK_OUTPUT.EPDATA[FLAG][ep] ;
-    SNLCPAK_TREEDATA.FLUX_F[ep]    = (float)dval ;
-
-    dval          = SNLCPAK_OUTPUT.EPDATA_ERR[FLAG][ep] ;
-    SNLCPAK_TREEDATA.FLUXERR_F[ep] = (float)dval ;
-
-    if ( NSIM > 0 ) 
-      { dval = SNLCPAK_OUTPUT.EPDATA[SNLCPAK_EPFLAG_FLUXSIM][ep] ; }
-    else
-      { dval = 0.0 ; }	
-    SNLCPAK_TREEDATA.SIMFLUX_F[ep]    = (float)dval ;    
-
-    dval          = SNLCPAK_OUTPUT.EPDATA[SNLCPAK_EPFLAG_REJECT][ep] ;
-    SNLCPAK_TREEDATA.IREJECT[ep]   = (int  )dval ;
-
-    if ( NFITFUN > 0 ) 
-      { dval = SNLCPAK_OUTPUT.EPDATA[SNLCPAK_EPFLAG_CHI2][ep] ; }
-    else
-      { dval = 0.0 ; }
-    SNLCPAK_TREEDATA.CHISQ_F[ep]   = (float)dval ;
-
-    SNLCPAK_TREEDATA.IFLAGDATA[ep] = 1 ;
-
-  }
-
-
-  // include the optional best-fit function
-
-  FLAG = SNLCPAK_EPFLAG_FITFUN ;
-  for(ep2=0; ep2 < NFITFUN; ep2++ ) {
-
-    //    ep = ep2 + NDATA-1;  // aweful bug .....
-    ep = ep2 + NDATA ;         // fixed Apr 17 2013
-
-    dval          = SNLCPAK_OUTPUT.TOBS[FLAG][ep2] ;
-    SNLCPAK_TREEDATA.TOBS_F[ep]    = (float)dval ;
-
-    dval          = SNLCPAK_OUTPUT.MJD[FLAG][ep2] ;
-    SNLCPAK_TREEDATA.MJD_D[ep]    = dval ;
-
-    IFILTOBS      = SNLCPAK_OUTPUT.IFILTOBS[FLAG][ep2] ;
-    SNLCPAK_TREEDATA.IFILTOBS[ep]  = IFILTOBS ;
-
-    cfiltobs = SNLCPAK_TREEDATA.CFILTOBS[ep2] ;
-    sprintf(cfiltobs,"%c", FILTERSTRING[IFILTOBS]) ; 
-    
-    dval          = SNLCPAK_OUTPUT.EPDATA[FLAG][ep2] ;
-    SNLCPAK_TREEDATA.FLUX_F[ep]    = (float)dval ;
-
-    dval          = SNLCPAK_OUTPUT.EPDATA_ERR[FLAG][ep2] ;
-    SNLCPAK_TREEDATA.FLUXERR_F[ep] = (float)dval ;
-
-    SNLCPAK_TREEDATA.IREJECT[ep]   = 0   ;
-    SNLCPAK_TREEDATA.CHISQ_F[ep]   = 0.0 ;
-    SNLCPAK_TREEDATA.IFLAGDATA[ep] = 0   ;
-  }
-
-
-  // -------
-
-  // load filter part of TREEDATA structure
-
-  int IFILT, indx ;
-  for ( IFILT=0; IFILT < SNLCPAK_TREEDATA.NFILT; IFILT++ ) {
-
-    FLAG = SNLCPAK_BANDFLAG_PKMJD ; indx=FLAG-100 ;
-    SNLCPAK_TREEDATA.BAND_PKMJD[IFILT] = 
-      SNLCPAK_OUTPUT.FILTDATA[indx][IFILT];
-    SNLCPAK_TREEDATA.BAND_PKMJDERR[IFILT] = 
-      SNLCPAK_OUTPUT.FILTDATA_ERR[indx][IFILT];
-
-    FLAG = SNLCPAK_BANDFLAG_PKFLUX ; indx=FLAG-100 ;
-    SNLCPAK_TREEDATA.BAND_PKFLUX_F[IFILT] = 
-      (float)SNLCPAK_OUTPUT.FILTDATA[indx][IFILT] ;
-
-    FLAG = SNLCPAK_BANDFLAG_NDOF   ; indx=FLAG-100 ;
-    SNLCPAK_TREEDATA.BAND_NDOF[IFILT] = 
-      (int)SNLCPAK_OUTPUT.FILTDATA[indx][IFILT];
-
-    FLAG = SNLCPAK_BANDFLAG_CHI2   ; indx=FLAG-100 ;
-    SNLCPAK_TREEDATA.BAND_CHI2_F[IFILT] = 
-      (float)SNLCPAK_OUTPUT.FILTDATA[indx][IFILT];
-  }
-
-
-
-} // end of SNLCPAK_FILL_TREEDATA
-
-// ------------------------------------------------
-void SNLCPAK_FILL_ROOT(void) {
-
-  // Store light curve data with (optional) best-fit function.
-  // Include REJECT flags and chi2 per obs.
-  
-  int ipak ;
-  //  char fnam[] = "SNLCPAK_FILL_ROOT"  ;
-
-  // -------------- BEGIN ---------------
-
-  /* xxx mark delete 4.29.2026
-  int NTOT, NFILT ;
-  // load array sizes.
-  NTOT   = 
-    SNLCPAK_OUTPUT.NOBS[SNLCPAK_EPFLAG_FLUXDATA]  +
-    SNLCPAK_OUTPUT.NOBS[SNLCPAK_EPFLAG_FITFUN] ;
-
-  NFILT    = SNLCPAK_OUTPUT.NFILTDEF_SURVEY ; 
-  xxxxxx end mark */
-
-  // fill TREEDATA 
-  SNLCPAK_FILL_TREEDATA();
-
-  // fill the table with root call
-  ipak = SNLCPAK_OUTPUT.NLCPAK - 1 ;
-
-  if ( VBOSE_FLAG_ROOT ) 
-    { printf("\t    Fill Tree for ipak = %d \n", ipak); fflush(stdout);  }
-
-  SNLCPAK_TREE[ipak]->Fill();   
-
-} // end of SNLCPAK_FILL_ROOT
-
-
-
-// --------------------------------------
-void  SNLCPAK_MALLOC_TREEDATA(void) {
-
-  int MEM_F, MEM_I, MEM_D, MEM_C ;
-  int NFILT, NEP, i ;
-  // ------------- BEGIN ---------------
-
-  NFILT  = SNLCPAK_OUTPUT.NFILTDEF_SURVEY ; 
-  NEP    = NFILT * MXEP_PER_FILT ;      // data + FITFUN
-
-  SNLCPAK_TREEDATA.MXEP = NEP ; // store to check for mem leaks
-
-  if ( VBOSE_FLAG_ROOT ) {
-    printf("\t Allocate SNLCPAK.TREEDATA:  NEP=%d, NFILT=%d\n",
-	   NEP, NFILT ) ;
-    fflush(stdout);
-  }
-
-  // -------
-  MEM_F = NEP * sizeof(float);
-  MEM_D = NEP * sizeof(double);
-  MEM_I = NEP * sizeof(int);  
-  MEM_C = NEP * sizeof(char*); 
-
-  SNLCPAK_TREEDATA.TOBS_F    = (float*)malloc( MEM_F ) ;
-  SNLCPAK_TREEDATA.MJD_D     = (double*)malloc( MEM_D ) ;
-  SNLCPAK_TREEDATA.IFILTOBS  = (int  *)malloc( MEM_I ) ;
-  SNLCPAK_TREEDATA.FLUX_F    = (float*)malloc( MEM_F ) ;
-  SNLCPAK_TREEDATA.FLUXERR_F = (float*)malloc( MEM_F ) ;
-  SNLCPAK_TREEDATA.SIMFLUX_F = (float*)malloc( MEM_F ) ;
-  SNLCPAK_TREEDATA.IREJECT   = (int  *)malloc( MEM_I ) ;
-  SNLCPAK_TREEDATA.CHISQ_F   = (float*)malloc( MEM_F ) ;
-  SNLCPAK_TREEDATA.IFLAGDATA = (int  *)malloc( MEM_I ) ;
-
-  SNLCPAK_TREEDATA.CFILTOBS   = (char**)malloc( MEM_C ) ;
-  for(i=0; i < NEP; i++ ) 
-    { SNLCPAK_TREEDATA.CFILTOBS[i]  = (char*)malloc( 2*sizeof(char) ) ; }
-
-  // -------
-  MEM_D = NFILT * sizeof(double);
-  MEM_F = NFILT * sizeof(float);
-  MEM_I = NFILT * sizeof(int);  
-  SNLCPAK_TREEDATA.BAND_PKMJD     = (double * )malloc( MEM_D );
-  SNLCPAK_TREEDATA.BAND_PKMJDERR  = (double * )malloc( MEM_D );
-  SNLCPAK_TREEDATA.BAND_PKFLUX_F  = (float  * )malloc( MEM_F );
-  SNLCPAK_TREEDATA.BAND_CHI2_F    = (float  * )malloc( MEM_F );
-  SNLCPAK_TREEDATA.BAND_NDOF      = (int    * )malloc( MEM_I );
-    
-
-}  // end of SNLCPAK_MALLOC_TREEDATA
-
-
-
-// --------------------------------------
-void  SNLCPAK_Branch_DISPLAYTEXT(int ipak) {
-
-  char *ptrTEXT ;
-  int  MXTEXT, i ;
-  //  char fnam[] = "SNLCPAK_Branch_DISPLAYTEXT" ;
-
-  // ----------- BEGIN ---------
-
-  MXTEXT = SNLCPAK_OUTPUT.MXTEXT ;
-
-
-  if ( VBOSE_FLAG_ROOT ) {
-    printf("\t Init Tree Branch for DISPLAYTEXT (MXTEXT=%d)\n", MXTEXT);
-    fflush(stdout);
-  }
-
-  // set pointers to display text
-
-
-  // define branch for all MXTEXT strings
-  
-  SNLCPAK_TREE[ipak]->Branch( "NTEXT",  &SNLCPAK_OUTPUT.NTEXT,      
-			     "NTEXT/I"  ) ;
-  
-  
-  for ( i=0; i<MXTEXT; i++ ) 
-    { SNLCPAK_TREEDATA.DISPLAYTEXT[i] = SNLCPAK_OUTPUT.DISPLAYTEXT[i] ; }
-
-  /*  
-  SNLCPAK_TREE[ipak]->Branch ( "DISPLAYTEXT", &SNLCPAK_TREEDATA.DISPLAYTEXT,
-			      "DISPLAYTEXT[NTEXT]/C" ) ;
-  */  
-
-
-    
-  ptrTEXT = SNLCPAK_OUTPUT.DISPLAYTEXT[0] ;
-  SNLCPAK_TREE[ipak]->Branch ( "DISPLAYTEXT0", ptrTEXT, "DISPLAYTEXT0/C") ;
-
-  ptrTEXT = SNLCPAK_OUTPUT.DISPLAYTEXT[1] ;
-  SNLCPAK_TREE[ipak]->Branch ( "DISPLAYTEXT1", ptrTEXT, "DISPLAYTEXT1/C" ) ;
-
-  ptrTEXT = SNLCPAK_OUTPUT.DISPLAYTEXT[2] ;
-  SNLCPAK_TREE[ipak]->Branch ( "DISPLAYTEXT2", ptrTEXT, "DISPLAYTEXT2/C" ) ;
-
-  ptrTEXT = SNLCPAK_OUTPUT.DISPLAYTEXT[3] ;
-  SNLCPAK_TREE[ipak]->Branch ( "DISPLAYTEXT3", ptrTEXT, "DISPLAYTEXT3/C" ) ;
-  
-
-  /*  xxx this loop does not even compile ??? xxxx
-  for ( i=0; i<MXTEXT; i++ ) {
-    ptrTEXT = SNLCPAK_OUTPUT.DISPLAYTEXT[i] ;
-    sprintf(VARNAME, "DISPLAYTEXT%d", i );
-    sprintf(LEAF,    "%s/C", VARNAME ) ;
-    SNLCPAK_TREE[ipak]->Branch ( VARNAME, ptrTEXT, *LEAF ) ;
-  }
-  xxx  */
-
-
-} // end of SNLCPAK_Branch_DISPLAYTEXT
-
-// --------------------------------------
-void  SNLCPAK_Branch_lightCurve(int ipak) {
-
-  // init light curve info for SNLCPAK_TREEDATA,
-  // and fill SNLCPAK_TREEDATA structure needed for ->Fill.
-
-  //  char fnam[] = "SNLCPAK_Branch_lightCurve" ;
-
-  // ----------- BEGIN ---------
-
-  if ( VBOSE_FLAG_ROOT ) {
-    printf("\t Init Branch for Lightcurve\n" );
-    fflush(stdout);
-  }
-
-
-  // Define tree columns:
-  // NDATA Tobs  cfiltobs ifiltobs flux fluxErr reject chi2  DATAFLAG
-
-  // start with scalars with size of arrays.
-  SNLCPAK_TREE[ipak]->Branch( "NDATA",      &SNLCPAK_TREEDATA.NDATA,      
-			      "NDATA/I"   ) ;
-
-  SNLCPAK_TREE[ipak]->Branch( "NFITFUN",    &SNLCPAK_TREEDATA.NFITFUN, 
-			      "NFITFUN/I" ) ;
-
-  SNLCPAK_TREE[ipak]->Branch( "NTOT",       &SNLCPAK_TREEDATA.NTOT,  
-			      "NTOT/I"    ) ;  
-
-  // now book the arrays.
-  SNLCPAK_TREE[ipak]->Branch( "TOBS",        SNLCPAK_TREEDATA.TOBS_F,     
-			      "TOBS[NTOT]/F" );  
-
-  SNLCPAK_TREE[ipak]->Branch( "MJD",        SNLCPAK_TREEDATA.MJD_D,     
-			      "MJD[NTOT]/D" );  
-
-  SNLCPAK_TREE[ipak]->Branch( "IFILTOBS",    SNLCPAK_TREEDATA.IFILTOBS, 
-			      "IFILTOBS[NTOT]/I" );  
-
-  SNLCPAK_TREE[ipak]->Branch( "CFILTOBS",   SNLCPAK_TREEDATA.CFILTOBS[0], 
-			      "CFILTOBS[NTOT]/C" );  
-
-  SNLCPAK_TREE[ipak]->Branch( "FLUXCAL",     SNLCPAK_TREEDATA.FLUX_F, 
-			      "FLUXCAL[NTOT]/F" );
-
-  SNLCPAK_TREE[ipak]->Branch( "FLUXCAL_ERR", SNLCPAK_TREEDATA.FLUXERR_F, 
-			      "FLUXCAL_ERR[NTOT]/F" );
-
-  SNLCPAK_TREE[ipak]->Branch( "FLUXCAL_SIM",     SNLCPAK_TREEDATA.SIMFLUX_F, 
-			      "FLUXCAL_SIM[NTOT]/F" );
-
-  SNLCPAK_TREE[ipak]->Branch( "REJECT",      SNLCPAK_TREEDATA.IREJECT,  
-			      "REJECT[NTOT]/I" ); 
-
-  SNLCPAK_TREE[ipak]->Branch( "FITCHI2",     SNLCPAK_TREEDATA.CHISQ_F, 
-			      "FITCHI2[NTOT]/F" );
-
-  SNLCPAK_TREE[ipak]->Branch( "IFLAGDATA",   SNLCPAK_TREEDATA.IFLAGDATA,  
-			      "IFLAGDATA[NTOT]/I" ); 
-
-
-} // SNLCPAK_Branch_lightCurve
-
-// --------------------------------------
-void  SNLCPAK_Branch_filter(int ipak) {
-
-    // filter info: MJD, NDOF, CHI2 
-  //  char fnam[] = "SNLCPAK_Branch_filter" ;
-
-  // ---------- BEGIN ----------
-
-  if ( VBOSE_FLAG_ROOT ) {
-    printf("\t Init Branch for Filter\n" );
-    fflush(stdout);
-  }
-
-  SNLCPAK_TREE[ipak]->Branch( "NFILTDEF_SURVEY",  &SNLCPAK_TREEDATA.NFILT,  
-			 "NFILTDEF_SURVEY/I"    ) ;  
-
-  SNLCPAK_TREE[ipak]->Branch( "BAND_PEAKMJD",  SNLCPAK_TREEDATA.BAND_PKMJD,
-			 "BAND_PEAKMJD[NFILTDEF_SURVEY]/D" );  
-
-  SNLCPAK_TREE[ipak]->Branch("BAND_PEAKMJD_ERR",SNLCPAK_TREEDATA.BAND_PKMJDERR,
-			 "BAND_PEAKMJD_ERR[NFILTDEF_SURVEY]/D" );  
-  
-  SNLCPAK_TREE[ipak]->Branch( "BAND_PEAKFLUX",  SNLCPAK_TREEDATA.BAND_PKFLUX_F,
-			 "BAND_PEAKFLUX[NFILTDEF_SURVEY]/F" );  
-
-  SNLCPAK_TREE[ipak]->Branch( "BAND_NDOF",  SNLCPAK_TREEDATA.BAND_NDOF,
-			 "BAND_NDOF[NFILTDEF_SURVEY]/I" );  
-
-  SNLCPAK_TREE[ipak]->Branch( "BAND_CHI2",  SNLCPAK_TREEDATA.BAND_CHI2_F,
-			 "BAND_CHI2[NFILTDEF_SURVEY]/F" );  
-
-
-}  // end of SNLCPAK_Branch_filter
 
 
 // --------------------------------------
@@ -1861,4 +1304,3 @@ void MERGE_ROOT(int NFILE, char **INFILES, char *OUTFILE) {
   fflush(stdout);
 
 } // end of MERGE_ROOT
-

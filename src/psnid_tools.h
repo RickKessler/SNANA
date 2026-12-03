@@ -35,7 +35,6 @@ void psnid_store_data(char *CCID, int NOBS, int *IFILT, double *MJD,
 		      double *FLUX, double *FLUXERR, double *FLUXSIM,
 		      double *REDSHIFT, double *REDSHIFT_ERR,
 		      double MWEBV, double MWEBVERR, int SIM_NON1A_INDEX );
-void SNLCPAK_PSNID_DATA(double PKMJD);  // pass data to plot interface
 
 void psnid_dumpInput_data(char *CCID, int NOBS, int *IFILTOBS, 
 			  double *MJD, double *FLUX, double *FLUXERR,

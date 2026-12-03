@@ -58,7 +58,6 @@ extern"C" {
   void WRITE_TABLES_MARZ(char *FILENAME);
   void CLOSE_MARZFILE(char *FILENAME);
   void SNTABLE_CREATE_MARZ(int IDTABLE, char *NAME);
-  void SPECPAK_FILL_MARZ(void);
   void marzfitsio_errorCheck(char *comment, int status);
 
 #ifdef __cplusplus
@@ -89,7 +88,6 @@ void OPEN_MARZFILE(char *FILENAME, int *ERR) {
   char fnam[] = "OPEN_MARZFILE";
   // ------------ BEGIN ------------
 
-  SPECPAK_USE_MARZ = true ;
   *ERR = 0;
 
   sprintf(clobberFile, "!%s", FILENAME);
@@ -185,14 +183,6 @@ void WRITE_TABLES_MARZ(char *FILENAME) {
   // - - - - - - - - - - - - 
   // load some header keys
 
-  // name of survey                                                               
-  fits_update_key(FP_MARZ, TSTRING, "SURVEY",
-                  SPECPAK_OUTPUT.SURVEY, "Survey", &istat );
-
-  // name of survey                                                               
-  fits_update_key(FP_MARZ, TSTRING, "VERSION_PHOTOMETRY",
-                  SPECPAK_OUTPUT.VERSION_PHOTOMETRY, "Phot version", &istat );
-
   // flux scale
   float scale = (float)FLAMSCALE_MARZ;
   fits_update_key(FP_MARZ, TFLOAT, "FLAM_SCALE",
@@ -271,7 +261,7 @@ void SNTABLE_CREATE_MARZ(int IDTABLE, char *NAME) {
   MARZ_SPECDATA.NBIN_WAVE = 0;
 
   // malloc EVT dimension here; for each event, malloc 
-  // WAVE dimension in SPECPAK_FILL_MARZ
+  // WAVE dimension for each spectrum
   int MEMF = MXSPEC_MARZ * sizeof(float*);
   int MEMC = MXSPEC_MARZ * sizeof(char*);
   MARZ_SPECDATA.FLAM    = (float**)malloc(MEMF);
@@ -282,77 +272,4 @@ void SNTABLE_CREATE_MARZ(int IDTABLE, char *NAME) {
 
 } // end SNTABLE_CREATE_MARZ
 
-// ====================================
-void SPECPAK_FILL_MARZ(void) {
-
-  // Store all spectra in MARZ_SPECDATA structure.
-  // Everything is written at the end in CLOSE_MARZFILE
-  // becauyse FITS tables must be written sequentially.
-
-  int NSPEC     = MARZ_SPECDATA.NSPEC;
-  int NBIN_WAVE = SPECPAK_OUTPUT.NLAMBIN_LIST[0] ;
-  int MEMF      = NBIN_WAVE * sizeof(float);
-  int MEMC      = MXCHAR_CCID_MARZ*sizeof(char);
-  double *PTR_FLAM    = SPECPAK_OUTPUT.FLAM ;
-  double *PTR_FLAMERR = SPECPAK_OUTPUT.FLAMERR ;
-  char *CCID          = SPECPAK_OUTPUT.CCID;
-
-  double  FLAM, FLAMERR, VARFLAM, LAMMIN, LAMMAX, LAMAVG ;
-  int iwave;
-  char fnam[] = "SPECPAK_FILL_MARZ";
-
-  // ------------- BEGIN --------------
-
-  // avoid using too much memory
-  if ( NSPEC >= MXSPEC_MARZ ) { return; }
-
-  // allocate memory for this spectrum
-  MARZ_SPECDATA.FLAM[NSPEC]    = (float*)malloc(MEMF);
-  MARZ_SPECDATA.VARFLAM[NSPEC] = (float*)malloc(MEMF);
-  MARZ_SPECDATA.NAME[NSPEC]    = (char *)malloc(MEMC);
-  if ( NSPEC == 0 ) { 
-    MARZ_SPECDATA.NBIN_WAVE = NBIN_WAVE ;
-    MARZ_SPECDATA.WAVE      = (float*)malloc(MEMF); 
-  }
-
-  /*  
-  printf(" xxx %s: NBIN_WAVE=%d  CCID=%s  ID=%d\n", 
-	 fnam, NBIN_WAVE, CCID, SPECPAK_OUTPUT.ID_LIST[0]);
-  */
-
-  fflush(stdout);
-
-  sprintf(MARZ_SPECDATA.NAME[NSPEC],"%s", CCID);
-
-  for(iwave = 0; iwave < NBIN_WAVE; iwave++ ) {
-    FLAM     = FLAMSCALE_MARZ * PTR_FLAM[iwave];
-    FLAMERR  = FLAMSCALE_MARZ * PTR_FLAMERR[iwave];
-    VARFLAM  = FLAMERR*FLAMERR;
-
-    MARZ_SPECDATA.FLAM[NSPEC][iwave]    = (float)FLAM;
-    MARZ_SPECDATA.VARFLAM[NSPEC][iwave] = (float)VARFLAM;
-
-    // store wavelength grid on first spectrum
-    if ( NSPEC == 0 ) {
-      LAMMIN = SPECPAK_OUTPUT.LAMMIN[iwave];
-      LAMMAX = SPECPAK_OUTPUT.LAMMAX[iwave];
-      LAMAVG = 0.5*(LAMMIN + LAMMAX);
-      MARZ_SPECDATA.WAVE[iwave] = LAMAVG ;
-    }
-  }
-
-  // abort if wavelength binning changes
-  if ( MARZ_SPECDATA.NBIN_WAVE != SPECPAK_OUTPUT.NLAMBIN_LIST[0] ) {
-    sprintf(MSGERR1,"Stored NBIN_WAVE=%d for first event ...", 
-	    MARZ_SPECDATA.NBIN_WAVE);
-    sprintf(MSGERR2,"but NBIN(CID=%s) = %d. Cannot change binning.",
-	    CCID, SPECPAK_OUTPUT.NLAMBIN_LIST[0] );      
-    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2);
-  }
-
-  MARZ_SPECDATA.NSPEC++ ;
-
-  return;
-
-} // end SPECPAK_FILL_MARZ
 

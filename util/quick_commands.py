@@ -23,12 +23,20 @@
 # Jun 17 2025: add option --idsurvey to work with --diff
 # Apr 19 2026: optional 2nd arg to --table_file_dupl is column to check for duplicates
 # Aug 19 2026: add MUMODEL to optional list for -d option
+#
+# Dec 04 2026: 
+#   + add --header option to dump table header; 
+#   + replace table read with tb util
 # ==================================================================
 
 import os, sys, argparse, subprocess, yaml, tarfile, fnmatch, glob
 import pandas as pd
 import numpy as np
 import gzip
+
+PATH_SNANA_UTIL = os.path.expandvars("$SNANA_DIR/util")
+sys.path.append(PATH_SNANA_UTIL)
+import sntools_table as tb
 
 # ----------------
 snana_program          = "snana.exe"
@@ -87,7 +95,7 @@ HELP_COMMANDS = f"""
 
 # extract spectra from SALT3-K21-Frag (astrodash format with lam Flam Flamerr):
   quick_commands.py --extract_spectra_format astrodash \\
-                    -v $SNDATA_ROOT/lcmerge/SALT3TRAIN_K21-Frag/SAL\*
+                    -v $SNDATA_ROOT/lcmerge/SALT3TRAIN_K21-Frag/SAL\\*
 
 # analyze stat differences (z,mB,x1,c) between two fitres files
 # run on same events (e.g., to validate updated data set);
@@ -98,6 +106,7 @@ HELP_COMMANDS = f"""
      (compare only IDSURVEY=10 for DES events)
 
 """
+
 
 # =============================
 
@@ -126,7 +135,7 @@ def get_args():
     msg = "Table(s) to create for all events"
     parser.add_argument("--sntable_list",help=msg,type=str,default="")
 
-    msg = "CID list to extract into text format"
+    msg = "CID list to extract from data into text format"
     parser.add_argument("--cidlist_text",help=msg,type=str,default="")
 
     msg = "suppress reading/reformattig spectra"
@@ -159,12 +168,16 @@ def get_args():
     msg = "format/code to extract spectra from data VERSION(s); astrodash, ..."
     parser.add_argument("--extract_spectra_format", help=msg, type=str, default=None)
 
+    msg = "name of table to extrace header"
+    parser.add_argument("--header", 
+                        help=msg, type=str, default=None)
+
     msg = "two fitres files to analyse stat difference for SALT2 fit params"
     parser.add_argument("-d", "--diff_fitres", nargs='+', 
-                        help=msg, type=str,default=None)
+                        help=msg, type=str, default=None)
 
     msg = "idsurvey to select for --diff option"
-    parser.add_argument("--idsurvey", help=msg, type=int,default=None)
+    parser.add_argument("--idsurvey", help=msg, type=int, default=None)
 
     msg = "two data folders (full paths) to analyse stat difference of contents"
     parser.add_argument("-D", "--diff_data", nargs='+', 
@@ -400,7 +413,8 @@ def translate_simgen_dump_file(args):
     x1ERR  = 0.0001/0.14
     IDSURVEY = 1  # anything in SURVEY.DEF file
 
-    df  = pd.read_csv(simgen_dump_file, comment="#", sep=r'\s+')
+    df, header = tb.read_table_file(simgen_dump_file)
+    # xxx mark df  = pd.read_csv(simgen_dump_file, comment="#", sep=r'\s+')
     df["CID"] = df["CID"].astype(str)
 
     FOUND_SIM_mB       = ("SIM_mB" in df)
@@ -674,7 +688,8 @@ def util_analyze_diff_EXEC(diff_list, var_list_require, var_list_optional, args)
         msgerr = f"Could not find combined fitres file: {combine_fitres_file}\ncmd = {cmd}"
         assert False, msgerr
 
-    df  = pd.read_csv(combine_fitres_file, comment="#", sep=r'\s+')
+    df, header = tb.read_table_file(combine_fitres_file)
+    # xxx mark df  = pd.read_csv(combine_fitres_file, comment="#", sep=r'\s+')
     df["CID"] = df["CID"].astype(str)
 
     if args.idsurvey :
@@ -896,7 +911,7 @@ def rewrite_cov_file(args):
     print(f"Input cov matrix file: {cov_file}")
     print(f"rewrite cov matrix to: {out_cov_file}")
 
-    c     = pd.read_csv(data,compression='gzip',sep=r'\s+',comment="#")
+    pd.read_csv(data,compression='gzip',sep=r'\s+',comment="#")
     c0    = np.array(c); 
     shape = int(np.sqrt(np.shape(c)[0]))
     c1    = np.reshape(c0,(-1,shape));
@@ -953,7 +968,8 @@ def find_duplicates(args) :
     else:
         user_colname_check = None
 
-    df           = pd.read_csv(table_file, comment="#", sep=r'\s+')
+    df, header   = tb.read_table_file(table_file)
+    # xxx mark df           = pd.read_csv(table_file, comment="#", sep=r'\s+')
     column_names = df.columns.tolist()
     colname_id   = None
 
@@ -1062,6 +1078,9 @@ if __name__ == "__main__":
 
     if args.table_file_dupl :
         find_duplicates(args)
+
+    if args.header:
+        tb.print_table_header(args.header) # Dec 4 2026
 
     # END main
 

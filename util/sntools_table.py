@@ -13,8 +13,60 @@
 # ==============================================
 
 import os, sys, glob 
+import pandas as pd 
+import numpy  as np
 
 # =================================================
+
+
+def print_table_header(table_file):
+    # Print header to stdout in human-readable form, using the same
+    # layout as the comments in a text FITRES file (e.g., SALT2mu output):
+    #   # KEY:           value             <- top-level key
+    #   #
+    #   # SECTION_XXX:                      <- section; no value
+    #   #   KEY:         value             <- indented item in section
+    #   #
+    # Values are aligned in a single column. Works for text, gzipped text,
+    # and NPZ since get_table_header returns the same dictionary structure.
+
+    header = get_table_header(table_file)
+
+    if not header:
+        print(f"# No header found in {table_file}")
+        return
+
+    # value column: wide enough for longest key, but at least 30
+    keys   = list(header.keys())
+    for val in header.values():
+        if isinstance(val, dict):  keys += list(val.keys())
+    width = max(30, max(len(k) for k in keys) + 2)
+
+    print(f"# Header of {table_file}")
+    print("#")
+
+    prev_blank = True   # avoid doubled '#' lines
+    for key, val in header.items():
+        if isinstance(val, dict):
+            if not prev_blank:  print("#")
+            print(f"# {key}:")
+            for k, v in val.items():
+                print(f"#   {(k + ':').ljust(width)}{v}".rstrip())
+            print("#")
+            prev_blank = True
+        else:
+            print(f"# {(key + ':').ljust(width)}{val}".rstrip())
+            prev_blank = False
+
+    return
+
+def get_table_header(table_file):
+    if isfile_npz(table_file):
+        header_dict = read_table_header_npz(table_file)
+    else:
+        header_dict = read_table_header_text(table_file)
+
+    return header_dict
 
 def read_table_file(table_file, usecols=None, nrows=None):
 
@@ -26,9 +78,6 @@ def read_table_file(table_file, usecols=None, nrows=None):
     # Optional args to reduce memory:
     #   usecols : list of column names to read (default = all columns)
     #   nrows   : max number of rows to read   (default = all rows)
-
-    import pandas as pd  # import locally to avod crash on envs without pandas
-    import numpy  as np
 
     if isfile_npz(table_file):
         z = np.load(table_file, allow_pickle=True)

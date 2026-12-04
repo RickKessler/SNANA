@@ -24524,6 +24524,11 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
 
     mass removal of "xxx mark delete" blocks
 
+    quick_commands.py
+      +  add --header option to print table header to stdout (for humans to read).
+         Works for text and npz format.
+         Utulity get_table_header() can also be used by other python codes
+         to analyze header without reading the entire table.
 END:
 
 

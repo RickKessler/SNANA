@@ -168,10 +168,15 @@ def get_args():
     msg = "format/code to extract spectra from data VERSION(s); astrodash, ..."
     parser.add_argument("--extract_spectra_format", help=msg, type=str, default=None)
 
-    msg = "name of table to extrace header"
-    parser.add_argument("--header", 
+    msg = "name of table to extract and print header to stdout: for human visualization"
+    parser.add_argument("--table_header", 
                         help=msg, type=str, default=None)
 
+    msg = "translate table format (if text, create npz, and vice versa)"
+    parser.add_argument("--translate_table_format", 
+                        help=msg, type=str, default=None)
+
+    
     msg = "two fitres files to analyse stat difference for SALT2 fit params"
     parser.add_argument("-d", "--diff_fitres", nargs='+', 
                         help=msg, type=str, default=None)
@@ -1017,6 +1022,50 @@ def find_duplicates(args) :
     return
     # end find_duplicates
 
+def translate_table_format(table_file, out_prefix=None):
+
+    # if input table is npz, then re-write in text format;
+    # and vice versa.
+    # out_prefix is an option prefix to pre-pend.
+    #
+    # Example
+    #  table_file = FITOPT000.FITRES.gz  --> output is FITOPT000.FITRES.NPZ
+    #  table_file = FITOPT000.FITRES.NPZ --> output is FITOPT000.FITRES
+    #
+    # if out_prefix = "TMP_" then outputs are TMP_FITOPT000.FITRES.NPZ and TMP_FITOPT000.FITRES
+
+    tb_inp = os.path.expandvars(table_file)
+
+    suffix_list = [ '.gz', '.npz', '.NPZ' ]
+    tb_inp_base = os.path.basename(tb_inp)
+    for suf in suffix_list:
+        if suf in tb_inp:
+            tb_inp_base = tb_inp_base.replace(suf,"")
+
+    # - - - - - - -
+    if tb.isfile_npz(tb_inp):
+        # input is npz, so out table is text
+        tb_out = tb_inp_base
+    else:
+        # input is text, so out table is npz
+        tb_out = tb_inp_base + '.npz'
+
+    if out_prefix:
+        tb_out = out_prefix + tb_out
+
+    # - - - - 
+
+    print(f"Translate {tb_inp}\n\t --> {tb_out}")
+
+    df, header = tb.read_table_file(tb_inp)
+
+    #sys.exit(f"\n xxx tb_inp = {tb_inp} -> {tb_out}")
+
+    tb.write_table_file(df, header, tb_out)
+            
+    # .xyz
+    return
+
 def print_HELP():
     see_me = (f" !!! ************************************************ !!!")
     print(f"\n{see_me}\n{see_me}\n{see_me}")
@@ -1079,8 +1128,11 @@ if __name__ == "__main__":
     if args.table_file_dupl :
         find_duplicates(args)
 
-    if args.header:
-        tb.print_table_header(args.header) # Dec 4 2026
+    if args.table_header:
+        tb.print_table_header(args.table_header) # Dec 4 2026
+
+    if args.translate_table_format:
+        translate_table_format(args.translate_table_format,"TRANSLATED_")
 
     # END main
 

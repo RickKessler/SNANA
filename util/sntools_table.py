@@ -10,6 +10,8 @@
 # a pandas df and header dictionary. The extension is used to 
 # automatically determine which format to read.
 #
+# The primary write util is write_table_file(df, header, table_file)
+#
 # ==============================================
 
 import os, sys, glob 
@@ -18,6 +20,77 @@ import numpy  as np
 
 # =================================================
 
+
+def write_table_file(df, header, table_file, verbose=True):
+
+    # write table df and header to table_file.
+    # Use suffix of table_file to determine format.
+
+    # NPZ : one array per column; header is a JSON dictionary stored in
+    #       the zip-archive comment (read by read_table_header_npz).
+    # TEXT: '# KEY: value' header lines, '# VARNAMES:' line, column-name
+    #       line, then one row per line. Gzipped if suffix is .gz
+    #       (read by read_table_file / read_table_header_text).
+    #
+    # header : dictionary {KEY: value}; a dictionary value is a section.
+    #          May be None or empty.
+
+    header = header or {}
+
+
+    if isfile_npz(table_file):
+        import json, zipfile
+
+        col_dict = {}
+
+        for col in df.columns:
+            arr = df[col].to_numpy()
+            if arr.dtype.kind == 'O':  arr = arr.astype(str)  # avoid pickle
+            col_dict[str(col)] = arr
+        np.savez_compressed(table_file, **col_dict)
+
+        # np.savez appends '.npz' if missing; suffix check above is
+        # case-insensitive, so np may have written a different name.
+        if not os.path.isfile(table_file):
+            sys.exit(f"ERROR: could not write {table_file}")
+
+        with zipfile.ZipFile(table_file, 'a') as zf:
+            zf.comment = json.dumps(header).encode('utf-8')
+
+    else:
+        import gzip
+        opener = gzip.open if isfile_gz(table_file) else open
+
+        # value column: wide enough for longest key, but at least 30
+        keys = list(header.keys())
+        for val in header.values():
+            if isinstance(val, dict):  keys += list(val.keys())
+        width = max([30] + [len(str(k)) + 2 for k in keys])
+
+        varnames = [str(c) for c in df.columns]
+
+        with opener(table_file, 'wt') as f:
+            for key, val in header.items():
+                if isinstance(val, dict):
+                    f.write("#\n")
+                    f.write(f"# {key}:\n")
+                    for k, v in val.items():
+                        f.write(f"#   {(str(k) + ':').ljust(width)}{v}".rstrip() + "\n")
+                    f.write("#\n")
+                else:
+                    f.write(f"# {(str(key) + ':').ljust(width)}{val}".rstrip() + "\n")
+
+            f.write(f"# VARNAMES: {' '.join(varnames)}\n")
+            f.write(' '.join(varnames) + "\n")
+            df.to_csv(f, sep=' ', header=False, index=False, na_rep='nan')
+
+    # - - - - - 
+    if verbose:
+        ncol = len(df.columns)
+        nrow = len(df)
+        print(f" Write {ncol} columns and {nrow} rows to {table_file}")
+
+    return
 
 def print_table_header(table_file):
     # Print header to stdout in human-readable form, using the same
@@ -51,7 +124,17 @@ def print_table_header(table_file):
             if not prev_blank:  print("#")
             print(f"# {key}:")
             for k, v in val.items():
-                print(f"#   {(k + ':').ljust(width)}{v}".rstrip())
+                if isinstance(v, list):   # e.g., DOCUMENTATION NOTES: one item per line
+                    print(f"#   {k}:")
+                    for item in v:
+                        if isinstance(item, dict):   # e.g., VERSIONS
+                            for i, (kk, vv) in enumerate(item.items()):
+                                lead = '-' if i == 0 else ' '
+                                print(f"#     {lead} {(kk + ':').ljust(width-4)}{vv}".rstrip())
+                        else:
+                            print(f"#     - {item}")
+                else:
+                    print(f"#   {(k + ':').ljust(width)}{v}".rstrip())
             print("#")
             prev_blank = True
         else:
@@ -173,6 +256,13 @@ def isfile_root(fname):
 
 
 # - - - - -
+def _clean_header_val(v):
+    # Strip strings; keep lists as lists (recursively) and dicts as dicts.
+    if isinstance(v, list):  return [ _clean_header_val(x) for x in v ]
+    if isinstance(v, dict):
+        return { k.strip().rstrip(':'): _clean_header_val(x) for k, x in v.items() }
+    return str(v).strip()
+
 def read_table_header_npz(table_file):
 
     # Return dictionary of {KEY: value} for all keys in the header.
@@ -192,7 +282,9 @@ def read_table_header_npz(table_file):
         key = key.strip().rstrip(':')
         if not key:  continue
         if isinstance(val, dict):
-            header[key] = { k.strip().rstrip(':'): str(v).strip()
+            # keep lists (e.g., DOCUMENTATION NOTES) and their dict items
+            # as lists, so that they match read_table_header_text
+            header[key] = { k.strip().rstrip(':'): _clean_header_val(v)
                             for k, v in val.items() }
         else:
             header[key] = str(val).strip()
@@ -209,14 +301,35 @@ def read_table_header_text(table_file):
     # go into a nested dictionary. A bare '#' line ends the section.
     # List items ('#   - file') and free-text comments without a key
     # are ignored. Reading stops at the first non-comment line.
+    #
+    # A DOCUMENTATION block (not commented; see get_skiprows_doc)
+    #     DOCUMENTATION:
+    #         PURPOSE: ...
+    #         NOTES:
+    #         - note 1
+    #         VERSIONS:
+    #         - DATE: Oct 2022
+    #           AUTHORS: ...
+    #     DOCUMENTATION_END:
+    # is read by read_table_doc and stored as header['DOCUMENTATION'].
+    # It must appear within the first NLINE_DOC_SEARCH lines.
     import gzip
 
+    NLINE_DOC_SEARCH = 5
     opener  = gzip.open if isfile_gz(table_file) else open
     header  = {}
     section = None    # name of current section, if any
 
     with opener(table_file, 'rt') as f:
-        for line in f:
+        for n, line in enumerate(f, start=1):
+            word = line.strip()
+            if word.startswith('DOCUMENTATION') and not word.startswith('DOCUMENTATION_END'):
+                header['DOCUMENTATION'] = read_table_doc(f)
+                section = None
+                continue
+            if word == '' and n < NLINE_DOC_SEARCH and 'DOCUMENTATION' not in header:
+                continue   # tolerate accidental blank lines before DOC block
+
             if not line.startswith('#'):  break   # end of header
 
             body = line.lstrip('#').strip()
@@ -240,6 +353,60 @@ def read_table_header_text(table_file):
                 header[key] = val
 
     return header
+
+
+def read_table_doc(f):
+
+    # Read the lines of a DOCUMENTATION block from open file f, which is
+    # positioned just after the 'DOCUMENTATION:' line; stop after
+    # 'DOCUMENTATION_END:'. Return a dictionary:
+    #   'KEY: value'                -> {KEY: 'value'}
+    #   'KEY:' + '- item' lines     -> {KEY: [item, ...]}
+    #   '- SUBKEY: v' items, with deeper-indented 'KEY2: v2' lines
+    #                               -> list item is a dict {SUBKEY: v, KEY2: v2}
+    # Lines without a key (e.g., wrapped text) continue the previous value.
+    import re
+
+    key_pat  = re.compile(r'^([A-Za-z_][\w()+\-]*):\s*(.*)$')
+    doc      = {}
+    cur_key  = None   # current top-level key
+    dash_ind = 0      # indentation of the '-' of the last list item
+
+    for line in f:
+        s = line.strip()
+        if s.startswith('DOCUMENTATION_END'):  break
+        if s == '' or s.startswith('#'):  continue
+        indent = len(line) - len(line.lstrip())
+
+        if s.startswith('-'):    # list item of cur_key
+            if cur_key is None:  continue
+            item = s[1:].strip()
+            if not isinstance(doc[cur_key], list):  doc[cur_key] = []
+            dash_ind = indent
+            m = key_pat.match(item)
+            if m:    doc[cur_key].append({m.group(1): m.group(2).strip()})
+            else:    doc[cur_key].append(item)
+            continue
+
+        m = key_pat.match(s)
+        last = doc[cur_key][-1] if isinstance(doc.get(cur_key), list) and doc[cur_key] else None
+        if m and isinstance(last, dict) and indent > dash_ind:
+            last[m.group(1)] = m.group(2).strip()      # extra key in list item
+        elif m and (indent <= dash_ind or last is None):
+            cur_key = m.group(1)                       # new top-level key
+            doc[cur_key] = m.group(2).strip()
+            dash_ind = 0
+        elif cur_key is not None:                      # wrapped text
+            val = doc[cur_key]
+            if isinstance(val, list) and val:
+                if isinstance(val[-1], dict):
+                    k = list(val[-1])[-1];  val[-1][k] = (val[-1][k] + ' ' + s).strip()
+                else:
+                    val[-1] = (val[-1] + ' ' + s).strip()
+            elif isinstance(val, str):
+                doc[cur_key] = (val + ' ' + s).strip()
+
+    return doc
 
 
 def get_format_extension(wildcard):

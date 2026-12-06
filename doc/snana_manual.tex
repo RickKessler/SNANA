@@ -5195,11 +5195,11 @@ and warnings are printed for the number of missing GALIDs.
 \label{sss:hostlib_select}
 % ------------------------------------
 
-To generating host galaxies for image[sim] overlays, it may be convenient to pre-select
+To generate host galaxies for image[sim] overlays, it may be convenient to pre-select
 hosts using the command
 %
 \begin{verbatim}                                   
-   snlc_sim.exe NOFILE  +HOSTAPPEND \
+   snlc_sim.exe NOFILE  +HOSTSELECT \
        MAX_HOSTLIB_SELECT 100000   \
        HOSTLIB_FILE <hostlib>      \
        HOSTLIB_WGTMAP_FILE <wgtmap_file>
@@ -5216,7 +5216,7 @@ except to select the first \verb|MAX_HOSTLIB_SELECT| galaxies.
 The output \verb|HOSTLIB| (with \verb|+SELECT| extension in file name) includes
 an extra column \verb|WGT_SELECT|. This output is recommended only to define placement
 of events on images, and is NOT recommended to generated to generate SNANA sims for science.
-
+Beware that the \verb|NBR_LIST| column will not work properly in the output \verb|HOSTLIB_FILE|.
 
 
 % ------------------------------------

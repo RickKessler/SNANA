@@ -2430,7 +2430,6 @@ void read_head_HOSTLIB(FILE *fp) {
     // stop reading when first GAL: key is reached.
     if ( strcmp(c_get,"GAL:") == 0 )  {
       // rewind doesn't work for gzip file
-      // xxxx snana_rewind(fp, INPUTS.HOSTLIB_FILE, HOSTLIB.GZIPFLAG );  
       int fret = fseek(fp,-4,SEEK_CUR); //rewind to before 1st GAL key
       (void)fret;
       return ;
@@ -10343,6 +10342,13 @@ int fetch_HOSTPAR_GENMODEL(int OPT, char *NAMES_HOSTPAR, double*VAL_HOSTPAR) {
 } // end fetch_HOSTPAR_GENMODEL
 
 // ===================================
+void write_HOSTLIB_NEW(FILE *FP, gzFile FP_GZ, char *STRING) {
+  // write STRING to either plain file FP or gzip file FP_GZ (Dec 2026)
+  if ( FP_GZ ) { gzputs(FP_GZ, STRING); }
+  else if ( FP ) { fputs(STRING, FP);     }
+}
+
+// ===================================
 int rewrite_HOSTLIB(HOSTLIB_APPEND_DEF *HOSTLIB_APPEND) {
 
   // generic utility to rewrite HOSTLIB using information
@@ -10353,18 +10359,23 @@ int rewrite_HOSTLIB(HOSTLIB_APPEND_DEF *HOSTLIB_APPEND) {
   // Apr 07 2026: if input hostlib has '.gz' extension, remove it from ouput hostlib name
   // Jul 08 2026: gzip HLIB_NEW with system() call
   // Aug 18 2026: if LINE_APPEND == REJECT, skip rewrite for this line. For +HOSTSELECT option
+  // Dec 06 2026: gzipFlag_write=1 writes with zlib gzopen/gzputs (no system gzip call,
+  //              which does nothing if .gz file already exists).
 
   char *SUFFIX       = HOSTLIB_APPEND->FILENAME_SUFFIX; // or new HOSTLIB
   int  NLINE_COMMENT = HOSTLIB_APPEND->NLINE_COMMENT;
   char *VARNAMES     = HOSTLIB_APPEND->VARNAMES_APPEND ;
   char *LINE         = (char*) malloc ( sizeof(char) * MXCHAR_LINE_HOSTLIB );
+  int  MXCHAR_LINE_OUT = MXCHAR_LINE_HOSTLIB + MXCHAR_LINE_APPEND + 10 ;
+  char *LINE_OUT     = (char*) malloc ( sizeof(char) * MXCHAR_LINE_OUT );
 
   char *HLIB_ORIG = INPUTS.HOSTLIB_FILE;
   int LENF        = strlen(INPUTS.HOSTLIB_FILE); 
 
-  int  gzipFlag ;
-  FILE *FP_ORIG, *FP_NEW;
-  char  HLIB_TMP[MXPATHLEN], HLIB_NEW[100], DUMPATH[MXPATHLEN];
+  int  gzipFlag_read, gzipFlag_write=1 ;
+  FILE *FP_ORIG, *FP_NEW=NULL;
+  gzFile FP_NEW_GZ=NULL;  // used if gzipFlag_write
+  char  HLIB_TMP[MXPATHLEN], HLIB_NEW[200], DUMPATH[MXPATHLEN];
   char fnam[] = "rewrite_HOSTLIB" ;  (void)fnam;
 
   // -------------- BEGIN --------------
@@ -10377,18 +10388,26 @@ int rewrite_HOSTLIB(HOSTLIB_APPEND_DEF *HOSTLIB_APPEND) {
   // remove path from HLIB_NEW to ensure that new file is created
   // locally and not in somebody else's directory.
   extract_MODELNAME(HLIB_TMP, DUMPATH, HLIB_NEW);
-  
+
+  if ( gzipFlag_write ) { strcat(HLIB_NEW,".gz"); }
+
   // open orig HOSTLIB without checking for DOCANA so that
   // we don't skip DOCUMENTATION key
-  FP_ORIG = open_TEXTgz(HLIB_ORIG, "rt", 0, &gzipFlag, fnam );
-  FP_NEW  = fopen(HLIB_NEW, "wt");
+  FP_ORIG = open_TEXTgz(HLIB_ORIG, "rt", 0, &gzipFlag_read, fnam );
+
+  // gzopen with "wb" truncates/overwrites an existing file
+  if ( gzipFlag_write ) 
+    { FP_NEW_GZ = gzopen(HLIB_NEW, "wb"); }
+  else
+    { FP_NEW    = fopen(HLIB_NEW, "wt"); }
+
 
   if ( !FP_ORIG ) {
     sprintf(c1err,"Could not open original HOSTLIB_FILE");
     sprintf(c2err,"'%s' ", HLIB_ORIG);
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
   }
-  if ( !FP_NEW ) {
+  if ( !FP_NEW && !FP_NEW_GZ ) {
     sprintf(c1err,"Could not open new HOSTLIB_FILE");
     sprintf(c2err,"'%s' ", HLIB_NEW);
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
@@ -10433,14 +10452,17 @@ int rewrite_HOSTLIB(HOSTLIB_APPEND_DEF *HOSTLIB_APPEND) {
 	  fflush(stdout);
 	  sprintf(PAD_YAML,"   ");
 	}
-	fprintf(FP_NEW,"\n%sHOSTLIB_APPEND_NOTES:\n", PAD_YAML);
+	sprintf(LINE_OUT,"\n%sHOSTLIB_APPEND_NOTES:\n", PAD_YAML);
+	write_HOSTLIB_NEW(FP_NEW, FP_NEW_GZ, LINE_OUT);
 	for(iline=0; iline < NLINE_COMMENT; iline++ ) { 
-	  fprintf(FP_NEW,"%s- %s\n",PAD_YAML,HOSTLIB_APPEND->COMMENT[iline]);
+	  snprintf(LINE_OUT, MXCHAR_LINE_OUT, "%s- %s\n",
+		   PAD_YAML,HOSTLIB_APPEND->COMMENT[iline]);
+	  write_HOSTLIB_NEW(FP_NEW, FP_NEW_GZ, LINE_OUT);
 	}
       }
 
-      fprintf(FP_NEW,"%s", LINE); 
-      if ( DOCANA_END ) { fprintf(FP_NEW,"\n");  }
+      write_HOSTLIB_NEW(FP_NEW, FP_NEW_GZ, LINE); 
+      if ( DOCANA_END ) { write_HOSTLIB_NEW(FP_NEW, FP_NEW_GZ, "\n");  }
 
       NLINE_DOCANA++ ;
 
@@ -10514,23 +10536,17 @@ int rewrite_HOSTLIB(HOSTLIB_APPEND_DEF *HOSTLIB_APPEND) {
     if ( strcmp(LINE_APPEND,"REJECT") == 0   ) { continue ; } // Aug 18 2026
 
     ptrCR = strchr(LINE,'\n'); if(ptrCR){*ptrCR=' ';} // remove <CR>
-    fprintf(FP_NEW,"%s %s\n", LINE, LINE_APPEND);
+    snprintf(LINE_OUT, MXCHAR_LINE_OUT, "%s %s\n", LINE, LINE_APPEND);
+    write_HOSTLIB_NEW(FP_NEW, FP_NEW_GZ, LINE_OUT);
     if ( ISLINE_GAL ) { NLINE_WRITE++ ; }
   }
 
 
-  if(gzipFlag ) { pclose(FP_ORIG); }  else { fclose(FP_ORIG); }
-  fclose(FP_NEW);
-  printf("  %s: wrote %d of %d GAL rows\n", fnam, NLINE_WRITE, NLINE_GAL);
-  fflush(stdout);
+  if(gzipFlag_read  ) { pclose(FP_ORIG); }  else { fclose(FP_ORIG); }
+  if(gzipFlag_write ) { gzclose(FP_NEW_GZ); }  else { fclose(FP_NEW);  }
+  free(LINE_OUT);
 
-  // Jul 8 2026: gzip HOSTNBR hostlib
-  char cmd[MXPATHLEN];
-  sprintf(cmd, "gzip %s", HLIB_NEW);
-  printf("  %s: %s ... \n",  fnam, cmd);  fflush(stdout);
-  int isys = system( cmd );  (void)isys;
-  printf("  %s: Done.\n", fnam);  
-  printf("\n");
+  printf("  %s: wrote %d of %d GAL rows\n", fnam, NLINE_WRITE, NLINE_GAL);
   fflush(stdout);
 
   return NLINE_GAL ;

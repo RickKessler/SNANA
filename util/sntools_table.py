@@ -183,16 +183,68 @@ def read_table_file(table_file, usecols=None, nrows=None):
         header_dict = read_table_header_npz(table_file)
     else:
         compress = 'gzip' if isfile_gz(table_file) else None
-        skiprows = get_skiprows_doc(table_file)  # skip DOCUMENTATION block
-        df       = pd.read_csv(table_file, comment="#", compression=compress,
-                               sep=r'\s+', skiprows=skiprows,
-                               usecols=usecols, nrows=nrows)
+        varnames, skiprows = get_varnames_keyed(table_file)
+        if varnames is not None:
+            # SNANA-style table: 'VARNAMES: v1 v2 ...' line and each row
+            # starts with a key (SN:, GAL:, ...). Ignore both; the
+            # first (key) column is never returned.
+            names = ['_ROWKEY'] + varnames
+            if usecols is not None:  usecols = list(usecols)
+            else:                    usecols = varnames
+            df = pd.read_csv(table_file, comment="#", compression=compress,
+                             sep=r'\s+', skiprows=skiprows, header=None,
+                             names=names, usecols=usecols, nrows=nrows)
+        else:
+            skiprows = get_skiprows_doc(table_file)  # skip DOCUMENTATION block
+            df       = pd.read_csv(table_file, comment="#", compression=compress,
+                                   sep=r'\s+', skiprows=skiprows,
+                                   usecols=usecols, nrows=nrows)
         header_dict = read_table_header_text(table_file)
     # - - - -
     return df, header_dict
 
+def get_varnames_keyed(table_file):
+
+    # Detect SNANA-style text table with a non-commented line
+    #     VARNAMES: v1 v2 ...
+    # followed by rows that each start with a key (SN:, GAL:, ...).
+    # Return (varnames, skiprows), where skiprows is the list of line
+    # numbers (0-based) to skip: everything through the VARNAMES line (this
+    # includes any DOCUMENTATION block) plus non-row lines between
+    # VARNAMES and the first row (e.g., 'NVAR:', 'n0_Sersic: 0.5').
+    # A row is the first line with NVAR+1 words.
+    # Return (None, None) if there is no such VARNAMES line, e.g., for a
+    # table with plain column-name line or only '# VARNAMES:' comment.
+    import gzip
+
+    opener    = gzip.open if isfile_gz(table_file) else open
+    varnames  = None
+    in_doc    = False
+    skip      = []
+    with opener(table_file, 'rt') as f:
+        for n, line in enumerate(f):
+            word = line.strip()
+            if varnames is None:
+                skip.append(n)
+                if word.startswith('DOCUMENTATION_END'):  in_doc = False
+                elif word.startswith('DOCUMENTATION'):    in_doc = True
+                elif in_doc or word.startswith('#') or word == '':  pass
+                elif word.startswith('VARNAMES:'):
+                    varnames = word.split(':', 1)[1].split()
+                else:
+                    return None, None   # first data-like line is not VARNAMES
+                continue
+
+            # after VARNAMES: skip lines until the first row
+            if word == '' or word.startswith('#'):  continue
+            if len(word.split()) == len(varnames) + 1:  break   # first row
+            skip.append(n)
+
+    if varnames is None:  return None, None
+    return varnames, skip
+
 def read_table_varnames(table_file):
-    
+
     # Determine file format of table_file, then read and return list of variables.
     # For text format, the list follows VARNAMES key. For NPZ, the list is all
     # column names. Do not read the table.

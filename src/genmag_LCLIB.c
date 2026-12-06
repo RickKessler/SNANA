@@ -249,7 +249,7 @@ void read_GLOBAL_HEADER_LCLIB(void) {
   LCLIB_INFO.ZPHOTZ1ERR = 0.05 ; // error on Zphot/(1+z)
 
   // rewind to identify and skip documentation block
-  snana_rewind(fp, LCLIB_INFO.FILENAME, LCLIB_INFO.GZIPFLAG);
+  fp = LCLIB_INFO.FP = snana_rewind(fp, LCLIB_INFO.FILENAME, LCLIB_INFO.GZIPFLAG);
 
   // - - - - - - - - - - 
 
@@ -343,7 +343,7 @@ void read_GLOBAL_HEADER_LCLIB(void) {
       }     
 
       if ( strcmp(wd0,"START_EVENT:") == 0 ) { 
-	snana_rewind(fp, LCLIB_INFO.FILENAME, LCLIB_INFO.GZIPFLAG);
+	fp = LCLIB_INFO.FP = snana_rewind(fp, LCLIB_INFO.FILENAME, LCLIB_INFO.GZIPFLAG);
 	FIRST_EVT = 1 ;  iwd++ ;
       }         
 
@@ -878,7 +878,7 @@ void readNext_LCLIB(double *RA, double *DEC) {
     
     LINE[0] = 0 ;
     if ( fgets(LINE, 200, fp ) == NULL ) 
-      { snana_rewind(fp, LCLIB_INFO.FILENAME, LCLIB_INFO.GZIPFLAG);  }
+      { fp = LCLIB_INFO.FP = snana_rewind(fp, LCLIB_INFO.FILENAME, LCLIB_INFO.GZIPFLAG);  }
     
     if ( commentchar(LINE) ) { continue; } 
     NLINE_READ++;

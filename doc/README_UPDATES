@@ -24505,6 +24505,8 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
 
          *****  USEFUL(v12_02h) *****
          
+   Finally fix sim to read gzipped SIMLIB_FILE #1852 ... but not yet tested.
+
          *****  MISCELLANEOUS(v12_02h) *****
 
 
@@ -24529,6 +24531,13 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
          Works for text and npz format.
          Utulity get_table_header() can also be used by other python codes
          to analyze header without reading the entire table.
+
+    sntools_host.c
+      + for +HOSTAPPEND option, write gzip file directly instead of using system
+        call with unix gzip. This fix clobbers existing .gz file, while the previous
+        unix system call would silently NOT override the new file.
+
+
 END:
 
 

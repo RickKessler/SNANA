@@ -132,7 +132,7 @@ extern"C" {
   void  get_PARSE_WORD(int langFlag, int iwd, char *word, char *callFun );
   void  trim_blank_spaces(char *string);
   void  debugexit(char *string);
-  void  snana_rewind(FILE *fp, char *FILENAME, int GZIPFLAG);
+  FILE *snana_rewind(FILE *fp, char *FILENAME, int GZIPFLAG);
   void  snana_close(FILE *fp, char *FILENAME, int GZIPFLAG);
 
 #ifdef __cplusplus
@@ -794,7 +794,7 @@ int SNTABLE_NEVT_TEXT(char *FILENAME) {
     snana_close(fp, FILENAME_TEXT, GZIPFLAG_TEXT);    
   }
   else {
-    snana_rewind(fp, FILENAME_TEXT, GZIPFLAG_TEXT);
+    fp = PTRFILE_TEXT = snana_rewind(fp, FILENAME_TEXT, GZIPFLAG_TEXT);
     //    rewind(fp); 
   } 
 

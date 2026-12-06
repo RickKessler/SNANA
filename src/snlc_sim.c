@@ -19009,7 +19009,7 @@ void SIMLIB_INIT_IDEAL_GRID(void) {
   SIMLIB_IDEAL_GRID.MJD_MAX_REQUIRE = MJD_MAX_REQUIRE;
 
   // rewind SIMLIB
-  snana_rewind(fp_SIMLIB, INPUTS.SIMLIB_OPENFILE,
+  fp_SIMLIB = snana_rewind(fp_SIMLIB, INPUTS.SIMLIB_OPENFILE,
 	       INPUTS.SIMLIB_GZIPFLAG);
 
   //  debugexit(fnam);
@@ -19823,7 +19823,7 @@ void  SIMLIB_readNextCadence_TEXT(void) {
       // check SIMLIB after 5 passes to avoid infinite loop
       ENDSIMLIB_check();
       if ( GENLC.IFLAG_GENSOURCE == IFLAG_GENRANDOM ) {
-	snana_rewind(fp_SIMLIB, INPUTS.SIMLIB_OPENFILE,
+	fp_SIMLIB = snana_rewind(fp_SIMLIB, INPUTS.SIMLIB_OPENFILE,
 		     INPUTS.SIMLIB_GZIPFLAG);
 	SIMLIB_HEADER.NWRAP++ ; 
 	SIMLIB_HEADER.LIBID = SIMLIB_ID_REWIND ; 
@@ -32859,7 +32859,8 @@ void prep_SIMLIB_DUMP(void) {
   int ifilt, ifilt_obs, NF;
   char cfilt[2];
   if ( IGNOREFILE(INPUTS.CALIB_FILE) ) {  
-    SIMLIB_readGlobalHeader_TEXT();      fclose(fp_SIMLIB);
+    SIMLIB_readGlobalHeader_TEXT();
+    snana_close(fp_SIMLIB, INPUTS.SIMLIB_OPENFILE, INPUTS.SIMLIB_GZIPFLAG);
     sprintf(INPUTS.GENFILTERS,"%s", SIMLIB_GLOBAL_HEADER.FILTERS);
     NF = strlen(INPUTS.GENFILTERS);
     GENLC.NFILTDEF_SIMLIB = GENLC.NFILTDEF_OBS = INPUTS.NFILTDEF_OBS = NF ;

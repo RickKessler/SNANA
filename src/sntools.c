@@ -10544,7 +10544,10 @@ void rewind_and_purge(FILE *fp) {
 }
 
 // =====================================
-void snana_rewind(FILE *fp, char *FILENAME, int GZIPFLAG) {
+FILE *snana_rewind(FILE *fp, char *FILENAME, int GZIPFLAG) {
+
+  // Dec 6 2026: return FILE pointer; caller MUST use returned pointer
+  // (for gzip file, fp is re-opened and old fp is invalid).
 
   int gzipFlag ;
   char fnam[] = "snana_rewind" ;
@@ -10565,7 +10568,14 @@ void snana_rewind(FILE *fp, char *FILENAME, int GZIPFLAG) {
       errmsg(SEV_FATAL, 0, fnam, c1err, c2err );
     }
     fp = open_TEXTgz(FILENAME, "rt", 0, &gzipFlag, fnam );
+    if ( fp == NULL ) {
+      sprintf(c1err,"Could not re-open file after pclose:");
+      sprintf(c2err,"%s", FILENAME);
+      errmsg(SEV_FATAL, 0, fnam, c1err, c2err );
+    }
   }
+
+  return fp ;
 
 } // end snana_rewind
 
@@ -10702,7 +10712,7 @@ FILE *snana_openTextFile (int OPTMASK, char *PATH_LIST, char *fileName,
     // rewind in case that first alread-read key is needed later.
     // Note that rewind doesn't work for gzip files (?)
     if ( !FOUND_DOCANA && *gzipFlag == 0 ) 
-      { snana_rewind(fp, fullName, *gzipFlag); }
+      { fp = snana_rewind(fp, fullName, *gzipFlag); }
   }
 
   // return pointer regardless of status

@@ -816,6 +816,21 @@ void splitString3(char *string, char sep, int MXsplit,
 		  int *Nsplit, char **ptrWord, int *lenWord);
 double strtod_fast(const char *str, char **endptr);
 
+// Apr 2026: tiny helpers to parse a text line of blank-separated words in place.
+// Defined here as static inline (not just declared) so that they are inlined 
+// in the caller and cost nothing per call.
+static inline bool is_EOL_LINE(char c)                 // end of line
+{ return ( c == '\0' || c == '\n' ); }
+
+static inline char *skip_blanks_LINE(char *p)          // skip blanks
+{ while ( *p == ' ' ) { p++; }  return p; }
+
+static inline char *skip_word_LINE(char *p)            // go to end of word
+{ while ( *p != ' ' && !is_EOL_LINE(*p) ) { p++; }  return p; }
+
+static inline bool is_number_start_LINE(char c)        // may start a number
+{ return ( (c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.' ); }
+
 void splitString_protect(char *string, char *sep, char *protect, char *callFun, int MXsplit,
                          int *Nsplit, char **ptrSplit ) ;
 

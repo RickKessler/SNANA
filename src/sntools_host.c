@@ -3419,6 +3419,90 @@ int passCuts_HOSTLIB(double *XVAL, char *FIELD ) {
 } // end passCuts_HOSTLIB
 
 // ==========================================
+// Apr 2026: helpers for read_galRow_HOSTLIB. They are static inline so 
+// that they cost nothing per row; generic line-parsing helpers (*_LINE) 
+// are in sntools.h.
+
+// Words beyond the last column: count them and return pointer to end of line.
+static inline char *skip_extra_words_HOSTLIB(char *p, int *NWD) {
+  p = skip_blanks_LINE(p);
+  while ( !is_EOL_LINE(*p) ) { 
+    (*NWD)++ ;  p = skip_word_LINE(p);  p = skip_blanks_LINE(p); 
+  }
+  return p;
+}
+
+// Copy word at p into STRING (FIELD or NBR_LIST); return pointer after the word.
+static inline char *read_string_HOSTLIB(char *p, char *STRING, int MXLEN,
+					char *STRINGNAME, char *MXNAME) {
+  char *p0 = p,  fnam[] = "read_string_HOSTLIB" ;
+  p = skip_word_LINE(p);
+  int len = (int)(p - p0) ;
+  if ( len > MXLEN ) {
+    sprintf(c1err,"strlen(%s=%.100s) = %d exceeds bound of %d", 
+	    STRINGNAME, p0, len, MXLEN);
+    sprintf(c2err,"Check HOSTLIB or increase %s", MXNAME);
+    errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
+  }
+  memcpy(STRING, p0, len);  STRING[len] = '\0' ;
+  return p;
+}
+
+// Convert word at p to *val with strtod_fast (same double as strtod); 
+// if no number is found, *val is not changed. Return pointer after the word.
+static inline char *read_number_HOSTLIB(char *p, double *val) {
+  char *endptr ;
+  if ( is_number_start_LINE(*p) ) {
+    double dval = strtod_fast(p, &endptr);
+    if ( endptr != p ) { *val = dval; p = endptr; }
+    return skip_word_LINE(p);
+  }
+  // unusual word (nan, inf, text ...): terminate it so that strtod
+  // cannot read past the blank (e.g. a word that begins with a tab)
+  char *q = skip_word_LINE(p), save = *q ;
+  *q = '\0' ;
+  double dval = strtod_fast(p, &endptr);
+  if ( endptr != p ) { *val = dval; }
+  *q = save ;
+  return q;
+}
+
+// NaN abort is after reading the entire HOSTLIB
+static inline void check_NaN_HOSTLIB(double val, int ival) {
+  if ( val != val ) {    // isnan without function call
+    HOSTLIB.NERR_NAN++ ;
+    if ( HOSTLIB.NERR_NAN < 20 ) 
+      { printf("\t ERROR: HOSTLIB %s = NaN \n", HOSTLIB.VARNAME_ALL[ival] ); }
+  }
+}
+
+// Called once per HOSTLIB read (first row): set action for each column.
+static void set_COLKIND_HOSTLIB(int NVAL, unsigned char *COLKIND) {
+  int len_suffix_magobs = strlen(HOSTLIB_SUFFIX_MAGOBS);
+  int ival, ival_FIELD = -9, ival_NBR_LIST = -9 ;
+
+  if ( HOSTLIB.IVAR_FIELD > 0 ) 
+    { ival_FIELD = HOSTLIB.IVAR_ALL[HOSTLIB.IVAR_FIELD] ;  }
+  if ( HOSTLIB.IVAR_NBR_LIST > 0 ) 
+    { ival_NBR_LIST = HOSTLIB.IVAR_ALL[HOSTLIB.IVAR_NBR_LIST] ;  }
+
+  for(ival=0; ival < NVAL; ival++ ) { COLKIND[ival] = HOSTLIB_COLKIND_NONEED; }
+  COLKIND[0] = HOSTLIB_COLKIND_NUMBER ;  // GALID: passCuts uses XVAL[0]
+  for(int ivar_STORE=0; ivar_STORE < HOSTLIB.NVAR_STORE; ivar_STORE++ ) 
+    { COLKIND[HOSTLIB.IVAR_ALL[ivar_STORE]] = HOSTLIB_COLKIND_NUMBER; }
+
+  for(ival=0; ival < NVAL; ival++ ) {
+    char *varName = HOSTLIB.VARNAME_ALL[ival] ;
+    if ( COLKIND[ival] == HOSTLIB_COLKIND_NUMBER && 
+	 strstr(varName,HOSTLIB_SUFFIX_MAGOBS) != NULL  &&
+	 (int)strlen(varName) == len_suffix_magobs+1 )  
+      { COLKIND[ival] = HOSTLIB_COLKIND_MAGOBS; }
+  }
+  if ( ival_FIELD    >= 0 ) { COLKIND[ival_FIELD]    = HOSTLIB_COLKIND_FIELD; }
+  if ( ival_NBR_LIST >= 0 ) { COLKIND[ival_NBR_LIST] = HOSTLIB_COLKIND_NBR_LIST; }
+}
+
+// ==========================================
 void read_galRow_HOSTLIB(FILE *fp, int NVAL, double *VALUES, 
 			 char *FIELD, char *NBR_LIST ) {
 
@@ -3445,19 +3529,12 @@ void read_galRow_HOSTLIB(FILE *fp, int NVAL, double *VALUES,
   double ABMAG_FORCE  = INPUTS.HOSTLIB_ABMAG_FORCE;
   double ABMAG_OFFSET = INPUTS.HOSTLIB_ABMAG_OFFSET;
 
-  int len_suffix_magobs = strlen(HOSTLIB_SUFFIX_MAGOBS);
-  
-  // Apr 2026: per-column action, computed once per HOSTLIB read:
-  //   0 = skip (column not stored; VALUES stays at -9)
-  //   1 = convert to double (stored column, plus column 0 = GALID
-  //       because passCuts uses XVAL[0])
-  //   2 = FIELD string
-  //   3 = NBR_LIST string
-  //   4 = convert to double, and it is a [band]_obs mag column
+  // Apr 2026: per-column action (HOSTLIB_COLKIND_XXX in sntools_host.h), 
+  // set once per HOSTLIB read in set_COLKIND_HOSTLIB.
   static unsigned char COLKIND[MXVAR_HOSTLIB];
 
-  int ival, NWD=0, len, NCHAR, kind ;
-  char tmpLine[MXCHAR_LINE_HOSTLIB], *p, *p0 ;
+  int ival, NWD=0, NCHAR ;
+  char tmpLine[MXCHAR_LINE_HOSTLIB], *p ;
   char fnam[] = "read_galRow_HOSTLIB" ;  (void)fnam;
   
   // ---------------- BEGIN -----------------
@@ -3465,28 +3542,8 @@ void read_galRow_HOSTLIB(FILE *fp, int NVAL, double *VALUES,
   // scoop up rest of line with fgets
   char *fg = fgets(tmpLine, MXCHAR, fp);  (void)fg;
 
-  // first row of this read (NGAL_READ is incremented before this call):
-  // set COLKIND
-  if ( HOSTLIB.NGAL_READ <= 1 ) {
-    int ival_FIELD = -9, ival_NBR_LIST = -9 ;
-    if ( HOSTLIB.IVAR_FIELD > 0 ) 
-      { ival_FIELD = HOSTLIB.IVAR_ALL[HOSTLIB.IVAR_FIELD] ;  }
-    if ( HOSTLIB.IVAR_NBR_LIST > 0 ) 
-      { ival_NBR_LIST = HOSTLIB.IVAR_ALL[HOSTLIB.IVAR_NBR_LIST] ;  }
-
-    for(ival=0; ival < NVAL; ival++ ) { COLKIND[ival] = 0; }
-    COLKIND[0] = 1 ;
-    for(int ivar_STORE=0; ivar_STORE < HOSTLIB.NVAR_STORE; ivar_STORE++ ) 
-      { COLKIND[HOSTLIB.IVAR_ALL[ivar_STORE]] = 1; }
-
-    for(ival=0; ival < NVAL; ival++ ) {
-      char *varName = HOSTLIB.VARNAME_ALL[ival] ;
-      if ( COLKIND[ival] == 1 && strstr(varName,HOSTLIB_SUFFIX_MAGOBS) != NULL  &&
-	   (int)strlen(varName) == len_suffix_magobs+1 )  { COLKIND[ival] = 4; }
-    }
-    if ( ival_FIELD    >= 0 ) { COLKIND[ival_FIELD]    = 2; }
-    if ( ival_NBR_LIST >= 0 ) { COLKIND[ival_NBR_LIST] = 3; }
-  }
+  // first row of this read (NGAL_READ is incremented before this call)
+  if ( HOSTLIB.NGAL_READ <= 1 )  { set_COLKIND_HOSTLIB(NVAL, COLKIND); }
 
   for(ival=0; ival < NVAL; ival++ ) { VALUES[ival] = -9.0 ; }
   memcpy(FIELD,    "NULL", 5);
@@ -3494,100 +3551,52 @@ void read_galRow_HOSTLIB(FILE *fp, int NVAL, double *VALUES,
 
   // Apr 2026: single pass over the line, in place (no strlen, no strchr,
   // no word copies, no separate split step). Words are separated by blanks;
-  // '\n' or '\0' ends the line. Numbers are converted directly at the start of 
-  // each word with strtod_fast (it stops at the blank), so the words need 
+  // '\n' or '\0' ends the line. Numbers are converted directly at the start 
+  // of each word with strtod_fast (it stops at the blank), so the words need 
   // no '\0' terminator.
   p = tmpLine ;
   for(ival=0; ival < NVAL; ival++ ) {
-    while ( *p == ' ' ) { p++; }
-    if ( *p == '\0' || *p == '\n' )  { break; }  // too few words
+    p = skip_blanks_LINE(p);
+    if ( is_EOL_LINE(*p) )  { break; }  // too few words
     NWD++ ;
-    kind = COLKIND[ival] ;
 
-    if ( kind == 0 ) {
-      // column not needed
-      while ( *p != ' ' && *p != '\0' && *p != '\n' ) { p++; }
-    }
+    switch ( COLKIND[ival] ) {
 
-    else if ( kind == 2 || kind == 3 ) {
-      p0 = p ;
-      while ( *p != ' ' && *p != '\0' && *p != '\n' ) { p++; }
-      len = (int)(p - p0) ;
+    case HOSTLIB_COLKIND_NONEED:     // column not needed
+      p = skip_word_LINE(p);  
+      break;
 
-      if ( kind == 2 ) {   // FIELD
-	if ( len > MXCHAR_FIELDNAME ) {
-	  sprintf(c1err,"strlen(FIELD=%.100s) = %d exceeds bound of %d",
-		  p0, len, MXCHAR_FIELDNAME);
-	  sprintf(c2err,"Check HOSTLIB or increase MXCHAR_FIELDNAME");
-	  errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
-	}
-	memcpy(FIELD, p0, len);  FIELD[len] = '\0' ;
+    case HOSTLIB_COLKIND_FIELD:
+      p = read_string_HOSTLIB(p, FIELD, MXCHAR_FIELDNAME, 
+			      "FIELD", "MXCHAR_FIELDNAME");
+      break;
+
+    case HOSTLIB_COLKIND_NBR_LIST:
+      p = read_string_HOSTLIB(p, NBR_LIST, MXCHAR_NBR_LIST, 
+			      "NBR_LIST", "MXCHAR_NBR_LIST");
+      if ( strchr(NBR_LIST,'.') != NULL ) {
+	long long  GALID = (long long)VALUES[0];
+	sprintf(c1err,"Invalid NBR_LIST='%.100s'", NBR_LIST);
+	sprintf(c2err,"No decimals allowed; GALID=%lld", GALID);
+	errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
       }
-      else {                // NBR_LIST
-	if ( len > MXCHAR_NBR_LIST ) {
-	  sprintf(c1err,"strlen(NBR_LIST=%.100s) = %d exceeds storage array of %d",
-		  p0, len, MXCHAR_NBR_LIST);
-	  sprintf(c2err,"Check HOSTLIB or increase MXCHAR_NBR_LIST");
-	  errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
-	}
-	memcpy(NBR_LIST, p0, len);  NBR_LIST[len] = '\0' ;
+      break;
 
-	if ( memchr(NBR_LIST,'.',len) != NULL ) {
-	  long long  GALID = (long long)VALUES[0];
-	  sprintf(c1err,"Invalid NBR_LIST='%.100s'", NBR_LIST);
-	  sprintf(c2err,"No decimals allowed; GALID=%lld", GALID);
-	  errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
-	}
-      }
-    }
-
-    else {
-      // float or int (non-string) value of a stored column.
-      // strtod_fast returns exactly the same double as strtod. 
+    default:   // HOSTLIB_COLKIND_NUMBER or HOSTLIB_COLKIND_MAGOBS
       // If no number is found, VALUES stays at -9 as with sscanf.
-      char *endptr, c = *p ;
-      double dval ;
+      p = read_number_HOSTLIB(p, &VALUES[ival]);
 
-      if ( (c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.' ) {
-	dval = strtod_fast(p, &endptr);
-	if ( endptr != p ) { VALUES[ival] = dval; p = endptr; }
-	while ( *p != ' ' && *p != '\0' && *p != '\n' ) { p++; }
-      }
-      else {
-	// unusual word (nan, inf, text ...): terminate it so that strtod
-	// cannot read past the blank (e.g. a word that begins with a tab)
-	char *q = p, save ;
-	while ( *q != ' ' && *q != '\0' && *q != '\n' ) { q++; }
-	save = *q ;  *q = '\0' ;
-	dval = strtod_fast(p, &endptr);
-	if ( endptr != p ) { VALUES[ival] = dval; }
-	*q = save ;  p = q ;
-      }
-
-      if ( kind == 4 ) {
+      if ( COLKIND[ival] == HOSTLIB_COLKIND_MAGOBS ) {
 	if ( ABMAG_FORCE   > -8.0 ) {  VALUES[ival]  = ABMAG_FORCE  ; }
 	if ( ABMAG_OFFSET !=  0.0 ) {  VALUES[ival] += ABMAG_OFFSET ; } 	
       }
-      
-      // check for NaN (NaN abort is after reading entire HOSTLIB)
-      if ( VALUES[ival] != VALUES[ival] )  {   // isnan without function call
-	HOSTLIB.NERR_NAN++ ;
-	if ( HOSTLIB.NERR_NAN < 20 ) 
-	  { printf("\t ERROR: HOSTLIB %s = NaN \n", HOSTLIB.VARNAME_ALL[ival] ); }
-      }
+      check_NaN_HOSTLIB(VALUES[ival], ival);
     }
 
   } // end ival loop
 
   // extra words beyond NVAL: count them (abort below)
-  if ( NWD == NVAL ) {
-    while ( *p == ' ' ) { p++; }
-    while ( *p != '\0' && *p != '\n' ) {
-      NWD++ ;
-      while ( *p != ' ' && *p != '\0' && *p != '\n' ) { p++; }
-      while ( *p == ' ' ) { p++; }
-    }
-  }
+  if ( NWD == NVAL )  { p = skip_extra_words_HOSTLIB(p, &NWD); }
 
   // p is now at end of line; length includes the line feed as before
   NCHAR = (int)(p - tmpLine) + ( *p == '\n' ? 1 : 0 ) ;

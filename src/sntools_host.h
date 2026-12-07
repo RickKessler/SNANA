@@ -55,6 +55,13 @@
 #define HOSTLIB_MSKOPT_SELECT       (1<<15)  // 32k +HOSTSLECT option
 #define HOSTLIB_MSKOPT_ZPHOT_QGAUSS (1<<16)  // 65k write Gauss quantiles for zPHOT
 
+// define which kind of HOSTLIB column; for internal reading
+#define HOSTLIB_COLKIND_NONEED     0
+#define HOSTLIB_COLKIND_NUMBER     1
+#define HOSTLIB_COLKIND_FIELD      2
+#define HOSTLIB_COLKIND_NBR_LIST   3
+#define HOSTLIB_COLKIND_MAGOBS     4
+
 #define HOSTLIB_FLAG_USE      1   // for INPUTS.HOSTLIB_USE
 #define HOSTLIB_FLAG_REWRITE  2   // for INPUTS.HOSTLIB_USE
 

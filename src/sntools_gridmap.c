@@ -157,7 +157,9 @@ void read_GRIDMAP(FILE *fp, char *MAPNAME, char *KEY_ROW, char *KEY_STOP,
 
       for(ivar=0; ivar < NVARTOT; ivar++ ) {
 	get_PARSE_WORD(0,1+ivar,word, fnam);
-	sscanf ( word, "%le", &TMPVAL[ivar] );
+	// Apr 2026: strtod (not sscanf) for speed; keep previous value if not a number
+	{ char *endptr; double dval = strtod(word, &endptr);
+	  if ( endptr != word ) { TMPVAL[ivar] = dval; } }
 	TMPMAP2D[ivar][NROW_READ] = TMPVAL[ivar];
 
 	// check for uniform binning

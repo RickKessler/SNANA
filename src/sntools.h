@@ -812,6 +812,9 @@ void splitString(char *string, char *sep, char *callFun, int MXsplit,
 
 void splitString2(char *string, char *sep, int MXsplit,
 		  int *Nsplit, char **ptrSplit) ;
+void splitString3(char *string, char sep, int MXsplit,
+		  int *Nsplit, char **ptrWord, int *lenWord);
+double strtod_fast(const char *str, char **endptr);
 
 void splitString_protect(char *string, char *sep, char *protect, char *callFun, int MXsplit,
                          int *Nsplit, char **ptrSplit ) ;

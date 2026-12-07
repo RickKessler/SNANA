@@ -24541,6 +24541,8 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
         call with unix gzip. This fix clobbers existing .gz file, while the previous
         unix system call would silently NOT override the new file.
 
+      + speed up INIT_HOSTLIB by almost x3 using Claude to update 
+        reading of HOSTLIB, mainly how strings are converted to float.
 
 END:
 

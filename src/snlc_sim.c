@@ -19754,8 +19754,9 @@ void  SIMLIB_readNextCadence_TEXT(void) {
   int  NOBS_FOUND_SPEC = 0 ; // Nov 2026: number of SPECTROGRAPH lines (#1837)
   char wd0[MXCHAR_LINE_SIMLIB], wd1[MXCHAR_LINE_SIMLIB];
   char *BAND, cline[MXCHAR_LINE_SIMLIB], *pos ;
-  char WDLIST[MXWDLIST_SIMLIB][MXCHAR_LINE_SIMLIB];
+  // Apr 2026: ptrWDLIST points inside cline (splitString3); no WDLIST buffers
   char *ptrWDLIST[MXWDLIST_SIMLIB];
+  char  EMPTYSTRING[] = "" ;
   char *FIELD_LIST = SIMLIB_HEADER.FIELD; // plus-separated list of fields
   char field[40];                         // field per epoch
   char sepKey[] = " ";
@@ -19769,7 +19770,7 @@ void  SIMLIB_readNextCadence_TEXT(void) {
   for(i=0; i < MXFIELD_OVP; i++ ) 
     { ZPTSUM_BY_FIELD[i] = ZPTAVG_BY_FIELD[i] = 0.0;  NOBS_BY_FIELD[i]=0; }
   for(iwd=0; iwd < MXWDLIST_SIMLIB; iwd++ ) 
-    { ptrWDLIST[iwd] = WDLIST[iwd]; }
+    { ptrWDLIST[iwd] = EMPTYSTRING; }
 
   
  START:
@@ -19811,12 +19812,19 @@ void  SIMLIB_readNextCadence_TEXT(void) {
       if ( commentchar(cline) ) { continue; }
       remove_comment(cline);    // Sep 2026 remove end-of-line comments to track wd count
 
-      // note that splitString2 is fast, but destroys cline
-      splitString2(cline, sepKey, MXWDLIST_SIMLIB, &NWD, ptrWDLIST);
-      if (NWD==0) { WDLIST[0][0] = 0 ; } // avoid stupid valgrind error if cline is blank
+      // Apr 2026: splitString3 locates words in place (no copy, no buffers);
+      // it destroys cline. Words beyond NWD point to an empty string.
+      splitString3(cline, sepKey[0], MXWDLIST_SIMLIB, &NWD, ptrWDLIST, NULL);
+
+      if ( NWD > MXWDLIST_SIMLIB ) {  // same abort as splitString2
+	sprintf(c1err, "Nsplit = %d  exceeds bound MXsplit=%d", NWD, MXWDLIST_SIMLIB );
+	sprintf(c2err, "SIMLIB line begins with '%.100s'", ptrWDLIST[0] );
+	errmsg(SEV_FATAL, 0, fnam, c1err, c2err) ; 
+      }
+      for(iwd=NWD; iwd < MXWDLIST_SIMLIB; iwd++ ) { ptrWDLIST[iwd] = EMPTYSTRING; }
       
       // check end of file, or end of simlib keywork -> rewind
-      FOUND_ENDKEY = ( strcmp(WDLIST[0],"END_OF_SIMLIB:") == 0 );
+      FOUND_ENDKEY = ( strcmp(ptrWDLIST[0],"END_OF_SIMLIB:") == 0 );
     }
 
     if ( FOUND_EOF || FOUND_ENDKEY ) {
@@ -19838,14 +19846,14 @@ void  SIMLIB_readNextCadence_TEXT(void) {
       continue ;
     }  // end REWIND
 
-    ISKEY_S        = ( strcmp(WDLIST[0], "S:") == 0 ) ;
-    ISKEY_TEMPLATE = ( strstr(WDLIST[0], "TEMPLATE_") != NULL ) ;
+    ISKEY_S        = ( strcmp(ptrWDLIST[0], "S:") == 0 ) ;
+    ISKEY_TEMPLATE = ( strstr(ptrWDLIST[0], "TEMPLATE_") != NULL ) ;
 
     for(iwd=0; iwd < NWD; iwd++ ) {
 
       wd0[0] = wd1[0] = 0;
-      sprintf(wd0,"%s", WDLIST[iwd] );
-      if ( NWD > iwd+1 ) { sprintf(wd1,"%s", WDLIST[iwd+1] ); } 
+      sprintf(wd0,"%s", ptrWDLIST[iwd] );
+      if ( NWD > iwd+1 ) { sprintf(wd1,"%s", ptrWDLIST[iwd+1] ); } 
 
       if ( strcmp(wd0,"LIBID:") == 0 ) {
 	sscanf(wd1, "%d", &ID ); 
@@ -19974,7 +19982,7 @@ void  SIMLIB_readNextCadence_TEXT(void) {
 	if ( NWD_LAST >= 0 && NWD != NWD_LAST ) {
 	  print_preAbort_banner(fnam);
 	  for(iwd=0; iwd < NWD; iwd++ ) 
-	    { printf("\t cline WD[%d] = '%s' \n", iwd, WDLIST[iwd] ); }
+	    { printf("\t cline WD[%d] = '%s' \n", iwd, ptrWDLIST[iwd] ); }
 	  sprintf(c1err,"NWD=%d after 'S:' key but NWD_LAST=%d", NWD, NWD_LAST);
 	  sprintf(c2err,"LIBID=%d  \n", SIMLIB_HEADER.LIBID);
 	  errmsg(SEV_FATAL, 0, fnam, c1err, c2err ) ; 	      	  
@@ -19983,7 +19991,7 @@ void  SIMLIB_readNextCadence_TEXT(void) {
 	// xxxxxxxx 
 
 	//read MJD into scalar to see if it is within GENRANGE_MJD
-	IWD++; MJD = strtod(WDLIST[IWD], NULL);   // Apr 2026: strtod (not sscanf) for speed
+	IWD++; MJD = strtod(ptrWDLIST[IWD], NULL);   // Apr 2026: strtod (not sscanf) for speed
 	MJD += INPUTS.SIMLIB_MJD_SHIFT;  // Feb 20 2026
 
 	KEEP_MJD =  keep_SIMLIB_MJD(MJD); // return bool
@@ -19997,7 +20005,7 @@ void  SIMLIB_readNextCadence_TEXT(void) {
 	  // Apr 2026: pass word directly (parse_SIMLIB_IDEXPT copies it,
 	  // so no need for sscanf into a temp string)
 	  IWD++;
-	  parse_SIMLIB_IDEXPT(WDLIST[IWD], 
+	  parse_SIMLIB_IDEXPT(ptrWDLIST[IWD], 
 			      &SIMLIB_OBS_RAW.IDEXPT[ISTORE],
 			      &SIMLIB_OBS_RAW.NEXPOSE[ISTORE],
 			      &SIMLIB_OBS_RAW.DETNUM[ISTORE], 
@@ -20006,34 +20014,34 @@ void  SIMLIB_readNextCadence_TEXT(void) {
 			      );
 	 
 	  IWD++; // Apr 2026: bounded copy instead of sscanf
-	  strncpy(SIMLIB_OBS_RAW.BAND[ISTORE], WDLIST[IWD], 
+	  strncpy(SIMLIB_OBS_RAW.BAND[ISTORE], ptrWDLIST[IWD], 
 		  sizeof(SIMLIB_OBS_RAW.BAND[ISTORE]) - 1 );
 	  SIMLIB_OBS_RAW.BAND[ISTORE][sizeof(SIMLIB_OBS_RAW.BAND[ISTORE])-1] = 0;
-	  IWD++; SIMLIB_OBS_RAW.CCDGAIN[ISTORE] = strtod(WDLIST[IWD], NULL);
-	  IWD++; SIMLIB_OBS_RAW.READNOISE[ISTORE] = strtod(WDLIST[IWD], NULL);
-	  IWD++; SIMLIB_OBS_RAW.SKYSIG[ISTORE] = strtod(WDLIST[IWD], NULL);
+	  IWD++; SIMLIB_OBS_RAW.CCDGAIN[ISTORE] = strtod(ptrWDLIST[IWD], NULL);
+	  IWD++; SIMLIB_OBS_RAW.READNOISE[ISTORE] = strtod(ptrWDLIST[IWD], NULL);
+	  IWD++; SIMLIB_OBS_RAW.SKYSIG[ISTORE] = strtod(ptrWDLIST[IWD], NULL);
 	  
 	  if ( SIMLIB_GLOBAL_HEADER.NEA_PSF_UNIT ) 
-	    { IWD++; SIMLIB_OBS_RAW.NEA[ISTORE] = strtod(WDLIST[IWD], NULL); }
+	    { IWD++; SIMLIB_OBS_RAW.NEA[ISTORE] = strtod(ptrWDLIST[IWD], NULL); }
 	  else {
-	    IWD++; SIMLIB_OBS_RAW.PSFSIG1[ISTORE] = strtod(WDLIST[IWD], NULL);
-	    IWD++; SIMLIB_OBS_RAW.PSFSIG2[ISTORE] = strtod(WDLIST[IWD], NULL);
-	    IWD++; SIMLIB_OBS_RAW.PSFRATIO[ISTORE] = strtod(WDLIST[IWD], NULL);
+	    IWD++; SIMLIB_OBS_RAW.PSFSIG1[ISTORE] = strtod(ptrWDLIST[IWD], NULL);
+	    IWD++; SIMLIB_OBS_RAW.PSFSIG2[ISTORE] = strtod(ptrWDLIST[IWD], NULL);
+	    IWD++; SIMLIB_OBS_RAW.PSFRATIO[ISTORE] = strtod(ptrWDLIST[IWD], NULL);
 	    
 	    // if NEA is here, but user forgets "PSF_UNIT: NEA_PIXEL" in header,
 	    // this trap will hopefully abort.
 	    checkval_D("PSF1(readNextCadence)", 1, 
 		       &SIMLIB_OBS_RAW.PSFSIG1[ISTORE], 0.0, 30.0, fnam ) ;
 	  }
-	  IWD++; ZPT = strtod(WDLIST[IWD], NULL);
+	  IWD++; ZPT = strtod(ptrWDLIST[IWD], NULL);
 	  checkval_D("ZPT(readNextCadence)", 1, &ZPT, 5.0, 50.0, fnam ) ;
 	  SIMLIB_OBS_RAW.ZPTADU[ISTORE] = ZPT;
 	  
 	  // Oct 1 2026 update ZPT-sum by FIELD to determine field with max depth
 	  ZPTSUM_BY_FIELD[NFIELD-1] = ZPT;     	  NOBS_BY_FIELD[NFIELD-1]++ ;
 
-	  IWD++; SIMLIB_OBS_RAW.ZPTERR[ISTORE] = strtod(WDLIST[IWD], NULL);  
-	  IWD++; SIMLIB_OBS_RAW.MAG[ISTORE] = strtod(WDLIST[IWD], NULL);
+	  IWD++; SIMLIB_OBS_RAW.ZPTERR[ISTORE] = strtod(ptrWDLIST[IWD], NULL);  
+	  IWD++; SIMLIB_OBS_RAW.MAG[ISTORE] = strtod(ptrWDLIST[IWD], NULL);
 	  
 	  // - - - - - done reading columns - - - - -
 
@@ -20086,8 +20094,8 @@ void  SIMLIB_readNextCadence_TEXT(void) {
 	}
 
 	if ( KEEP_MJD &&  ISTORE < MXOBS_SIMLIB ) {
-	  sscanf(WDLIST[iwd+1], "%le", &MJD );
-	  sscanf(WDLIST[iwd+2], "%le", &TEXPOSE_S );
+	  sscanf(ptrWDLIST[iwd+1], "%le", &MJD );
+	  sscanf(ptrWDLIST[iwd+2], "%le", &TEXPOSE_S );
 
 	  // increment sparse list so that SPECTROGRAPH entries
 	  // can be found later (in SIMLIB_addCadence_SPECTROGRAPH)

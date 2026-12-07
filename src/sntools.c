@@ -8,6 +8,7 @@
 
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <float.h>   // LDBL_MANT_DIG for strtod_fast
 
 #include <gsl/gsl_sf_gamma.h>
 #include <gsl/gsl_sort.h>
@@ -6731,6 +6732,187 @@ void splitString2(char *string, char *sep, int MXsplit,
   return ;
 
 }  // end of splitString2
+
+
+// ======================================================================
+void splitString3(char *string, char sep, int MXsplit,
+		  int *Nsplit, char **ptrWord, int *lenWord) {
+
+  // Created Apr 2026
+  // Fast in-place split: no copy of words and no preallocated buffers
+  // (unlike splitString2, which copies each word with sprintf).
+  //
+  // Inputs:
+  //    *string  : string to split ; MODIFIED: a '\0' is written after each
+  //               word, so each word is a regular C-string (strtod, atoi, ...).
+  //    sep      : single-char separator (e.g., ' ' or ',' or '+') ; 
+  //               consecutive separators are skipped (as with strtok_r).
+  //    MXsplit  : size of ptrWord[] (and lenWord[] if not NULL)
+  //
+  // Output:
+  //   *Nsplit    : total number of words, including words beyond MXsplit
+  //   **ptrWord  : pointers to start of each word, inside 'string'.
+  //                Valid only while 'string' is alive and unchanged.
+  //                Only the first MXsplit words are stored.
+  //   *lenWord   : length of each word, or NULL if not needed.
+  //
+  // No abort if Nsplit > MXsplit; caller decides what to do.
+  // ---------------
+
+  int   N = 0 ;
+  char *p = string, *p0 ;
+
+  // ------------ BEGIN ---------------
+
+  while ( *p != '\0' ) {
+    while ( *p == sep ) { p++; }
+    if ( *p == '\0' ) { break; }
+
+    p0 = p ;
+    while ( *p != sep && *p != '\0' ) { p++; }
+
+    if ( N < MXsplit ) { 
+      ptrWord[N] = p0 ; 
+      if ( lenWord != NULL ) { lenWord[N] = (int)(p - p0); }
+    }
+
+    if ( *p != '\0' ) { *p = '\0'; p++; }  // terminate word
+    N++ ;
+  }
+
+  *Nsplit = N ;
+
+  return ;
+
+}  // end of splitString3
+
+
+// ======================================================================
+// Extended-precision path (D1) only where long double is x87 80-bit with 
+// 64-bit precision by default (Linux on x86); otherwise use strtod fallback.
+#if ( defined(__x86_64__) || defined(__i386__) ) && defined(__linux__) && ( LDBL_MANT_DIG == 64 )
+#define STRTOD_FAST_LD 1
+#endif
+
+double strtod_fast(const char *str, char **endptr) {
+
+  // Created Apr 2026
+  // Drop-in replacement for strtod(str,endptr) that is much faster for 
+  // typical decimal strings, and returns the identical double.
+  //
+  // Fast path (Clinger): if the decimal mantissa is an integer M <= 2^53 
+  // and the power of 10 satisfies |k| <= 22, then M*10^k (or M/10^-k) is 
+  // exact in both operands and has a single rounding step, so the result 
+  // is correctly rounded, bit-for-bit the same as strtod
+  // (requires SSE2 double arithmetic and default rounding mode).
+  //
+  // Extended path (up to 19 digits): M < 2^64 and 10^k (k <= 27) are exact 
+  // in a 64-bit significand (long double), so M*10^k or M/10^-k has one 
+  // rounding to long double, and then one rounding to double. This double
+  // rounding can differ from strtod only if the long double result is 
+  // within 1 ulp(long double) of a halfway point between two doubles;
+  // these cases (11 low bits = 0x3FF, 0x400, 0x401; ~0.15% of random 
+  // inputs) are passed to strtod. Result is bit-identical to strtod.
+  //
+  // Anything else (more than 19 digits, larger mantissa or exponent, 
+  // nan, inf, hex, no digits ...) is passed to strtod.
+  // ---------------
+
+  static const double P10[23] = { 
+    1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11,
+    1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22 } ;
+  const unsigned long long MXMANT = 9007199254740992ULL ; // 2^53
+
+  const char *p = str ;
+  bool  neg = false ;
+  unsigned long long mant = 0 ;
+  int   ndig = 0, nfrac = 0, exp10 = 0, ndig_total = 0 ;
+  double val ;
+
+  // ------------ BEGIN ---------------
+
+  while ( *p==' ' || (*p >= '\t' && *p <= '\r') ) { p++; }  // as strtod
+
+  if ( *p == '-' ) { neg = true; p++; }  else if ( *p == '+' ) { p++; }
+
+  if ( p[0] == '0' && (p[1] == 'x' || p[1] == 'X') ) { goto SLOW ; } // hex float
+
+  // integer part
+  while ( *p >= '0' && *p <= '9' ) {
+    ndig_total++ ;
+    if ( mant > 0 || *p != '0' ) { ndig++ ; }
+    mant = mant*10 + (unsigned)(*p - '0') ;
+    if ( ndig > 19 ) { goto SLOW ; }
+    p++ ;
+  }
+
+  // fractional part
+  if ( *p == '.' ) {
+    p++ ;
+    while ( *p >= '0' && *p <= '9' ) {
+      ndig_total++ ;
+      if ( mant > 0 || *p != '0' ) { ndig++ ; }
+      mant = mant*10 + (unsigned)(*p - '0') ;
+      nfrac++ ;
+      if ( ndig > 19 ) { goto SLOW ; }
+      p++ ;
+    }
+  }
+
+  if ( ndig_total == 0 ) { goto SLOW ; }  // no digits: nan, inf, hex, junk
+
+  // optional exponent; consume only if 'e' is followed by [sign]digit
+  if ( *p == 'e' || *p == 'E' ) {
+    const char *q = p + 1 ;
+    bool eneg = false ;
+    int  eval = 0, ned = 0 ;
+    if ( *q == '-' ) { eneg = true; q++; }  else if ( *q == '+' ) { q++; }
+    while ( *q >= '0' && *q <= '9' ) {
+      if ( eval < 10000 ) { eval = eval*10 + (*q - '0'); }
+      ned++ ; q++ ;
+    }
+    if ( ned > 0 ) { 
+      exp10 = eneg ? -eval : eval ;  
+      p = q ;
+    }
+  }
+
+  exp10 -= nfrac ;
+
+#ifdef STRTOD_FAST_LD
+  if ( mant > MXMANT && exp10 >= -27 && exp10 <= 27 ) {
+    static const long double P10L[28] = { 
+      1e0L, 1e1L, 1e2L, 1e3L, 1e4L, 1e5L, 1e6L, 1e7L, 1e8L, 1e9L, 1e10L, 
+      1e11L, 1e12L, 1e13L, 1e14L, 1e15L, 1e16L, 1e17L, 1e18L, 1e19L, 1e20L,
+      1e21L, 1e22L, 1e23L, 1e24L, 1e25L, 1e26L, 1e27L } ;
+    volatile long double rld = (long double)mant ;
+    unsigned long long bits ;
+    if ( exp10 < 0 )  { rld = rld / P10L[-exp10]; }
+    else              { rld = rld * P10L[exp10]; }
+    memcpy(&bits, (const void*)&rld, sizeof(bits));   // 64-bit significand
+    bits &= 0x7FFULL ;                                 // bits below double
+    if ( bits < 0x3FFULL || bits > 0x401ULL ) {
+      val = (double)rld ;
+      if ( endptr != NULL ) { *endptr = (char*)p ; }
+      return ( neg ? -val : val ) ;
+    }
+    goto SLOW ;
+  }
+#endif
+
+  if ( mant > MXMANT || exp10 < -22 || exp10 > 22 ) { goto SLOW ; }
+
+  val = (double)mant ;
+  if ( exp10 < 0 )  { val /= P10[-exp10]; }
+  else              { val *= P10[exp10]; }
+
+  if ( endptr != NULL ) { *endptr = (char*)p ; }
+  return ( neg ? -val : val ) ;
+
+ SLOW:
+  return strtod(str, endptr) ;
+
+}  // end of strtod_fast
 
 
 // ======================================================================                                                            

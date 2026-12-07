@@ -3443,12 +3443,21 @@ void read_galRow_HOSTLIB(FILE *fp, int NVAL, double *VALUES,
   double ABMAG_OFFSET = INPUTS.HOSTLIB_ABMAG_OFFSET;
 
   int len_suffix_magobs = strlen(HOSTLIB_SUFFIX_MAGOBS);
-  int len_varName;
   
+  // Apr 2026: per-column flag (is [band]_obs mag column) computed once
+  // per HOSTLIB read instead of strlen+strstr for every column of every row.
+  static bool ISMAGOBS_COL[MXVAR_HOSTLIB];
+
+  // Apr 2026: per-column flag to convert string -> double only for columns
+  // that are stored (HOSTLIB.IVAR_ALL), plus column 0 (GALID; passCuts uses XVAL[0]).
+  static bool NEEDCOL[MXVAR_HOSTLIB];
+
   int MXWD = NVAL;
   int ival_FIELD, ival_NBR_LIST, ival, NWD=0, len, NCHAR ;
-  char sepKey[] = " " ;
-  char tmpWORD[200], tmpLine[MXCHAR_LINE_HOSTLIB], *pos, *varName ;
+  char tmpLine[MXCHAR_LINE_HOSTLIB], *pos, *varName ;
+  // Apr 2026: words are located in place by splitString3 (no copy)
+  char *WDPTR[MXVAR_HOSTLIB] ;
+  int   WDLEN[MXVAR_HOSTLIB] ;
   char fnam[] = "read_galRow_HOSTLIB" ;  (void)fnam;
   
   // ---------------- BEGIN -----------------
@@ -3468,8 +3477,16 @@ void read_galRow_HOSTLIB(FILE *fp, int NVAL, double *VALUES,
   // remove line feed
   if ( (pos=strchr(tmpLine,'\n') ) != NULL )  { *pos = '\0' ; }
 
-  // split string into words
-  splitString2(tmpLine, sepKey, MXWD, &NWD, TMPWORD_HOSTLIB);
+  // Apr 2026: split into words in place (replaces splitString2 + copy of 
+  // every word); tmpLine is modified.
+  splitString3(tmpLine, ' ', MXWD, &NWD, WDPTR, WDLEN);
+
+  // same abort as splitString2 for too many words
+  if ( NWD > MXWD ) {
+    sprintf(c1err, "Nsplit = %d  exceeds bound MXsplit=%d", NWD, MXWD );
+    sprintf(c2err, "HOSTLIB row has more words than VARNAMES columns");
+    errmsg(SEV_FATAL, 0, fnam, c1err, c2err) ; 
+  }
 
   // abort if too few columns, but allow extra columns
   // (e..g, comment or catenated files with extra columns)
@@ -3477,10 +3494,25 @@ void read_galRow_HOSTLIB(FILE *fp, int NVAL, double *VALUES,
     print_preAbort_banner(fnam);
     printf("\t NGAL_READ = %d \n",  HOSTLIB.NGAL_READ );
     printf("\t LINE = '%s %s %s  ... ' \n", 
-	   TMPWORD_HOSTLIB[0], TMPWORD_HOSTLIB[1], TMPWORD_HOSTLIB[2] );
+	   (NWD>0 ? WDPTR[0] : ""), (NWD>1 ? WDPTR[1] : ""), (NWD>2 ? WDPTR[2] : "") );
     sprintf(c1err,"Found %d words after GAL key", NWD);
     sprintf(c2err,"but expected %d words.", NVAL );
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
+  }
+
+  // first row of this read (NGAL_READ is incremented before this call):
+  // set ISMAGOBS_COL
+  if ( HOSTLIB.NGAL_READ <= 1 ) {
+    for(ival=0; ival < NVAL; ival++ ) { NEEDCOL[ival] = false; }
+    NEEDCOL[0] = true ;
+    for(int ivar_STORE=0; ivar_STORE < HOSTLIB.NVAR_STORE; ivar_STORE++ ) 
+      { NEEDCOL[HOSTLIB.IVAR_ALL[ivar_STORE]] = true; }
+
+    for(ival=0; ival < NVAL; ival++ ) {
+      varName = HOSTLIB.VARNAME_ALL[ival] ;
+      ISMAGOBS_COL[ival] = ( strstr(varName,HOSTLIB_SUFFIX_MAGOBS) != NULL  &&
+			     (int)strlen(varName) == len_suffix_magobs+1 ) ;
+    }
   }
 
   sprintf(FIELD,"NULL"); ival_FIELD = -9;
@@ -3494,30 +3526,27 @@ void read_galRow_HOSTLIB(FILE *fp, int NVAL, double *VALUES,
   for(ival=0; ival < NVAL; ival++ ) {
     VALUES[ival] = -9.0 ; 
     varName      = HOSTLIB.VARNAME_ALL[ival] ;
-    len_varName  = strlen(varName);
       
     if ( ival == ival_FIELD )  { 
-      sprintf(tmpWORD, "%s", TMPWORD_HOSTLIB[ival] );
-      len = strlen(tmpWORD);
+      len = WDLEN[ival];
       if ( len > MXCHAR_FIELDNAME ) {
 	sprintf(c1err,"strlen(FIELD=%.100s) = %d exceeds bound of %d",
-		tmpWORD, len, MXCHAR_FIELDNAME);
+		WDPTR[ival], len, MXCHAR_FIELDNAME);
 	sprintf(c2err,"Check HOSTLIB or increase MXCHAR_FIELDNAME");
 	errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
       }
-      sscanf(tmpWORD, "%s", FIELD ); 
+      memcpy(FIELD, WDPTR[ival], len);  FIELD[len] = '\0' ;
     }
 
     else if ( ival == ival_NBR_LIST )  { 
-      sprintf(tmpWORD, "%s", TMPWORD_HOSTLIB[ival] );
-      len = strlen(tmpWORD);
+      len = WDLEN[ival];
       if ( len > MXCHAR_NBR_LIST ) {
-	sprintf(c1err,"strlen(NBR_LIST=%s) = %d exceeds storage array of %d",
-		tmpWORD, len, MXCHAR_NBR_LIST);
+	sprintf(c1err,"strlen(NBR_LIST=%.100s) = %d exceeds storage array of %d",
+		WDPTR[ival], len, MXCHAR_NBR_LIST);
 	sprintf(c2err,"Check HOSTLIB or increase MXCHAR_NBR_LIST");
 	errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
       }
-      sscanf(tmpWORD, "%s", NBR_LIST ); 
+      memcpy(NBR_LIST, WDPTR[ival], len);  NBR_LIST[len] = '\0' ;
 
       if ( strstr(NBR_LIST,".") != NULL ) {
 	long long  GALID = (long long)VALUES[0];
@@ -3528,13 +3557,16 @@ void read_galRow_HOSTLIB(FILE *fp, int NVAL, double *VALUES,
       }
     }
 
-    else {
-      // float or int (non-string) value
-      sscanf(TMPWORD_HOSTLIB[ival], "%le", &VALUES[ival] ); 
+    else if ( NEEDCOL[ival] ) {
+      // float or int (non-string) value; skip columns that are not stored
+      // (VALUES stays at -9; NaN check below applies only to stored columns)
+      // Apr 2026: strtod (not sscanf) for speed. 
+      // If no number is found, VALUES stays at -9 as with sscanf.
+      char *endptr ;
+      double dval = strtod_fast(WDPTR[ival], &endptr);  // exact same value as strtod
+      if ( endptr != WDPTR[ival] ) { VALUES[ival] = dval; }
 
-      bool MATCH_STRMAG = ( strstr(varName,HOSTLIB_SUFFIX_MAGOBS) != NULL );
-      bool MATCH_STRLEN = ( len_varName == len_suffix_magobs+1 ) ;
-      if ( MATCH_STRMAG && MATCH_STRLEN ) {
+      if ( ISMAGOBS_COL[ival] ) {
 	if ( ABMAG_FORCE   > -8.0 ) {  VALUES[ival]  = ABMAG_FORCE  ; }
 	if ( ABMAG_OFFSET !=  0.0 ) {  VALUES[ival] += ABMAG_OFFSET ; } 	
       }
@@ -5886,7 +5918,10 @@ double get_ZTRUE_HOSTLIB(int igal) {
     sprintf(c2err,"until HOSTLIB is redshift-sorted.");
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
   }
-  ivar  = IVAR_HOSTLIB_STORE(HOSTLIB_VARNAME_ZTRUE,1,fnam);
+  // Apr 2026: use pre-set index instead of string-compare lookup per galaxy
+  // (callgrind: IVAR_HOSTLIB_STORE was 16% of INIT_HOSTLIB)
+  ivar  = HOSTLIB.IVAR_ZTRUE ;
+  if ( ivar < 0 )  { ivar = IVAR_HOSTLIB_STORE(HOSTLIB_VARNAME_ZTRUE,1,fnam); }
   ZTRUE = HOSTLIB.VALUE_ZSORTED[ivar][igal] ;
   return ZTRUE ;
 }
@@ -5927,7 +5962,9 @@ long long get_GALID_HOSTLIB(int igal) {
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
   }
 
-  ivar  = IVAR_HOSTLIB_STORE(HOSTLIB_VARNAME_GALID,1,fnam) ;
+  // Apr 2026: use pre-set index (see get_ZTRUE_HOSTLIB)
+  ivar  = HOSTLIB.IVAR_GALID ;
+  if ( ivar < 0 )  { ivar = IVAR_HOSTLIB_STORE(HOSTLIB_VARNAME_GALID,1,fnam); }
   dval  = HOSTLIB.VALUE_ZSORTED[ivar][igal] ;
   GALID = (long long)dval ;
 

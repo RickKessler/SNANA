@@ -464,8 +464,9 @@ double GALextinct(double RV, double AV, double WAVE, int OPT, double *PARLIST, c
   double y2, y3, y4, y5, y6, y7, y8 ;
 
 
+  static char fnam_local[] = "GALextinct";
   char fnam[60];
-  concat_callfun_plus_fnam(callFun, "GALextinct", fnam);  (void)fnam;
+  (void)fnam;
 
   // ------------------- BEGIN --------------
 
@@ -491,6 +492,7 @@ double GALextinct(double RV, double AV, double WAVE, int OPT, double *PARLIST, c
           sprintf(c1err,"Found suspicious inputs: PARLIST[0]=%.1f and PARLIST[1]=%.1f",
                   PARLIST[0], PARLIST[1]);
           sprintf(c2err,"Goobar (2008) requires two values in PARLIST_MWCOLORLAW: P,A.");
+          concat_callfun_plus_fnam(callFun, fnam_local, fnam);
           errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
       }
       // check parameter ranges
@@ -498,11 +500,13 @@ double GALextinct(double RV, double AV, double WAVE, int OPT, double *PARLIST, c
           sprintf(c1err,"Read invalid P=%.1f from PARLIST_MWCOLORLAW!", P);
           sprintf(c2err,"Goobar (2008) only recommended for %.1f<=P<=%.1f.",
                   PMIN_GOOB08, PMAX_GOOB08);
+          concat_callfun_plus_fnam(callFun, fnam_local, fnam);
           errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
       }
       if ( A > 1.0 || A <= 0.0 ){
           sprintf(c1err,"Read invalid A=%.1f from PARLIST_MWCOLORLAW!", A);
           sprintf(c2err,"Goobar (2008) only valid for 0.0<A<=1.0.");
+          concat_callfun_plus_fnam(callFun, fnam_local, fnam);
           errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
       }
       // check wavelength range
@@ -510,6 +514,7 @@ double GALextinct(double RV, double AV, double WAVE, int OPT, double *PARLIST, c
           sprintf(c1err,"WAVE=%.1f out of range for Goobar (2008)", WAVE);
           sprintf(c2err,"Recommended limits are %.1f<=WAVE<=%.1f.", 
                   WAVEMIN_GOOB08, WAVEMAX_GOOB08);
+          concat_callfun_plus_fnam(callFun, fnam_local, fnam);
           errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
       }
 
@@ -530,6 +535,7 @@ double GALextinct(double RV, double AV, double WAVE, int OPT, double *PARLIST, c
           sprintf(c1err,"Found suspicious inputs: PARLIST[0]=%.1f and PARLIST[1]=%.1f",
                   PARLIST[0], PARLIST[1]);
           sprintf(c2err,"Gordon et al. (2016) requires two values in PARLIST_MWCOLORLAW: RVA,FA.");
+          concat_callfun_plus_fnam(callFun, fnam_local, fnam);
           errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
       }
       // check parameter ranges
@@ -537,11 +543,13 @@ double GALextinct(double RV, double AV, double WAVE, int OPT, double *PARLIST, c
           sprintf(c1err,"Read invalid RVA=%.1f from PARLIST_MWCOLORLAW!", RVA);
           sprintf(c2err,"Gordon et al. (2016) only valid for %.1f<=RVA<=%.1f.",
                   RVMIN_FITZ99, RVMAX_FITZ99);
+          concat_callfun_plus_fnam(callFun, fnam_local, fnam);
           errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
       }
       if ( FA > 1.0 || FA < 0.0 ){
           sprintf(c1err,"Read invalid FA=%.1f from PARLIST_MWCOLORLAW!", FA);
           sprintf(c2err,"Gordon et al. (2016) only valid for 0.0<=FA<=1.0.");
+          concat_callfun_plus_fnam(callFun, fnam_local, fnam);
           errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
       }
 
@@ -564,6 +572,7 @@ double GALextinct(double RV, double AV, double WAVE, int OPT, double *PARLIST, c
       sprintf(c1err,"Found suspicious inputs: PARLIST[0]=%.1f, PARLIST[1]=%.1f, PARLIST[2]=%.1f, PARLIST[3]=%.1f.",
               PARLIST[0], PARLIST[1], PARLIST[2], PARLIST[3]);
       sprintf(c2err,"Sommovigo et al. (2026) requires four values in PARLIST_MWCOLORLAW: B0,B1,B2,B3.");
+      concat_callfun_plus_fnam(callFun, fnam_local, fnam);
       errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
     }
     XT = GALextinct_Somm26(AV, WAVE, PARLIST[0], PARLIST[1], PARLIST[2], PARLIST[3], callFun);
@@ -657,6 +666,7 @@ double GALextinct(double RV, double AV, double WAVE, int OPT, double *PARLIST, c
 	      WAVE );
       sprintf(c2err,"Avoid NIR (>%.1f), or update Fitz99 in NIR",
 	      WAVEMAX_FITZ99 );
+      concat_callfun_plus_fnam(callFun, fnam_local, fnam);
       errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
     }
 
@@ -704,13 +714,15 @@ Returns :
     XT = magnitudes of extinction
 ***/
 
+  static char fnam_local[] = "GALextinct_Fitz99_exact";
   char fnam[60];
-  concat_callfun_plus_fnam(callFun, "GALextinct_Fitz99_exact", fnam);  (void)fnam;
+  (void)fnam;
 
   //Check RV=2.74 for Gordon et al. (2003)
   if ( OPT == OPT_MWCOLORLAW_GORD03 && RV != 2.74 ) {
     sprintf(c1err,"Requested OPT=%d and RV=%.2f", OPT, RV);
     sprintf(c2err,"Gordon et al. 2003 only valid for RV=2.74");
+    concat_callfun_plus_fnam(callFun, fnam_local, fnam);
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
   }
   //Check wavelengths in valid range
@@ -718,6 +730,7 @@ Returns :
     sprintf(c1err,"Requested WAVE=%.3f Angstroms", WAVE);
     sprintf(c2err,"F99-like curves only valid in [%.1f, %.1f]A",
 	    WAVEMIN_FITZ99_EXACT, WAVEMAX_FITZ99_EXACT);
+    concat_callfun_plus_fnam(callFun, fnam_local, fnam);
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
   }
   
@@ -758,6 +771,7 @@ Returns :
   } else {
     sprintf(c1err,"Requested OPT=%d", OPT);
     sprintf(c2err,"Only 99, 203, 204 are implemented!");
+    concat_callfun_plus_fnam(callFun, fnam_local, fnam);
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
   }
 

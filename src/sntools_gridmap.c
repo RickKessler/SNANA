@@ -525,8 +525,8 @@ int interp_GRIDMAP(GRIDMAP_DEF *gridmap, double *data, char *callFun, double *in
   bool outside_bound, too_lo, too_hi ;
   char cval[20];
 
+  static char fnam_local[] = "interp_GRIDMAP";
   char fnam[80];
-  concat_callfun_plus_fnam(callFun, "interp_GRIDMAP", fnam);
 
   // ---------- BEGIN ------------
 
@@ -653,6 +653,7 @@ int interp_GRIDMAP(GRIDMAP_DEF *gridmap, double *data, char *callFun, double *in
 	TMPMAX  = gridmap->VALMAX[ivar] ;
 	char *VARNAME = gridmap->VARNAMES[ivar];
 
+	concat_callfun_plus_fnam(callFun, fnam_local, fnam);
 	print_preAbort_banner(fnam);
 	printf("\t ID=%d  NBIN=%d  cell=%d icorner=%d\n",
 	       ID, NBIN, igrid_cell[ivar], icorner);
@@ -678,6 +679,7 @@ int interp_GRIDMAP(GRIDMAP_DEF *gridmap, double *data, char *callFun, double *in
     igrid_1D     = gridmap->INVMAP[igrid_tmp] ;        
 
     if ( igrid_1D < 0 ||  igrid_1D > gridmap->NROW ) {
+      concat_callfun_plus_fnam(callFun, fnam_local, fnam);
       print_preAbort_banner(fnam);
       for ( ivar=0; ivar < NVAR; ivar++ ) 
 	{ printf("\t ivar=%d  igrid = %d \n", ivar, igrid_var[ivar]);  } 
@@ -711,6 +713,7 @@ int interp_GRIDMAP(GRIDMAP_DEF *gridmap, double *data, char *callFun, double *in
       sprintf(cval," %f", data[ivar]);
       strcat(c2err, cval);
     }
+    concat_callfun_plus_fnam(callFun, fnam_local, fnam);
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
   }
 

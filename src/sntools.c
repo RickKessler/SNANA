@@ -6603,8 +6603,8 @@ void splitString(char *string, char *sep, char *callFun, int MXsplit,
   int LEN, N;
   char *localString, *ptrtok, lastc[2] ;
 
+  static char fnam_local[] = "splitString";
   char fnam[200];
-  concat_callfun_plus_fnam(callFun, "splitString", fnam);
 
   // ------------ BEGIN ---------------
   LEN         = strlen(string);
@@ -6629,6 +6629,7 @@ void splitString(char *string, char *sep, char *callFun, int MXsplit,
   }
 
   if ( N > MXsplit ) {
+    concat_callfun_plus_fnam(callFun, fnam_local, fnam);
     sprintf(c1err, "Nsplit = %d  exceeds bound MXsplit=%d", N, MXsplit );
     sprintf(c2err, "string to split= '%s'  ; split separator= '%s' ", string, sep);
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err) ; 
@@ -8011,8 +8012,9 @@ int quickBinSearch(double VAL, int NBIN, double *VAL_LIST,
   int  NITER, ibin_min, ibin_max, ibin, ibin1, ibin2, ISTEP ;
   double    MINVAL, MAXVAL, VAL1, VAL2 ;
 
+  static char fnam_local[] = "quickBinSearch";
   char fnam[200] ;  
-  concat_callfun_plus_fnam(callFun, "quickBinSearch", fnam); // return fnam
+  // Apr 2026: fnam is built only when needed (error paths) for speed.
 
   // ------------- BEGIN --------------
 
@@ -8020,6 +8022,7 @@ int quickBinSearch(double VAL, int NBIN, double *VAL_LIST,
   MAXVAL = VAL_LIST[NBIN-1];
 
   if ( VAL < MINVAL || VAL > MAXVAL )  {
+    concat_callfun_plus_fnam(callFun, fnam_local, fnam);
     sprintf(c1err,"VAL = %le outside '%s' range",  
 	    VAL, abort_comment );
     sprintf(c2err,"defined for %le < VAL < %le", 
@@ -8061,6 +8064,7 @@ int quickBinSearch(double VAL, int NBIN, double *VAL_LIST,
 
     // abort if NITER gets larger than NBIN
     if ( NITER > NBIN ) {
+      concat_callfun_plus_fnam(callFun, fnam_local, fnam);
       print_preAbort_banner(fnam);
       printf("\t ibin1=%d     ibin2=%d  (ISTEP=%d) \n", 
 	     ibin1,  ibin2, ISTEP );
@@ -8088,6 +8092,7 @@ int quickBinSearch(double VAL, int NBIN, double *VAL_LIST,
 
   
   // if we get here, then something is really wrong.
+  concat_callfun_plus_fnam(callFun, fnam_local, fnam);
   print_preAbort_banner(fnam);
   printf("\t MINVAL=%f  MAXVAL=%f  NBIN=%d\n", MINVAL, MAXVAL, NBIN);
   sprintf(c1err,"Something is REALLY messed up:");
@@ -9708,10 +9713,11 @@ void checkArrayBound(int i, int MIN, int MAX,
   // error message. Note that *fun is the name of the calling function.
   //
 
+  static char fnam_local[] = "checkArrayBound";
   char fnam[200] ;
-  concat_callfun_plus_fnam(callFun, "checkArrayBound", fnam);
   // ------------------ BEGIN ---------------
   if ( (i >= MIN) && (i <= MAX) ) { return ; }
+  concat_callfun_plus_fnam(callFun, fnam_local, fnam);
   sprintf(c1err,"%s = %d is outside valid range %d - %d \n", varName ,i, MIN, MAX);
   sprintf(c2err,"%s", comment);
   errmsg(SEV_FATAL, 0, fnam, c1err, c2err ); 
@@ -9947,10 +9953,11 @@ void check_uniform_bins(int NBIN,double *VAL_ARRAY, char *comment_forAbort) {
 void  check_magUndefined(double mag, char *varName, char *callFun) {
 
   // Created Jun 23 2016
+  static char fnam_local[] = "check_magUndefined";
   char fnam[200] ;
-  concat_callfun_plus_fnam(callFun, "check_magUndefined", fnam);
 
   if ( mag == MAG_UNDEFINED ) {
+    concat_callfun_plus_fnam(callFun, fnam_local, fnam);
     sprintf(c1err,"Undefined %s = %f", varName, mag);
     sprintf(c2err," " );
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err );   
@@ -9968,8 +9975,8 @@ void checkval_I(char *varname, int nval, int *iptr, int imin, int imax, char *ca
   int i;
   int  ival ;
 
+  static char fnam_local[] = "checkval_I";
   char fnam[200] ;
-  concat_callfun_plus_fnam(callFun, "checkval_I", fnam);
 
   // ----------------- BEGIN -----------------
 
@@ -9977,12 +9984,14 @@ void checkval_I(char *varname, int nval, int *iptr, int imin, int imax, char *ca
     ival = iptr[i];
     
     if ( isnan( (float)ival ) ) {
+      concat_callfun_plus_fnam(callFun, fnam_local, fnam);
       sprintf(c1err,"%s(item %d) = nan", varname, i );
       sprintf(c2err,"Expected  %i < %s < %i", imin, varname, imax );
       errmsg(SEV_FATAL, 0, fnam, c1err, c2err ); 
     }
 
     if ( ival < imin || ival > imax  ) {
+      concat_callfun_plus_fnam(callFun, fnam_local, fnam);
       sprintf(c1err,"%s(item %d) = %d fails bounds-check", varname, i, ival );
       sprintf(c2err,"Expected  %d < %s < %d", imin, varname, imax );
       errmsg(SEV_FATAL, 0, fnam, c1err, c2err ); 
@@ -10009,8 +10018,8 @@ void checkval_F(char *varname, int nval, float *fptr, float fmin, float fmax, ch
   int i;
   float val ;
 
+  static char fnam_local[] = "checkval_F";
   char fnam[200] ;
-  concat_callfun_plus_fnam(callFun, "checkval_F", fnam);
 
   // ----------------- BEGIN -----------------
 
@@ -10018,12 +10027,14 @@ void checkval_F(char *varname, int nval, float *fptr, float fmin, float fmax, ch
     val = fptr[i] ;
     
     if ( isnan(val) ) {
+      concat_callfun_plus_fnam(callFun, fnam_local, fnam);
       sprintf(c1err,"%s(item %d) = nan", varname, i );
       sprintf(c2err,"Expected  %f < %s < %f", fmin, varname, fmax );
       errmsg(SEV_FATAL, 0, fnam, c1err, c2err ); 
     }
 
     if ( val < fmin || val > fmax  ) {
+      concat_callfun_plus_fnam(callFun, fnam_local, fnam);
       sprintf(c1err,"%s(item %d) = %f fails bounds-check", varname, i, val );
       sprintf(c2err,"Expected  %f < %s < %f", fmin, varname, fmax );
       errmsg(SEV_FATAL, 0, fnam, c1err, c2err ); 
@@ -10045,8 +10056,8 @@ void checkval_D(char *varname, int nval,
   int i;
   double val ;
 
+  static char fnam_local[] = "checkval_D";
   char fnam[200] ;
-  concat_callfun_plus_fnam(callFun, "checkval_D", fnam);
 
   // ----------------- BEGIN -----------------
 
@@ -10054,12 +10065,14 @@ void checkval_D(char *varname, int nval,
     val = dptr[i];
     
     if ( isnan(val) ) {
+      concat_callfun_plus_fnam(callFun, fnam_local, fnam);
       sprintf(c1err,"%s(item %d) = nan", varname, i );
       sprintf(c2err,"Expected  %f < %s < %f", dmin, varname, dmax );
       errmsg(SEV_FATAL, 0, fnam, c1err, c2err ); 
     }
 
     if ( val < dmin || val > dmax  ) {
+      concat_callfun_plus_fnam(callFun, fnam_local, fnam);
       sprintf(c1err,"%s(item %d) = %f fails bounds-check", varname, i, val );
       sprintf(c2err,"Expected  %f < %s < %f", dmin, varname, dmax );
       errmsg(SEV_FATAL, 0, fnam, c1err, c2err ); 
@@ -10989,19 +11002,21 @@ int INTFILTER ( char *cfilt ) {
   // returns absolute filter index  for string *cfilt
   // Oct 29 2019: use last char of cfilt to work with arbitrary string
 
-  int len = strlen(cfilt);
-  int ifilt, itmp;
-  char ctmp[2], cfilt1[2];
+  // Apr 2026: compare chars directly (no sprintf/strcmp) for speed
+
+  int  len = strlen(cfilt);
+  int  itmp;
+  char c1;
   //---------- BEGIN ----------------
 
-  sprintf(cfilt1, "%c", cfilt[len-1]);
-  ifilt = 0 ;
+  if ( len == 0 ) { return(0); }   // avoid reading cfilt[-1]
+
+  c1 = cfilt[len-1];
   for ( itmp=0; itmp < MXFILTINDX; itmp++ ) {
-    sprintf(ctmp,"%c", FILTERSTRING[itmp] );
-    if (strcmp(ctmp,cfilt1) == 0 ) { ifilt = itmp; return ifilt ; }
+    if ( FILTERSTRING[itmp] == c1 ) { return(itmp); }
   }
 
-  return ifilt;
+  return(0);
 } // end of INTFILTER
 
 
@@ -11086,10 +11101,11 @@ void check_malloc_pointer(void *ptr, char *varname, char *callFun) {
   // Created Aug 4 by R.Kessler after Claude nagged me about not checking 
   // malloc pointers.
 
+  static char fnam_local[] = "check_malloc_pointer";
   char fnam[200];
-  concat_callfun_plus_fnam(callFun, "check_malloc_pointer", fnam);
 
   if ( ptr == NULL ) {
+    concat_callfun_plus_fnam(callFun, fnam_local, fnam);
     sprintf(c1err,"Invalid malloc pointer for varname = '%s'", varname);
     sprintf(c2err,"Check function %s", callFun);
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
@@ -11103,10 +11119,11 @@ void check_file_pointer(FILE *fp, char *file_name, char *mode, char *callFun) {
   // Created Jul 26 by R.Kessler after Claude nagged me about not checking 
   // file pointers following some of the fopen calls.
   
+  static char fnam_local[] = "check_file_pointer";
   char fnam[200];
-  concat_callfun_plus_fnam(callFun, "check_file_pointer", fnam);
 
   if ( fp == NULL ) {
+    concat_callfun_plus_fnam(callFun, fnam_local, fnam);
     sprintf(c1err,"Unable to open file with mode = %s", mode);
     sprintf(c2err,"Check '%s'", file_name);
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 

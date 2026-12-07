@@ -5096,8 +5096,8 @@ double interp_GALMAG_HOSTLIB(int ifilt_obs, double PSFSIG, char *callFun ) {
   double GALMAG, PSFSIGmin, PSFSIGmax, PSFSIG_local ;
   double *PTRGRID_GALMAG, *PTRGRID_PSF ;
 
+  static char fnam_local[] = "interp_GALMAG_HOSTLIB";
   char fnam[200];
-  concat_callfun_plus_fnam(callFun, "interp_GALMAG_HOSTLIB", fnam);
   // ------------- BEGIN -------------
   
   NPSF = NMAGPSF_HOSTLIB ;
@@ -5112,6 +5112,7 @@ double interp_GALMAG_HOSTLIB(int ifilt_obs, double PSFSIG, char *callFun ) {
     PSFSIG_local = PSFSIGmax - 0.0001; 
     HOSTLIB.NWARN_PSFMAX++ ;
     if ( HOSTLIB.NWARN_PSFMAX < 20 ) {
+      concat_callfun_plus_fnam(callFun, fnam_local, fnam);
       printf("WARNING(%s): PSFSIG(%c)=%5.2f -> %5.2f to stay under PSFSIGmax \n",
 	     fnam, FILTERSTRING[ifilt_obs], PSFSIG, PSFSIG_local ); fflush(stdout);
     }
@@ -5955,8 +5956,8 @@ int IVAR_HOSTLIB_STORE(char *varname, int FLAG, char *callFun) {
   bool ABORTFLAG = ( FLAG & 1 ) ;
   bool CASE      = ( FLAG & 2 ) ; 
 
+  static char fnam_local[] = "IVAR_HOSTLIB_STORE";
   char fnam[200];
-  concat_callfun_plus_fnam(callFun, "IVAR_HOSTLIB_STORE", fnam);
   
   // ---------- BEGIN ----------
   
@@ -5974,6 +5975,7 @@ int IVAR_HOSTLIB_STORE(char *varname, int FLAG, char *callFun) {
 
   // if we get here, abort
   if ( ABORTFLAG ) {
+    concat_callfun_plus_fnam(callFun, fnam_local, fnam);
     sprintf(c1err,"Could not find '%s' IVAR index for STORED columns", varname);
     sprintf(c2err,"Check VARNAMES keys in HOSTLIB file.");
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 

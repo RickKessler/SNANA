@@ -19753,7 +19753,7 @@ void  SIMLIB_readNextCadence_TEXT(void) {
   int  NOBS_BY_FIELD[MXFIELD_OVP];
   int  NOBS_FOUND_SPEC = 0 ; // Nov 2026: number of SPECTROGRAPH lines (#1837)
   char wd0[MXCHAR_LINE_SIMLIB], wd1[MXCHAR_LINE_SIMLIB];
-  char ctmp[200], *BAND, cline[MXCHAR_LINE_SIMLIB], *pos ;
+  char *BAND, cline[MXCHAR_LINE_SIMLIB], *pos ;
   char WDLIST[MXWDLIST_SIMLIB][MXCHAR_LINE_SIMLIB];
   char *ptrWDLIST[MXWDLIST_SIMLIB];
   char *FIELD_LIST = SIMLIB_HEADER.FIELD; // plus-separated list of fields
@@ -19983,7 +19983,7 @@ void  SIMLIB_readNextCadence_TEXT(void) {
 	// xxxxxxxx 
 
 	//read MJD into scalar to see if it is within GENRANGE_MJD
-	IWD++; sscanf(WDLIST[IWD], "%le", &MJD  ); 
+	IWD++; MJD = strtod(WDLIST[IWD], NULL);   // Apr 2026: strtod (not sscanf) for speed
 	MJD += INPUTS.SIMLIB_MJD_SHIFT;  // Feb 20 2026
 
 	KEEP_MJD =  keep_SIMLIB_MJD(MJD); // return bool
@@ -19994,8 +19994,10 @@ void  SIMLIB_readNextCadence_TEXT(void) {
 	  SIMLIB_OBS_RAW.OPTLINE[ISTORE] = OPTLINE ;
 	  SIMLIB_OBS_RAW.MJD[ISTORE]     = MJD;
 
-	  IWD++; sscanf(WDLIST[IWD], "%s", ctmp );
-	  parse_SIMLIB_IDEXPT(ctmp, 
+	  // Apr 2026: pass word directly (parse_SIMLIB_IDEXPT copies it,
+	  // so no need for sscanf into a temp string)
+	  IWD++;
+	  parse_SIMLIB_IDEXPT(WDLIST[IWD], 
 			      &SIMLIB_OBS_RAW.IDEXPT[ISTORE],
 			      &SIMLIB_OBS_RAW.NEXPOSE[ISTORE],
 			      &SIMLIB_OBS_RAW.DETNUM[ISTORE], 
@@ -20003,32 +20005,35 @@ void  SIMLIB_readNextCadence_TEXT(void) {
 			      &SIMLIB_OBS_RAW.YPIX[ISTORE] 
 			      );
 	 
-	  IWD++; sscanf(WDLIST[IWD], "%s" , SIMLIB_OBS_RAW.BAND[ISTORE]     );
-	  IWD++; sscanf(WDLIST[IWD], "%le", &SIMLIB_OBS_RAW.CCDGAIN[ISTORE]  );
-	  IWD++; sscanf(WDLIST[IWD], "%le", &SIMLIB_OBS_RAW.READNOISE[ISTORE]);
-	  IWD++; sscanf(WDLIST[IWD], "%le", &SIMLIB_OBS_RAW.SKYSIG[ISTORE]   );
+	  IWD++; // Apr 2026: bounded copy instead of sscanf
+	  strncpy(SIMLIB_OBS_RAW.BAND[ISTORE], WDLIST[IWD], 
+		  sizeof(SIMLIB_OBS_RAW.BAND[ISTORE]) - 1 );
+	  SIMLIB_OBS_RAW.BAND[ISTORE][sizeof(SIMLIB_OBS_RAW.BAND[ISTORE])-1] = 0;
+	  IWD++; SIMLIB_OBS_RAW.CCDGAIN[ISTORE] = strtod(WDLIST[IWD], NULL);
+	  IWD++; SIMLIB_OBS_RAW.READNOISE[ISTORE] = strtod(WDLIST[IWD], NULL);
+	  IWD++; SIMLIB_OBS_RAW.SKYSIG[ISTORE] = strtod(WDLIST[IWD], NULL);
 	  
 	  if ( SIMLIB_GLOBAL_HEADER.NEA_PSF_UNIT ) 
-	    { IWD++; sscanf(WDLIST[IWD], "%le", &SIMLIB_OBS_RAW.NEA[ISTORE] ); }
+	    { IWD++; SIMLIB_OBS_RAW.NEA[ISTORE] = strtod(WDLIST[IWD], NULL); }
 	  else {
-	    IWD++; sscanf(WDLIST[IWD], "%le", &SIMLIB_OBS_RAW.PSFSIG1[ISTORE] );
-	    IWD++; sscanf(WDLIST[IWD], "%le", &SIMLIB_OBS_RAW.PSFSIG2[ISTORE] );
-	    IWD++; sscanf(WDLIST[IWD], "%le", &SIMLIB_OBS_RAW.PSFRATIO[ISTORE]);
+	    IWD++; SIMLIB_OBS_RAW.PSFSIG1[ISTORE] = strtod(WDLIST[IWD], NULL);
+	    IWD++; SIMLIB_OBS_RAW.PSFSIG2[ISTORE] = strtod(WDLIST[IWD], NULL);
+	    IWD++; SIMLIB_OBS_RAW.PSFRATIO[ISTORE] = strtod(WDLIST[IWD], NULL);
 	    
 	    // if NEA is here, but user forgets "PSF_UNIT: NEA_PIXEL" in header,
 	    // this trap will hopefully abort.
 	    checkval_D("PSF1(readNextCadence)", 1, 
 		       &SIMLIB_OBS_RAW.PSFSIG1[ISTORE], 0.0, 30.0, fnam ) ;
 	  }
-	  IWD++; sscanf(WDLIST[IWD], "%le", &ZPT);
+	  IWD++; ZPT = strtod(WDLIST[IWD], NULL);
 	  checkval_D("ZPT(readNextCadence)", 1, &ZPT, 5.0, 50.0, fnam ) ;
 	  SIMLIB_OBS_RAW.ZPTADU[ISTORE] = ZPT;
 	  
 	  // Oct 1 2026 update ZPT-sum by FIELD to determine field with max depth
 	  ZPTSUM_BY_FIELD[NFIELD-1] = ZPT;     	  NOBS_BY_FIELD[NFIELD-1]++ ;
 
-	  IWD++; sscanf(WDLIST[IWD], "%le", &SIMLIB_OBS_RAW.ZPTERR[ISTORE] );  
-	  IWD++; sscanf(WDLIST[IWD], "%le", &SIMLIB_OBS_RAW.MAG[ISTORE]   );
+	  IWD++; SIMLIB_OBS_RAW.ZPTERR[ISTORE] = strtod(WDLIST[IWD], NULL);  
+	  IWD++; SIMLIB_OBS_RAW.MAG[ISTORE] = strtod(WDLIST[IWD], NULL);
 	  
 	  // - - - - - done reading columns - - - - -
 
@@ -22270,6 +22275,19 @@ void parse_SIMLIB_IDEXPT(char *inString, int *IDEXPT, int *NEXPOSE,
   char fnam[] = "parse_SIMLIB_IDEXPT" ;
 
   // ----------- BEGIN ------------
+
+  // Apr 2026: fast path for the common case of a plain integer
+  // (no '*' and no '('); avoid sprintf/sscanf/splitString.
+  if ( strpbrk(inString, "*(") == NULL ) {
+    char *endptr;
+    long  ID_LONG = strtol(inString, &endptr, 10);
+    *IDEXPT  = ( endptr == inString ) ? -9 : (int)ID_LONG ;
+    *NEXPOSE = 1 ;
+    *DETNUM  = -9 ;
+    *XPIX    = -9.0 ;
+    *YPIX    = -9.0 ;
+    return ;
+  }
 
   // check for optional DETNUM in ()
   sprintf(instring_local, "%s", inString); 

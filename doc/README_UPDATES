@@ -24503,6 +24503,10 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
        to help ensure sure that we don't need it and won't miss it.
        See more details uncer misc below.
 
+   snlc_sim.c
+     + lots of sim speed-up fixes, mainly reading SIMLIB_FILE; see SNANA issue 1853;
+       Speed-up is about x2.
+
          *****  USEFUL(v12_02h) *****
          
    Finally fix sim to read gzipped SIMLIB_FILE #1852 ... but not yet tested.

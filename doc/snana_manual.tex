@@ -352,6 +352,7 @@ HEAD file:
 * NAME_TRANSIENT            optional: internal survey name
 * NAME_IAUC                 optional: circular name
 * FAKE                      0=real data, 1=fake overlaid on image, 2=SNANA sim, 
+* ZP_FLUXCAL                ZP for calibrate flux: default=31.4 (nJy), but older data uses 27.5
 * RA,DEC                    sky coordinates (degrees)
 * SNTYPE                    integer type assigned by survey (e.g., SPEC type)
 * NOBS                      number of obs (all bands)
@@ -2121,59 +2122,36 @@ to ignore in the generation.
 
 % ----------------------------------------------------------
    \clearpage
-   \subsection{Simulating a Filter as a Sum of Components}
-   \label{subsec:filterSum}
+   \subsection{Simulating Time-Dependent Detector Efficiency}
+   \label{subsec:detcor}
 % ----------------------------------------------------------
 
-{\Large\bf OBSOLETE as of SNANA version v10\_50m}
-\medskip
+\newcommand{\DETCOR}{{\tt DETCOR}}
+\newcommand{\Tlam}{T(\lam)}
+\newcommand{\TREFlam}{T_{\rm REF}(\lam)}
+\newcommand{\TTlam}{T(\lam,{\rm MJD})}
 
-There are some cases where the flux in a filter should be 
-simulated as a sum of components in order to avoid ambiguities 
-in the zeropoint. Examples are red-leakage in a UV filter,
-cross-correlation filters, or a very broad filter.
-If the filter transmission for '0' is the sum of 
-filter-transmissions 1+2+3+4, the following SIMLIB 
-entries are needed:
+Motivated by a time-dependent detector efficiency in Roman
+due to ice build-up, the \snana\  simulation has a ``{\DETCOR}'' 
+feature to include time-dependent filter transmissions vs. wavelength: 
+$\Tlam \to \TTlam$.
+While this time dependence appears as filter-dependent in the simulation,
+the variation is assumed to come from the underlying
+photon detector, not the filter material.
 
-\begin{Verbatim}[frame=single]
-#                       CCD  CCD           PSF1 PSF2 PSF2/1                    
-#     MJD   IDEXPT FLT GAIN NOISE  SKYSIG (pixels)  RATIO ZPTAVG ZPTSIG MAG 
-...
-S: 56190.000  1000  0  1.00   10  100.00   2.00  0   0   1+2+3+4 0.020  99
-S: 56190.000  1001  1  1.00   10   47.63   2.35  0   0    32.98  0.020  99
-S: 56190.000  1002  2  1.00   10   98.63   2.35  0   0    32.33  0.020  99
-S: 56190.000  1003  3  1.00   10  122.63   2.35  0   0    32.21  0.020  99
-S: 56190.000  1004  4  1.00   10  147.63   2.35  0   0    32.16  0.020  99
-...
-\end{Verbatim}
-The {\tt ZPTAVG} value for filter-0 is assumed to be ambiguous 
-because it depends on the magnitude of the object (see below), 
-and hence this entry is replaced by 1+2+3+4 to indicate that 
-its flux is a sum of filters that have well-determined properties.
-Filters 01234 must all be defined in the usual way in the 
-kcor/calib file, and the {\tt GENFILTERS} key must include
-these five filters. The MJDs for 012345 must be exactly the
-same; if not, the simulation will abort.
-The SIMLIB entries for 1234 must be
-accurately defined, and any reasonable values for '0' are sufficient
-since the filter-0 flux will get over-written with the sum
-of fluxes from 1+2+3+4. The zeropoint ($Z_0$) for filter-0 
-is calculated to be
-\begin{equation}
-    Z_0 = 2.5 \times \log_{10}
-  \left[
-       \sum_i 10^{-0.4(m_i - M_0 - Z_i) }
-  \right]
-\end{equation}
-%
-where $m_i$ are the simulated magnitudes in 
-filter components $i=1,2,3,4$,
-$Z_i$ are the user-determined zeropoints in $i=1,2,3,4$,
-and $M_0$ is the simulated magnitude in filter-0.
-Note that for a coadd we have $m_i = M_0$  and recover
-the usual expression for the co-added zeropoint.
+In principle, a set of filters can be expanded to include the
+\DETCOR\ effect at each MJD. However, for a realistic set of
+6 bands (e.g., $ugrizy$ for LSST, or $RZYJHF$ for Roman),
+only about 10 modified copies would fit in the 62 character limit
+for defining passbands. To enable simulating a unique $\TTlam$ for
+an arbitrary number of MJDs, we assume that there is an associated
+detector property (e.g., ice thickenss for Roman) that maps to 
+a transmission correction: $\TTlam/\TREFlam$, where $\TREFlam$
+is the reference tranmission used in the KCOR/CALIB files.
 
+
+
+% .xyz
 
 % ------------------------------------------
    \clearpage

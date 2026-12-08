@@ -1638,7 +1638,7 @@ struct SIMLIB_HEADER {
   // required
   char   LIBNAME[20];        // LIB[LIBID] (for SNTABLE)
   char   SUBSURVEY_NAME[40]; // optional sub-survey (e..g, CFA3)
-  int    NOBS, LIBID, NWRAP ;
+  int    NOBS, LIBID, NWRAP, NWRAP_TOT ;
   int    NOBS_APPEND ;  // these obs are not MJD-sorted (Jan 2018)
   int    NOBS_SIM_MAGOBS; // NOBS with SIM_MAGOBS<99
   double RA, DEC ;
@@ -1921,7 +1921,7 @@ void   SIMLIB_INIT_DRIVER(void);
 void   SIMLIB_initGlobalHeader(void);
 void   SIMLIB_readGlobalHeader_TEXT(void);
 void   SIMLIB_prepGlobalHeader(void);
-void   SIMLIB_skipGlobalHeader(void); 
+void   SIMLIB_skipGlobalHeader(bool VBOSE); 
 void   SIMLIB_prep_fluxerrScale(void);
 void   SIMLIB_findStart(void);
 void   SIMLIB_INIT_IDEAL_GRID(void);

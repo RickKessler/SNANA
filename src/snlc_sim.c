@@ -18841,7 +18841,8 @@ void SIMLIB_prepGlobalHeader(void) {
 
 
   GENLC.SIMLIB_IDMAX = 0 ;
-  SIMLIB_HEADER.NWRAP = 0 ;
+  SIMLIB_HEADER.NWRAP     = 0 ;  // for each read
+  SIMLIB_HEADER.NWRAP_TOT = 0 ;  // summed over all rewinds
 
   // ---------------------- ERROR FUDGES -------------------
   // check option to fudge the flux-errors (Oct 2015)
@@ -18879,7 +18880,7 @@ void SIMLIB_prepGlobalHeader(void) {
 
 } // end SIMLIB_prepGlobalHeader
 
-void SIMLIB_skipGlobalHeader(void) {
+void SIMLIB_skipGlobalHeader(bool VBOSE) {
 
   // Created Sep 10 2026
   // called after rewind, read lines until BEGIN key is found
@@ -18908,7 +18909,11 @@ void SIMLIB_skipGlobalHeader(void) {
 
     if ( strncmp(cline, KEY_BEGIN, LENKEY) == 0 ) { 
       FOUND_BEGIN = true; 
-      printf("\t skip %d global header lines at top of SIMLIB_FILE\n", NLINE_HEAD); fflush(stdout); 
+      if ( VBOSE ) {
+	printf("\t skip %d global header lines at top of SIMLIB_FILE\n", 
+	       NLINE_HEAD); 
+	fflush(stdout); 
+      }
     }
   }
   
@@ -19833,15 +19838,17 @@ void  SIMLIB_readNextCadence_TEXT(void) {
       if ( GENLC.IFLAG_GENSOURCE == IFLAG_GENRANDOM ) {
 	fp_SIMLIB = snana_rewind(fp_SIMLIB, INPUTS.SIMLIB_OPENFILE,
 		     INPUTS.SIMLIB_GZIPFLAG);
-	SIMLIB_HEADER.NWRAP++ ; 
+	SIMLIB_HEADER.NWRAP++ ; SIMLIB_HEADER.NWRAP_TOT++ ;
 	SIMLIB_HEADER.LIBID = SIMLIB_ID_REWIND ; 
 	NOBS_FOUND = NOBS_FOUND_ALL = USEFLAG_LIBID = USEFLAG_MJD = 0 ;
 	FOUND_ENDKEY = FOUND_EOF = false;
 	ISTORE = 0;
-	printf("\t rewind SIMLIB : NWRAP=%d\n", SIMLIB_HEADER.NWRAP); fflush(stdout);
+	bool VBOSE_REWIND = SIMLIB_HEADER.NWRAP_TOT < 10;
+	if ( VBOSE_REWIND )
+	  { printf("\t rewind SIMLIB : NWRAP=%d\n", SIMLIB_HEADER.NWRAP); fflush(stdout); }
 
 	// skip global header to avoid reading lines below with too many words
-	SIMLIB_skipGlobalHeader(); 
+	SIMLIB_skipGlobalHeader(VBOSE_REWIND); 
       }
       continue ;
     }  // end REWIND

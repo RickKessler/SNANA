@@ -972,6 +972,19 @@ def add_col_pd(df_cat, config):
         df_cat = replace_col_logmass(df_cat, config)
         print_proc_time(t0, "REPLACE_COL_LOGMASS", None)
 
+        # JM - Dec 7 2026 - Reapply CUTWIN logmass cut now that logsm_obs is surviving mass
+        for row in config.get(KEY_CUTWIN, []):
+            cutvar, cutmin, cutmax = row.split()[0], float(row.split()[1]), float(row.split()[2])
+            if cutvar == VARNAME_LOGMASS:
+                n_before = len(df_cat)
+                df_cat = df_cat[(df_cat[cutvar] > cutmin) & (df_cat[cutvar] < cutmax)].reset_index(drop=True)
+                logging.info(f"  Reapply cut {cutmin} < {cutvar} < {cutmax} on surviving mass: " \
+                             f"{n_before:,} -> {len(df_cat):,} rows")
+                logging.warning(f"  Initial {cutvar} < {cutmax} cut was on formed mass; " \
+                                f"some galaxies with surviving mass just below {cutmax} may already have been removed")
+                if len(df_cat) == 0:
+                    sys.exit(f"\n ABORT on zero rows after surviving-mass {cutvar} cut")
+
 
     # RK - Jul 14 2026 - define wrapper to add mag errors
     t0     = time.time()    
@@ -1698,7 +1711,7 @@ def write_hostlib_header(fp, hlib_file, ngal, config):
     HOSTLIB_VARNAMES_STRING =  config['HOSTLIB_VARNAMES_STRING'] 
     HOSTLIB_VARNAMES_MAP    =  config[KEY_HOSTLIB_VARNAMES_MAP]
     do_magerr_scatter       =  config['do_magerr_scatter']
-    replace_col_logmass     =  config.setDefault('replace_col_logmass', False)
+    replace_col_logmass     =  config.setdefault('replace_col_logmass', False)
 
     cat_dir      = config[KEY_CAT_DIR]
     cat_dir_base = os.path.basename(cat_dir)

@@ -6131,7 +6131,9 @@ double sigint_muresid_list(int N_LIST, double *MURES_LIST, double *MUCOV_LIST,
   //       + nbin_hi = 50 -> 60
   //  + if first try results in stdPull > 1, increase sigma and start over;
   //     follow new variable N_ADJUST_SIGINT_HI
-
+  //
+  // Dec 9 2026: Claude-fix to correctly solve for cov1; fixes unnecessary abort.
+  
   bool LABORT  = (OPTMASK &  1) == 0 ;
   bool USE_WGT = (OPTMASK &  2) > 0 ;   
   bool USE_MAD = (OPTMASK &  4) > 0 ;     // Jun 2, 2026
@@ -6290,12 +6292,18 @@ double sigint_muresid_list(int N_LIST, double *MURES_LIST, double *MUCOV_LIST,
 
     // 9.23.2026: on first trial with max sigint, if corresponding min stdPull is > 1
     // then there is no hope to find bins with stdPull < 1 and > 1 since stdPull
-    // can only increase. In this case, increase sigTmp_hi
-    if ( NBIN_SIGINT == 0 && N_ADJUST_SIGINT_HI == 0 && stdPull > 1.0 ) {
-      double delta_sigTmp = (stdPull-1.0) + 0.1 ;
+    // can only increase. In this case, increase sigTmp_hi.
+    //
+    // Dec 2026: stdPull is NOT a simple function of sigTmp (covtotfloor and
+    // heterogeneous MUCOV), so no analytic estimate; stdPull decreases
+    // monotonically with sigTmp -> use steps that double each time
+    // (0.1, 0.2, 0.4, ...) until stdPull < 1, then fine grid below.
+    int MXADJUST_SIGINT_HI = 20 ;
+    if ( NBIN_SIGINT == 0 && stdPull > 1.0 && N_ADJUST_SIGINT_HI < MXADJUST_SIGINT_HI ) {
+      double delta_sigTmp = 10.0 * sigint_bin * (1+N_ADJUST_SIGINT_HI)*(1+N_ADJUST_SIGINT_HI) ;
       sigTmp += delta_sigTmp;
-      printf(" WARNING: min stdPull = %.2f (N_LIST=%d) -> try fix with %.3f increase in max(sigint) \n",
-	     stdPull, N_LIST, delta_sigTmp); fflush(stdout);
+      printf(" WARNING: min stdPull = %.2f (N_LIST=%d) -> try fix with %.3f increase in max(sigint) (try %d) \n",
+	     stdPull, N_LIST, delta_sigTmp, N_ADJUST_SIGINT_HI+1); fflush(stdout);
       N_ADJUST_SIGINT_HI++ ;
       continue ;
     }

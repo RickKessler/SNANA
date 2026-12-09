@@ -19845,7 +19845,7 @@ void  SIMLIB_readNextCadence_TEXT(void) {
 	ISTORE = 0;
 	bool VBOSE_REWIND = SIMLIB_HEADER.NWRAP_TOT < 10;
 	if ( VBOSE_REWIND )
-	  { printf("\t rewind SIMLIB : NWRAP=%d\n", SIMLIB_HEADER.NWRAP); fflush(stdout); }
+	  { printf("\t rewind SIMLIB : NWRAP=%d\n", SIMLIB_HEADER.NWRAP_TOT); fflush(stdout); }
 
 	// skip global header to avoid reading lines below with too many words
 	SIMLIB_skipGlobalHeader(VBOSE_REWIND); 

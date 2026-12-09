@@ -26480,13 +26480,21 @@ void check_SNDATA_HOSTGAL_SNSEP(int m) {
   double SNSEP_store = SNDATA.HOSTGAL_SNSEP[m];
   double SNSEP_check, SNSEP_dif ;
   double SNSEP_tol   = 0.15 ; // abort if SNSEP dif is > tolerance in arcsec
-  if ( INPUTS.DEBUG_SNSEP ) { SNSEP_tol = 0.90; }
-  
+
   char fnam[] = "check_SNDATA_HOSTGAL_SNSEP";
 
   // ----------- BEGIN -----------
 
   if ( SERSIC_PROFILE.NPROF == 0 ) { return; } // Sep 28 2022
+
+  //  - - - -
+  // check options to increase toloerance
+  if ( INPUTS.DEBUG_SNSEP ) { SNSEP_tol = 0.90; }
+  
+  // approx galaxy shift preserves SNSEP only to a fraction ~1e-3 (sntools_host.c)
+  if ( 2.0E-3 * SNSEP_store > SNSEP_tol ) { SNSEP_tol = 2.0E-3 * SNSEP_store; } // Claude, Dec 2026
+
+  // - - - - 
 
   SNSEP_check = angSep(RA_SN,DEC_SN,  RA_GAL,DEC_GAL, (double)3600.0 ) ;
 

@@ -24549,6 +24549,22 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
       + fix abort causes by sigint_muresid_list() in sntools.c.
         Claude suggested better iteration algorithm when original stdpull >> 1.
 
+    snana/F90, snlc_fit.F90
+      + add MODELSPEC_TRUE table to enable corrections with true SED on sim
+
+    Note: 3 regression test failures are not from code change, but rather
+      from adding "RESTORE_BUG_GALMAG: 1" in 
+      $SNDATA_ROOT/sample_input_files/DES-SN5YR/base_files/sim/sim_des5yr_survey.input 
+ 
+       TASK085_SIMGEN_DES5YR_DES    :  mis-match (REF != TEST)
+					 ==> REF:  Efficiency = 0.1035 +- 0.0068
+					  ==> TEST: Efficiency = 0.1015 +- 0.0068
+       TASK087_SIMFIT_DES5YR_QZPHOT5 :  mis-match (REF != TEST)
+					 ==> REF:  ZPHOT-72 = 0.66818 +/- 0.1236E-01(P)
+	 		       	  ==> TEST: ZPHOT-72 = 0.66762 +/- 0.1391E-01(P)
+       TASK088_SIMFIT_DES5YR_QZPHOT5+MUPRI     :  mis-match (REF != TEST)
+					 ==> REF:  ZPHOT-72 = 0.65544 +/- 0.6641E-02(P)
+					  ==> TEST: ZPHOT-72 = 0.65796 +/- 0.4530E-02(P)
 END:
 
 

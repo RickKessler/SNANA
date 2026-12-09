@@ -113,14 +113,16 @@
         ,ISTAT_SKIP           = -1  & 
         ,ITABLE_SNANA=1, ITABLE_FITRES=2, ITABLE_OUTLIER=3   & 
         ,ITABLE_LCPLOT=4                                     &
-        ,ITABLE_MODELSPEC=7, ITABLE_DMPFCN=9                 &
+        ,ITABLE_MODELSPEC_LCFIT=7, ITABLE_MODELSPEC_TRUE=8   &
+        ,ITABLE_DMPFCN=9                 &
         ,ITABLE_PRIOR=10, ITABLE_PDF=11                      &
         ,MXTABLE = 11   & 
         ,IDTABLE_SNANA     = 7100   &  ! anaysis variables, every event
         ,IDTABLE_FITRES    = 7788   &  ! SNANA table + fit results, passing cuts
         ,IDTABLE_LCPLOT    = 7800   &  ! LC dump for LCPLOT (Nov 1 2026)
         ,IDTABLE_OUTLIER   = 7900   &  ! outlier fluxes (Mar 2021)
-        ,IDTABLE_MODELSPEC = 8000   &  ! SALT2 model spectra from LC fit
+        ,IDTABLE_MODELSPEC_LCFIT= 8000   &  ! SALT2 model spectra from LC fit
+        ,IDTABLE_MODELSPEC_TRUE = 8100   &  ! true model spectrum
         ,IDTABLE_DMPFCN    = 8200   &  ! for DMPFCN (jan 2025)
         ,IDTABLE_PRIOR     = 8300   &  ! priors in snlc_fit
         ,IDTABLE_PDF       = 8400   &  ! marg & naive pdf1d
@@ -6724,7 +6726,8 @@
     TEXTFORMAT_TABLE(ITABLE_FITRES)    = 'key'
     TEXTFORMAT_TABLE(ITABLE_LCPLOT)    = 'key'  ! Nov 2026
     TEXTFORMAT_TABLE(ITABLE_OUTLIER)   = 'key'
-    TEXTFORMAT_TABLE(ITABLE_MODELSPEC) = 'none'
+    TEXTFORMAT_TABLE(ITABLE_MODELSPEC_LCFIT) = 'none'
+    TEXTFORMAT_TABLE(ITABLE_MODELSPEC_TRUE) = 'none'  ! Dec 2026
     TEXTFORMAT_TABLE(ITABLE_PRIOR)     = 'key'  ! Feb 2026
     TEXTFORMAT_TABLE(ITABLE_PDF)       = 'key'  ! Feb 2026
 
@@ -6853,10 +6856,19 @@
              OPT_TABLE(ITAB) = 1
           ENDIF
 
-
-       else if ( TBname(1:9) .EQ. 'modelspec' ) then
-          ITAB = ITABLE_MODELSPEC  ! SALT2 model spec
+       else if ( TBname(1:14) .EQ. 'modelspec_true' ) then
+          ITAB = ITABLE_MODELSPEC_TRUE  ! true model spec
           OPT_TABLE(ITAB) = 1
+
+       else if ( TBname(1:15) .EQ. 'modelspec_lcfit' ) then 
+          ITAB = ITABLE_MODELSPEC_LCFIT  ! best fit SALT2 model spec
+          OPT_TABLE(ITAB) = 1
+
+       ! xxxxxxxxxxxxxx
+       else if ( TBname(1:9) .EQ. 'modelspec' ) then  ! accept legacy key as of Dec 9 2026
+          ITAB = ITABLE_MODELSPEC_LCFIT  ! best fit SALT2 model spec
+          OPT_TABLE(ITAB) = 1
+       ! xxxxxxxxxxxxxx
 
        else if ( TBname(1:8) .EQ. 'nosimvar' ) then ! option, not a table
           WRTABLEFILE_SIMVAR = .FALSE.  ! July 2016
@@ -6965,8 +6977,11 @@
 
     ! - - - 
 
-    ITAB = ITABLE_MODELSPEC
-    write(6,40) 'MODELSPEC', OPT_TABLE(ITAB),TEXTFORMAT_TABLE(ITAB)
+    ITAB = ITABLE_MODELSPEC_LCFIT
+    write(6,40) 'MODELSPEC_LCFIT', OPT_TABLE(ITAB),TEXTFORMAT_TABLE(ITAB)
+
+    ITAB = ITABLE_MODELSPEC_TRUE
+    write(6,40) 'MODELSPEC_TRUE',  OPT_TABLE(ITAB),TEXTFORMAT_TABLE(ITAB)
 
     ITAB = ITABLE_PRIOR
     write(6,40) 'PRIOR', OPT_TABLE(ITAB),TEXTFORMAT_TABLE(ITAB)

@@ -1598,9 +1598,7 @@
     ENDIF
 
     if ( FITMODEL_INDEX .EQ. MODEL_SALT2 ) THEN
-       IF ( OPT_TABLE(ITABLE_MODELSPEC) > 0 ) then
-          CALL TABLE_MODELSPEC_SALT2(0)
-       ENDIF
+       CALL TABLE_MODELSPEC_SALT2(0)  ! .xyz
        IF ( LDMPFCN(0) ) then
           OPT_TABLE(ITABLE_DMPFCN) = 1 ! auto-enable this table
           CALL TABLE_DMPFCN(0)
@@ -2353,9 +2351,7 @@
     ENDIF
 
     IF ( FITMODEL_INDEX .EQ. MODEL_SALT2 ) THEN
-       if ( OPT_TABLE(ITABLE_MODELSPEC) > 0 ) then
-          CALL TABLE_MODELSPEC_SALT2(isn)
-       endif
+       CALL TABLE_MODELSPEC_SALT2(isn)  
     ENDIF
 
 
@@ -19516,7 +19512,7 @@
 !    + abort if no ROOTFILE
 !
 ! Nov 01 2026: cleanup a little using SNTABLE_CREATE_FORTRAN
-
+! Dec 09 2026: check OPT_TABLE here, and check MODELSPEC_FIT or MODELSPEC_TRUE
 ! -------------------------------
 
     USE SNDATCOM
@@ -19531,19 +19527,26 @@
 
 ! local var
 
+    LOGICAL DO_MODELSPEC_LCFIT, DO_MODELSPEC_TRUE
     INTEGER ID, i, ep
     INTEGER IFILT, IFILTOBS, IFILTOBS_TMP
     REAL    Tobs, z, x0, x1, c, MWEBV
     REAL*8  FLUX8, FLUXERR8, MAG8, MAGERR8, KCOR8
-    CHARACTER TEXTFMT*20, FNAM*24
+    CHARACTER TEXTFMT*20, FNAM*24, TBNAME*20
 
 ! function
     INTEGER  getSpec_band_SALT2
-    EXTERNAL getSpec_band_SALT2
+    EXTERNAL getSpec_band_SALT2, checkval_I
+
 ! ----------------- BEGIN ------------------------
 
+    DO_MODELSPEC_LCFIT  = ( OPT_TABLE(ITABLE_MODELSPEC_LCFIT) > 0 ) ! nominal usage for real data
+    DO_MODELSPEC_TRUE   = ( OPT_TABLE(ITABLE_MODELSPEC_TRUE)  > 0 ) ! check true spec, only for sim
+ 
+    if ( .not. (DO_MODELSPEC_LCFIT .or. DO_MODELSPEC_TRUE ) ) RETURN
+
     FNAM = 'TABLE_MODELSPEC_SALT2'
-    ID = IDTABLE_MODELSPEC
+    ID = IDTABLE_MODELSPEC_LCFIT
 
 ! ----------------------------------
 
@@ -19555,8 +19558,20 @@
        endif
 
        TEXTFMT  = TEXTFORMAT_TABLE(ITABLE_FITRES)
-       CALL SNTABLE_CREATE_FORTRAN(ID, "MODELSPEC", PROGRAM_NAME_SNFIT, TEXTFMT )
-       CALL INIT_TABLE_MODELSPECVAR(ID, 'MODELSPEC' )
+
+       if ( DO_MODELSPEC_LCFIT ) then
+          ID = IDTABLE_MODELSPEC_LCFIT
+          TBNAME = "MODELSPEC_LCFIT"
+          CALL SNTABLE_CREATE_FORTRAN(ID, TBNAME, PROGRAM_NAME_SNFIT, TEXTFMT )
+          CALL INIT_TABLE_MODELSPECVAR(ID, TBNAME )
+       endif
+
+       if ( DO_MODELSPEC_TRUE ) then
+          ID = IDTABLE_MODELSPEC_TRUE
+          TBNAME = "MODELSPEC_TRUE"
+          CALL SNTABLE_CREATE_FORTRAN(ID, TBNAME, PROGRAM_NAME_SNFIT, TEXTFMT )
+          CALL INIT_TABLE_MODELSPECVAR(ID, TBNAME )
+       endif
 
       RETURN
     ENDIF
@@ -19603,22 +19618,39 @@
         c     = LCVAL_STORE(IPAR_COLOR)
         MWEBV = SNLC_MWEBV
 
-        NBLAM_TBLSPEC =  & 
-            getSpec_band_SALT2(IFILTOBS, Tobs,     &  ! (I)
-            TBLSPEC_WAVECOR,                     &  ! (I)
-            z, x0, x1, c, MWEBV,                   &  ! (I)
-            TBLSPEC_LAMLIST, TBLSPEC_FLUXLIST )   ! (O)
+        ! loo over MODELSPEC_LCFIT and MODELSPEC_TRUE
+        if ( DO_MODELSPEC_LCFIT ) then
+           NBLAM_TBLSPEC =  & 
+                getSpec_band_SALT2(IFILTOBS, Tobs,     &  ! (I)
+                TBLSPEC_WAVECOR,                       &  ! (I)
+                z, x0, x1, c, MWEBV,                   &  ! (I)
+                TBLSPEC_LAMLIST, TBLSPEC_FLUXLIST )       ! (O)
+           
+           call  checkval_I("NBLAM_TBLSPEC"//char(0), 0, NBLAM_TBLSPEC, 1, MXLAM_TBLSPEC, FNAM//char(0),  &
+             20, 24)
 
-        IF ( NBLAM_TBLSPEC > MXLAM_TBLSPEC ) THEN
-          write(C1ERR,661) NBLAM_TBLSPEC, MXLAM_TBLSPEC
-661       format('NBLAM=',I5,' exceeds bound of ', I5)
-          c2err = 'Check MXLAM_TBLSPEC'
-          CALL MADABORT(FNAM, C1ERR, C2ERR)
-        ENDIF
+           IF ( NBLAM_TBLSPEC > 0 ) THEN
+              CALL SNTABLE_FILL(IDTABLE_MODELSPEC_LCFIT)  ! generic C function
+           ENDIF
+        endif
 
-        IF ( NBLAM_TBLSPEC > 0 ) THEN
-           CALL SNTABLE_FILL(ID)  ! generic C function
-        ENDIF
+        if ( DO_MODELSPEC_TRUE ) then
+
+           ! for Claude to finish
+           ! NBLAM_TBLSPEC = <fetch from true spec>  
+           CALL SNTABLE_FILL(IDTABLE_MODELSPEC_TRUE)  ! generic C function
+        endif
+
+        ! xxxxxx mark delet Dec 2026 xxxxxx
+        !IF ( NBLAM_TBLSPEC > MXLAM_TBLSPEC ) THEN
+        !  write(C1ERR,661) NBLAM_TBLSPEC, MXLAM_TBLSPEC
+! 661                         !  format('NBLAM=',I5,' exceeds bound of ', I5)
+        !  c2err = 'Check MXLAM_TBLSPEC'
+        !  CALL MADABORT(FNAM, C1ERR, C2ERR)
+        !ENDIF
+        ! xxxxxxxxxxx end mark 
+
+
 
 400   CONTINUE
 
@@ -19642,12 +19674,11 @@
 ! corrections for each epoch (for DES).
 ! 
 ! Call generic function SNTABLE_ADDCOL() that loads a table
-! for each selected format: CERNLIB, ROOT, HDF5 ...
+! for each selected format: CERNLIB, ROOT, ...
 ! 
 ! Mar 21 2022: load all model mags for each obs.
 ! 
 ! --------------
-
 
     USE SNDATCOM
     USE SNANAFIT
@@ -19659,14 +19690,12 @@
     USE VMAXCOM
 
     IMPLICIT NONE
-
     INTEGER   ID          ! (I) table id
     CHARACTER BLOCK*(*)   ! (I) name of BLOCK
 
 ! local var
 
     INTEGER IFILT, IFILT_OBS, LENBLOCK
-
     CHARACTER VARNAME*60, CBLOCK*40, CNFIT*20, CFILT*2
 
     EXTERNAL  & 
@@ -19678,7 +19707,7 @@
 ! ---------------- BEGIN ------------
 
     write(6,10) BLOCK, ID
- 10   format(T6,'Create BLOCK = ',A,'  for TABLE ID = ', I5)
+10  format(T6,'Create BLOCK = ',A,'  for TABLE ID = ', I5)
     call flush(6)
 
     LENBLOCK = INDEX(BLOCK//' ',' ') - 1

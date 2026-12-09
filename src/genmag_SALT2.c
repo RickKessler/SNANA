@@ -2226,7 +2226,7 @@ void genmag_SALT2(
 
     // brute force integration
     Tobs_interp = Trest_interp * z1 ;
-    INTEG_zSED_SALT2(0, ifilt_obs, z, Tobs_interp, wavecor,
+    INTEG_zSED_SALT2(0, ifilt_obs, z, Tobs_interp, wavecor, prop_detcor, 
 		     parList_SN, parList_HOST, LDMP_DEBUG,
 		     &Finteg, &Finteg_errPar, FspecDum); // returned
     flux_interp = Finteg ;
@@ -2249,7 +2249,7 @@ void genmag_SALT2(
       Trest_tmp  = Trest_edge - nday_slope ;
       flux_edge  = flux_interp ;
       Tobs_tmp   = Trest_tmp * z1 ;
-      INTEG_zSED_SALT2(0,ifilt_obs, z, Tobs_tmp, wavecor,
+      INTEG_zSED_SALT2(0,ifilt_obs, z, Tobs_tmp, wavecor, prop_detcor, 
 		       parList_SN, parList_HOST,LDMP_DEBUG,
 		       &Finteg, &Finteg_errPar, FspecDum); // return
       flux_tmp = Finteg;
@@ -2553,7 +2553,7 @@ double magerrFudge_SALT2(double magerr_model,
 
 // **********************************************
 void INTEG_zSED_SALT2(int OPT_SPEC, int ifilt_obs, double z, double Tobs,
-		      double wavecor,
+		      double wavecor, double prop_detcor,
 		      double *parList_SN, double *parList_HOST, int DUMPFLAG,
 		      double *Finteg, double *Finteg_errPar,
 		      double *Fspec ) {
@@ -2754,6 +2754,8 @@ void INTEG_zSED_SALT2(int OPT_SPEC, int ifilt_obs, double z, double Tobs,
 
     // fetch LAM and TRANS with utility to account for spectrograph
     get_LAMTRANS_SEDMODEL(ifilt, ilamobs, wavecor, &LAMOBS, &TRANS);     // INTEG_zSED
+    if ( prop_detcor > -8.0 )
+      { TRANS *= interp_detcor_ratio(prop_detcor, LAMOBS); } // Dec 7 2026 RP: ice on SN flux 
 
     if ( TRANS < 1.0E-12 && OPT_SPEC==0) 
       { continue ; } // Jul 2013 - skip zeros for leakage
@@ -3265,7 +3267,7 @@ int gencovar_SALT2(int MATSIZE, int *ifiltobsList, double *epobsList,
 	Trest = Trest_tmp ;
 	Tobs  = Trest * z1 ;
 
-	INTEG_zSED_SALT2(0,ifilt_row,z,Tobs, wavecor, parList_SN, parList_HOST, DUMPFLAG, // (I)
+	INTEG_zSED_SALT2(0,ifilt_row,z,Tobs, wavecor, -9.0, parList_SN, parList_HOST, DUMPFLAG, // (I)
 			 &Finteg, &Finteg_errPar, FspecDum); // returned
 
 	magerr = SALT2magerr(Trest, meanlam_rest, z, xx1, x2, 
@@ -3626,7 +3628,7 @@ void genSpec_SALT2(double *parList_SN, double *parList_HOST, double mwebv,
   
   // - - - - -  
       
-  INTEG_zSED_SALT2(1, JFILT_SPECTROGRAPH, z, Tobs_SED, wavecor,
+  INTEG_zSED_SALT2(1, JFILT_SPECTROGRAPH, z, Tobs_SED, wavecor, -9.0,
 		   parList_SN, parList_HOST, DUMPFLAG,
 		   &Finteg, &Finteg_errPar,  GENFLUX_LIST ) ;
 
@@ -3733,7 +3735,7 @@ int getSpec_band_SALT2(int ifilt_obs, float Tobs_f, float wavecor_f, float z_f,
   if ( Trest <= SALT2_TABLE.DAYMIN ) { return(0); }
   if ( Trest >= SALT2_TABLE.DAYMAX ) { return(0); }
 
-  INTEG_zSED_SALT2(1, ifilt_obs, z, Tobs, wavecor,    // (I)
+  INTEG_zSED_SALT2(1, ifilt_obs, z, Tobs, wavecor, -9.0,   // (I)
 		   parList_SN, parList_HOST, DUMPFLAG,           // (I)
 		   &Finteg, &Finteg_errPar, FLUXLIST ) ; // (O)
   

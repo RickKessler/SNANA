@@ -4001,10 +4001,7 @@
     USE FILTCOM
     USE FITIDEALCOM
     USE TABLEVARCOM
-    USE CTRLCOM    ! Dec 9 2026: LSIM_SNANA
-    USE SNSIMCOM   ! Dec 9 2026: SIM_SALT2x0, SIM_SHAPEPAR, SIM_COLORPAR, ...
-! subroutine ars
-
+  
     INTEGER  & 
           NVAR     &  ! numnber of VARIABLE params only
          ,IFLAG
@@ -19533,7 +19530,6 @@
     INTEGER ID, i, ep
     INTEGER IFILT, IFILTOBS, IFILTOBS_TMP
     REAL    Tobs, z, x0, x1, c, MWEBV
-    REAL    Tobs_true, z_true   ! Dec 9 2026: for MODELSPEC_TRUE 
     REAL*8  FLUX8, FLUXERR8, MAG8, MAGERR8, KCOR8
     CHARACTER TEXTFMT*20, FNAM*24, TBNAME*20
 
@@ -19639,37 +19635,19 @@
 
 
         if ( DO_MODELSPEC_TRUE ) then
-           ! Written by Claude mainly
-           ! Dec 9 2026: same as LCFIT spec above, but with SNANA-sim true
-           ! SALT2 params, redshift, MWEBV and PEAKMJD (no intrinsic scatter).
-           if ( .not. LSIM_SNANA ) then
-              C1ERR = 'MODELSPEC_TRUE table requires SNANA sim'
-              C2ERR = 'Remove modelspec_true from SNTABLE_LIST for real data'
-              CALL MADABORT(FNAM, C1ERR, C2ERR)
-           endif
+           ! Written by claude mainly (v2)
+           ! Dec 09 2026: true SED (SIM_FLAM) from sim spectrum at this MJD;
+           ! includes intrinsic scatter, host and MW extinction.
+           TBLSPEC_TOBS  = SNGL(TBLSPEC8_MJD - DBLE(SIM_PEAKMJD))
+           TBLSPEC_TREST = TBLSPEC_TOBS / (1.0 + SIM_REDSHIFT_HELIO)
 
-           z_true    = SIM_REDSHIFT_HELIO
-           Tobs_true = SNGL(TBLSPEC8_MJD - DBLE(SIM_PEAKMJD))
-
-           ! true-time columns for this table; LCFIT row already filled above
-           TBLSPEC_TOBS  = Tobs_true
-           TBLSPEC_TREST = Tobs_true / (1.0 + z_true)
-
-           NBLAM_TBLSPEC =  & 
-                getSpec_band_SALT2(IFILTOBS, Tobs_true,        &  ! (I)
-                TBLSPEC_WAVECOR,                               &  ! (I)
-                z_true, SIM_SALT2x0, SIM_SHAPEPAR,             &  ! (I)
-                SIM_COLORPAR, SIM_MWEBV,                       &  ! (I)
-                TBLSPEC_LAMLIST, TBLSPEC_FLUXLIST )               ! (O)
-
-           call  checkval_I("NBLAM_TBLSPEC"//char(0), 0, NBLAM_TBLSPEC, 1, MXLAM_TBLSPEC, FNAM//char(0),  &
-             20, 24)
+           CALL GET_MODELSPEC_TRUE(IFILTOBS, TBLSPEC8_MJD,         &  ! (I)
+                NBLAM_TBLSPEC, TBLSPEC_LAMLIST, TBLSPEC_FLUXLIST)     ! (O)
 
            IF ( NBLAM_TBLSPEC > 0 ) THEN
               CALL SNTABLE_FILL(IDTABLE_MODELSPEC_TRUE)  ! generic C function
            ENDIF
         endif
-
 
         ! xxxxxx mark delet Dec 2026 xxxxxx
         !IF ( NBLAM_TBLSPEC > MXLAM_TBLSPEC ) THEN
@@ -19690,6 +19668,87 @@
 
     RETURN
   END SUBROUTINE TABLE_MODELSPEC_SALT2
+
+
+! =====================================
+    SUBROUTINE GET_MODELSPEC_TRUE(IFILTOBS, MJD, NBLAM, LAMLIST, FLUXLIST)
+! 
+! Created Dec 09 2026
+! For MODELSPEC_TRUE table (SNANA sim only): return the true SED
+! (SIM_FLAM) written by the sim with key LAMBIN_SED_TRUE (no spectrograph
+! needed), restricted to the obs-frame wavelength range of IFILTOBS.
+! True SED includes intrinsic scatter, host and MW extinction.
+! 
+! The sim writes one true SED per photometry MJD, but epochs within
+! 0.05 day share one SED (see GENSPEC_MJD_OBS in snlc_sim.c); hence use
+! the latest SED with MJD(SED) <= MJD(photometry).
+! NBLAM = 0 if there is no true SED for this epoch.
+! 
+    USE SNDATCOM
+    USE FILTCOM
+    USE SPECCOM
+    USE TABLEVARCOM
+
+    IMPLICIT NONE
+
+    INTEGER IFILTOBS             ! (I) absolute filter index
+    REAL*8  MJD                  ! (I) photometry MJD
+    INTEGER NBLAM                ! (O) number of wave bins returned
+    REAL    LAMLIST(*)           ! (O) bin-center wavelength (A)
+    REAL    FLUXLIST(*)          ! (O) true FLAM (erg/s/cm^2/A)
+
+    REAL*8, PARAMETER :: MJDEPS = 1.0D-5   ! MJD round-off tolerance
+    REAL*8, PARAMETER :: MJDMAX = 1.0D0    ! sanity: SED within 1 day
+    INTEGER ispec, ispec_match, ilam
+    REAL*8  MJD_SPEC, MJD_BEST, LAMCEN, LAMMIN_FILT, LAMMAX_FILT
+    CHARACTER FNAM*20
+
+! ---------------- BEGIN ------------
+
+    FNAM  = 'GET_MODELSPEC_TRUE'
+    NBLAM = 0
+
+    if ( .not. LSIM_SNANA ) then
+       C1ERR = 'MODELSPEC_TRUE table requires SNANA sim'
+       C2ERR = 'Remove modelspec_true from SNTABLE_LIST for real data'
+       CALL MADABORT(FNAM, C1ERR, C2ERR)
+    endif
+
+    ! latest true SED at or before this MJD (skip host spectrum, MJD<0)
+    ispec_match = -9
+    MJD_BEST    = -1.0D9
+    DO ispec = 1, NSPECTRUM
+       MJD_SPEC = MJD_SPECTRUM(ispec)
+       if ( MJD_SPEC < 0.0D0 )           CYCLE
+       if ( MJD_SPEC > MJD + MJDEPS )    CYCLE
+       if ( MJD_SPEC > MJD_BEST ) then
+          MJD_BEST    = MJD_SPEC
+          ispec_match = ispec
+       endif
+    ENDDO
+    if ( ispec_match < 0 )             RETURN
+    if ( MJD - MJD_BEST > MJDMAX )     RETURN
+
+    CALL RDSPEC_DRIVER(ispec_match)   ! load LAMMIN/LAMMAX/SIM_FLAM arrays
+
+    LAMMIN_FILT = DBLE(FILTOBS_LAMRANGE(1,IFILTOBS))
+    LAMMAX_FILT = DBLE(FILTOBS_LAMRANGE(2,IFILTOBS))
+
+    DO ilam = 1, NLAMBIN_SPECTRUM(ispec_match)
+       LAMCEN = 0.5D0*(LAMMIN_SPECTRUM(ilam) + LAMMAX_SPECTRUM(ilam))
+       if ( LAMCEN < LAMMIN_FILT .or. LAMCEN > LAMMAX_FILT ) CYCLE
+       NBLAM = NBLAM + 1
+       if ( NBLAM > MXLAM_TBLSPEC ) then
+          write(C1ERR,'(A,I6)') 'NBLAM exceeds MXLAM_TBLSPEC = ', MXLAM_TBLSPEC
+          C2ERR = 'Increase LAMBIN_SED_TRUE bin size in sim'
+          CALL MADABORT(FNAM, C1ERR, C2ERR)
+       endif
+       LAMLIST(NBLAM)  = SNGL(LAMCEN)
+       FLUXLIST(NBLAM) = SNGL(SIM_FLAM_SPECTRUM(ilam))
+    ENDDO
+
+    RETURN
+  END SUBROUTINE GET_MODELSPEC_TRUE
 
 ! =====================================
     SUBROUTINE INIT_TABLE_MODELSPECVAR(ID,BLOCK)

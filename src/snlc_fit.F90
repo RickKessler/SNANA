@@ -4001,6 +4001,8 @@
     USE FILTCOM
     USE FITIDEALCOM
     USE TABLEVARCOM
+    USE CTRLCOM    ! Dec 9 2026: LSIM_SNANA
+    USE SNSIMCOM   ! Dec 9 2026: SIM_SALT2x0, SIM_SHAPEPAR, SIM_COLORPAR, ...
 ! subroutine ars
 
     INTEGER  & 
@@ -19531,6 +19533,7 @@
     INTEGER ID, i, ep
     INTEGER IFILT, IFILTOBS, IFILTOBS_TMP
     REAL    Tobs, z, x0, x1, c, MWEBV
+    REAL    Tobs_true, z_true   ! Dec 9 2026: for MODELSPEC_TRUE 
     REAL*8  FLUX8, FLUXERR8, MAG8, MAGERR8, KCOR8
     CHARACTER TEXTFMT*20, FNAM*24, TBNAME*20
 
@@ -19634,12 +19637,39 @@
            ENDIF
         endif
 
-        if ( DO_MODELSPEC_TRUE ) then
 
-           ! for Claude to finish
-           ! NBLAM_TBLSPEC = <fetch from true spec>  
-           CALL SNTABLE_FILL(IDTABLE_MODELSPEC_TRUE)  ! generic C function
+        if ( DO_MODELSPEC_TRUE ) then
+           ! Written by Claude mainly
+           ! Dec 9 2026: same as LCFIT spec above, but with SNANA-sim true
+           ! SALT2 params, redshift, MWEBV and PEAKMJD (no intrinsic scatter).
+           if ( .not. LSIM_SNANA ) then
+              C1ERR = 'MODELSPEC_TRUE table requires SNANA sim'
+              C2ERR = 'Remove modelspec_true from SNTABLE_LIST for real data'
+              CALL MADABORT(FNAM, C1ERR, C2ERR)
+           endif
+
+           z_true    = SIM_REDSHIFT_HELIO
+           Tobs_true = SNGL(TBLSPEC8_MJD - DBLE(SIM_PEAKMJD))
+
+           ! true-time columns for this table; LCFIT row already filled above
+           TBLSPEC_TOBS  = Tobs_true
+           TBLSPEC_TREST = Tobs_true / (1.0 + z_true)
+
+           NBLAM_TBLSPEC =  & 
+                getSpec_band_SALT2(IFILTOBS, Tobs_true,        &  ! (I)
+                TBLSPEC_WAVECOR,                               &  ! (I)
+                z_true, SIM_SALT2x0, SIM_SHAPEPAR,             &  ! (I)
+                SIM_COLORPAR, SIM_MWEBV,                       &  ! (I)
+                TBLSPEC_LAMLIST, TBLSPEC_FLUXLIST )               ! (O)
+
+           call  checkval_I("NBLAM_TBLSPEC"//char(0), 0, NBLAM_TBLSPEC, 1, MXLAM_TBLSPEC, FNAM//char(0),  &
+             20, 24)
+
+           IF ( NBLAM_TBLSPEC > 0 ) THEN
+              CALL SNTABLE_FILL(IDTABLE_MODELSPEC_TRUE)  ! generic C function
+           ENDIF
         endif
+
 
         ! xxxxxx mark delet Dec 2026 xxxxxx
         !IF ( NBLAM_TBLSPEC > MXLAM_TBLSPEC ) THEN

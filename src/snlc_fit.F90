@@ -19629,8 +19629,8 @@
                 z, x0, x1, c, MWEBV,                   &  ! (I)
                 TBLSPEC_LAMLIST, TBLSPEC_FLUXLIST )       ! (O)
            
-           call  checkval_I("NBLAM_TBLSPEC"//char(0), 0, NBLAM_TBLSPEC, 1, MXLAM_TBLSPEC, FNAM//char(0),  &
-             20, 24)
+           call  checkval_I("NBLAM_TBLSPEC"//char(0), 0, NBLAM_TBLSPEC, 1, MXLAM_TBLSPEC,  &
+                FNAM//char(0), 20, 24)
 
            IF ( NBLAM_TBLSPEC > 0 ) THEN
               CALL SNTABLE_FILL(IDTABLE_MODELSPEC_LCFIT)  ! generic C function
@@ -19662,25 +19662,13 @@
                 SIM_COLORPAR, SIM_MWEBV,                       &  ! (I)
                 TBLSPEC_LAMLIST, TBLSPEC_FLUXLIST )               ! (O)
 
-           call  checkval_I("NBLAM_TBLSPEC"//char(0), 0, NBLAM_TBLSPEC, 1, MXLAM_TBLSPEC, FNAM//char(0),  &
-             20, 24)
+           call  checkval_I("NBLAM_TBLSPEC"//char(0), 0, NBLAM_TBLSPEC, 1, MXLAM_TBLSPEC, &
+                FNAM//char(0),  20, 24)
 
            IF ( NBLAM_TBLSPEC > 0 ) THEN
               CALL SNTABLE_FILL(IDTABLE_MODELSPEC_TRUE)  ! generic C function
            ENDIF
         endif
-
-
-        ! xxxxxx mark delet Dec 2026 xxxxxx
-        !IF ( NBLAM_TBLSPEC > MXLAM_TBLSPEC ) THEN
-        !  write(C1ERR,661) NBLAM_TBLSPEC, MXLAM_TBLSPEC
-! 661                         !  format('NBLAM=',I5,' exceeds bound of ', I5)
-        !  c2err = 'Check MXLAM_TBLSPEC'
-        !  CALL MADABORT(FNAM, C1ERR, C2ERR)
-        !ENDIF
-        ! xxxxxxxxxxx end mark 
-
-
 
 400   CONTINUE
 

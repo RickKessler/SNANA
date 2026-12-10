@@ -22352,7 +22352,7 @@
 
     ! local var
     INTEGER LENBLOCK, LENLIST
-    CHARACTER varlist*100, CBLOCK*40
+    CHARACTER varlist*100, CBLOCK*40, str_zp*40
     CHARACTER FNAM*22
     EXTERNAL  & 
           SNTABLE_ADDCOL  & 
@@ -22388,14 +22388,7 @@
     VARLIST = 'BAND:C*1' // char(0)
     CALL SNTABLE_ADDCOL_str(ID, CBLOCK, EPTABLEVAR_LCPLOT%BAND, VARLIST,1,  & 
          LENBLOCK, 20 )
-
-    
-    if ( LSIM_SNANA ) then
-       VARLIST = 'SIM_FLUXCAL:F' // char(0)
-       CALL SNTABLE_ADDCOL_flt(ID, CBLOCK, EPTABLEVAR_LCPLOT%FLUXCAL_TRUE, VARLIST,1,  & 
-            LENBLOCK, 20 )
-    endif
-
+   
     VARLIST = 'FLUXCAL:F' // char(0)
     CALL SNTABLE_ADDCOL_flt(ID, CBLOCK, EPTABLEVAR_LCPLOT%FLUXCAL_DATA, VARLIST,1,  & 
          LENBLOCK, 20 )
@@ -22404,8 +22397,14 @@
     CALL SNTABLE_ADDCOL_flt(ID, CBLOCK, EPTABLEVAR_LCPLOT%FLUXCAL_ERR_DATA, VARLIST,1,  & 
          LENBLOCK, 20 )
 
-#if defined(SNFIT) || defined(PSNID)
+    if ( LSIM_SNANA .or. LSIM_MAGOBS ) then  
+       VARLIST = 'SIM_FLUXCAL:F' // char(0)
+       CALL SNTABLE_ADDCOL_flt(ID, CBLOCK, EPTABLEVAR_LCPLOT%FLUXCAL_TRUE, VARLIST,1,  & 
+            LENBLOCK, 20 )
+    endif
 
+
+#if defined(SNFIT) || defined(PSNID)
     VARLIST = 'CHI2:F' // char(0)
     CALL SNTABLE_ADDCOL_flt(ID, CBLOCK, EPTABLEVAR_LCPLOT%CHI2, VARLIST,1,  & 
          LENBLOCK, 20 )
@@ -22440,16 +22439,18 @@
     CALL APPEND_TBFILE_HEAD_FORTRAN(ID, "BAND", &
          "filter band", FNAM)
 
-    if ( LSIM_SNANA ) then
+    write(str_zp,440) ZP_FLUXCAL
+440 format('mag = ', F6.2,' - 2.5*log10(FLUXCAL)' )
+    CALL APPEND_TBFILE_HEAD_FORTRAN(ID, "FLUXCAL", &
+         "calibrated flux, "// str_zp, FNAM)
+
+    CALL APPEND_TBFILE_HEAD_FORTRAN(ID, "FLUXCAL_ERR", &
+         "calibrated flux uncertainty", FNAM)
+
+    if ( LSIM_SNANA .or. LSIM_MAGOBS) then
        CALL APPEND_TBFILE_HEAD_FORTRAN(ID, "SIM_FLUXCAL", &
             "true flux (SIM or overlaid flux)", FNAM)
     endif
-
-    CALL APPEND_TBFILE_HEAD_FORTRAN(ID, "FLUXCAL", &
-         "calibrated flux (nJy)", FNAM)
-
-    CALL APPEND_TBFILE_HEAD_FORTRAN(ID, "FLUXCAL_ERR", &
-         "calibrated flux uncertainty (nJy)", FNAM)
 
 #if defined(SNFIT) || defined(PSNID)
     CALL APPEND_TBFILE_HEAD_FORTRAN(ID, "CHI2", &

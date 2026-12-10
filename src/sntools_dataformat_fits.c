@@ -4458,7 +4458,7 @@ void rd_snfitsio_open(int ifile, int photflag_open, int vbose, char *callFun) {
   istat = 0;  // reset in case CODE_IVERSION key does not exist.
 
   if ( vbose )
-    { printf("\t [CODE_IVERSION = %d] \n", SNFITSIO_CODE_IVERSION); fflush(stdout); }
+    { printf("\t CODE_IVERSION = %d \n", SNFITSIO_CODE_IVERSION); fflush(stdout); }
   
   // - - - - - - - -
   // Oct 2020: read SNANA_VERSION in header
@@ -4527,6 +4527,12 @@ void rd_snfitsio_open(int ifile, int photflag_open, int vbose, char *callFun) {
   SNFITSIO_DATAFLAG       = (strcmp(DTYPE, DATATYPE_DATA      ) == 0 );
   SNFITSIO_SIMFLAG_SNANA  = (strcmp(DTYPE, DATATYPE_SIM_SNANA ) == 0 );
   SNFITSIO_SIMFLAG_MAGOBS = (strcmp(DTYPE, DATATYPE_SIM_MAGOBS) == 0 );
+  
+  if ( vbose ) {
+    printf("\t IS[DATA, SIM_SNANA, FAKES] = %d %d %d \n",
+	   SNFITSIO_DATAFLAG, SNFITSIO_SIMFLAG_SNANA, SNFITSIO_SIMFLAG_MAGOBS ); 
+    fflush(stdout); //.xyz
+  }
 
   // check option to treat sim like real data
   if ( SNFITSIO_SIMFLAG_SNANA && SNFITSIO_noSIMFLAG_SNANA ) {

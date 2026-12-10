@@ -1687,7 +1687,11 @@ class LightCurveFit(Program):
         wdlist            = line.split()
         index_str_remain  = next((i for i, s in enumerate(wdlist) if "remain" in s), -1)
         index_time_remain = index_str_remain - 2  # beware fragile !!!
-        t_remain          = float(wdlist[index_time_remain])  # minutes
+
+        try:
+            t_remain = float(wdlist[index_time_remain])  # minutes
+        except:
+            t_remain = -9
 
         return t_remain
 

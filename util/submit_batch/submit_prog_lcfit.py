@@ -1691,6 +1691,7 @@ class LightCurveFit(Program):
         try:
             t_remain = float(wdlist[index_time_remain])  # minutes
         except:
+            logging.info(f"WARNING: unable to parse t_remain value from line = {line}; set to -9.")
             t_remain = -9
 
         return t_remain

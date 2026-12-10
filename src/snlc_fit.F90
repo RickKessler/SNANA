@@ -19644,12 +19644,12 @@
            CALL GET_MODELSPEC_TRUE(IFILTOBS, TBLSPEC8_MJD,         &  ! (I)
                 NBLAM_TBLSPEC, TBLSPEC_LAMLIST, TBLSPEC_FLUXLIST)     ! (O)
 
-           NBLAM_TBLSPEC =  & 
-                getSpec_band_SALT2(IFILTOBS, Tobs_true,        &  ! (I)
-                TBLSPEC_WAVECOR,                               &  ! (I)
-                z_true, SIM_SALT2x0, SIM_SHAPEPAR,             &  ! (I)
-                SIM_COLORPAR, SIM_MWEBV,                       &  ! (I)
-                TBLSPEC_LAMLIST, TBLSPEC_FLUXLIST )               ! (O)
+           !NBLAM_TBLSPEC =  & 
+           !     getSpec_band_SALT2(IFILTOBS, Tobs_true,        &  ! (I)
+           !     TBLSPEC_WAVECOR,                               &  ! (I)
+           !      z_true, SIM_SALT2x0, SIM_SHAPEPAR,             &  ! (I)
+           !      SIM_COLORPAR, SIM_MWEBV,                       &  ! (I)
+           !      TBLSPEC_LAMLIST, TBLSPEC_FLUXLIST )               ! (O)
 
            call  checkval_I("NBLAM_TBLSPEC"//char(0), 0, NBLAM_TBLSPEC, 1, MXLAM_TBLSPEC, &
                 FNAM//char(0),  20, 24)

@@ -813,7 +813,7 @@ void copy_SNDATA_HEAD(int copyFlag, char *key, int NVAL,
 
 
 // = = = = = = = = = = = = = = = = = = = = = = = = 
-int select_MJD_SNDATA(int OPTMASK, double *CUTWIN_MJD, char *CID) {
+int select_MJD_SNDATA(int OPTMASK, double *CUTWIN_MJD, char *CID, int NOBS_KEEP, int *OBS_KEEP_LIST) {
 
   // Created Feb 11 2021
   // Use input CUTWIN_MJD to select a subset of observations
@@ -831,8 +831,20 @@ int select_MJD_SNDATA(int OPTMASK, double *CUTWIN_MJD, char *CID) {
   //        1 -> udpate SNDATA.NOBS_STORE
   //        2 -> udpate SNDATA.NOBS and SNDATA.NEPOCH
   //        3 -> update both
+  //        4 -> ignore CUTWIN_MJD and instead keep NOBS_KEEP obs given by
+  //             OBS_KEEP_LIST. Use this when the selected obs are not 
+  //             a contiguous MJD window (e.g., EARLYLC, TRUEFLUX).
+  //             If bit 2 is also set, SNDATA.NOBS = NOBS_KEEP, but 
+  //             SNDATA.NEPOCH is NOT changed; instead, OBSFLAG_WRITE
+  //             is set false for the obs that are not kept so that
+  //             the FITS/TEXT writers skip them.
   //   CUTWIN_MJD:  MJD_RANGE to apply selection for NOBS
   //   CID:         for diagnostic dump 
+  //   NOBS_KEEP:   number of obs to keep; used only for OPTMASK & 4
+  //   OBS_KEEP_LIST: [NOBS_KEEP] index (fortran-like, starting at 1) of each 
+  //             kept obs, relative to the OBS_STORE_LIST from the previous 
+  //             call (i.e., relative to the obs arrays held by the caller).
+  //             Must be in increasing order. Used only for OPTMASK & 4.
   //
   // Output:
   //     Function returns SNDATA.NOBS_STORE
@@ -841,10 +853,12 @@ int select_MJD_SNDATA(int OPTMASK, double *CUTWIN_MJD, char *CID) {
   //    HISTORY
   //
   // Aug 2026: pass OPTMASK and CID
+  // Dec 2026: add OPTMASK bit 4 and NOBS_KEEP arg for non-contiguous selection
   //
 
   int  UPDATE_NOBS_STORE = (OPTMASK & 1);
   int  UPDATE_NOBS       = (OPTMASK & 2);
+  int  KEEP_LIST         = (OPTMASK & 4);
 
   int  o, NOBS_STORE  = 0;
   int  NOBS = SNDATA.NOBS ;
@@ -855,12 +869,46 @@ int select_MJD_SNDATA(int OPTMASK, double *CUTWIN_MJD, char *CID) {
 
   // ---------- BEGIN -------
 
-  for(o=1; o <= NOBS; o++ ) {  // note fortran-like index
-    MJD = SNDATA.MJD[o];
-    if ( MJD < CUTWIN_MJD[0] ) { continue; }
-    if ( MJD > CUTWIN_MJD[1] ) { continue; }
-    SNDATA.OBS_STORE_LIST[NOBS_STORE] = o ;
-    NOBS_STORE++ ;
+  if ( KEEP_LIST ) {
+    int NOBS_PREV = SNDATA.NOBS_STORE;  // size of previous OBS_STORE_LIST
+    int OBS_STORE_LIST_PREV[MXEPOCH];
+    int i, iprev, ep;
+    if ( NOBS_PREV < 0 || NOBS_KEEP > NOBS_PREV ) {
+      sprintf(c1err,"NOBS_KEEP=%d exceeds previous NOBS_STORE=%d (CID=%s)", 
+	      NOBS_KEEP, NOBS_PREV, CID);
+      sprintf(c2err,"Check OPTMASK=%d", OPTMASK);
+      errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
+    }
+    for(i=0; i < NOBS_PREV; i++ ) 
+      { OBS_STORE_LIST_PREV[i] = SNDATA.OBS_STORE_LIST[i]; }
+
+    for(i=0; i < NOBS_KEEP; i++ ) {
+      iprev = OBS_KEEP_LIST[i] - 1;
+      if ( iprev < 0 || iprev >= NOBS_PREV ) {
+	sprintf(c1err,"Invalid OBS_KEEP_LIST[%d]=%d (NOBS_PREV=%d, CID=%s)", 
+		i, OBS_KEEP_LIST[i], NOBS_PREV, CID);
+	sprintf(c2err,"Check OPTMASK=%d", OPTMASK);
+	errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
+      }
+      SNDATA.OBS_STORE_LIST[NOBS_STORE] = OBS_STORE_LIST_PREV[iprev];
+      NOBS_STORE++ ;
+    }
+
+    // tell writers to skip all obs that are not kept
+    if ( UPDATE_NOBS ) {
+      for(ep=1; ep <= SNDATA.NEPOCH; ep++ ) { SNDATA.OBSFLAG_WRITE[ep] = false; }
+      for(i=0; i < NOBS_STORE; i++ ) 
+	{ SNDATA.OBSFLAG_WRITE[ SNDATA.OBS_STORE_LIST[i] ] = true; }
+    }
+  }
+  else {
+    for(o=1; o <= NOBS; o++ ) {  // note fortran-like index
+      MJD = SNDATA.MJD[o];
+      if ( MJD < CUTWIN_MJD[0] ) { continue; }
+      if ( MJD > CUTWIN_MJD[1] ) { continue; }
+      SNDATA.OBS_STORE_LIST[NOBS_STORE] = o ;
+      NOBS_STORE++ ;
+    }
   }
 
   if ( LDMP ) {
@@ -872,15 +920,19 @@ int select_MJD_SNDATA(int OPTMASK, double *CUTWIN_MJD, char *CID) {
   if ( UPDATE_NOBS_STORE ) 
     { SNDATA.NOBS_STORE = NOBS_STORE ; }  // should always do this for analysis
 
-  if ( UPDATE_NOBS )
-    { SNDATA.NOBS  = SNDATA.NEPOCH = NOBS_STORE ;  } // do this for modifying NOBS in reformat
+  if ( UPDATE_NOBS ) { 
+    // do this for modifying NOBS in reformat; for KEEP_LIST, NEPOCH must
+    // remain the full epoch range since writers loop 1 to NEPOCH using OBSFLAG_WRITE
+    SNDATA.NOBS = NOBS_STORE ;  
+    if ( !KEEP_LIST ) { SNDATA.NEPOCH = NOBS_STORE ; }
+  }
 
   return(NOBS_STORE) ;
 
 } // end select_MJD_SNDATA
 
-int select_mjd_sndata__(int *OPTMASK, double *MJD_WINDOW, char *CID) 
-{  return select_MJD_SNDATA(*OPTMASK, MJD_WINDOW, CID); }
+int select_mjd_sndata__(int *OPTMASK, double *MJD_WINDOW, char *CID, int *NOBS_KEEP, int *OBS_KEEP_LIST) 
+{  return select_MJD_SNDATA(*OPTMASK, MJD_WINDOW, CID, *NOBS_KEEP, OBS_KEEP_LIST); }
 
 // = = = = = = = = = = = = = = = = = = = = = = = =
 void host_property_list_sndata(char *HOST_PROPERTY_LIST) {

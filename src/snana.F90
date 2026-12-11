@@ -632,6 +632,7 @@
         ,ISNLC_SEASON_INDEX      &  ! index of continuous viewing season
         ,ISNLC_FAKE              &  ! => real data, else it's a fake
         ,ISNLC_DETNUM(MXEPOCH)   &  ! read from header (May 2017)
+        ,ISNLC_OBS_ORIG(MXEPOCH) &  ! Dec 2026: index before SELECT_EPOCH_DRIVER
         ,ISNLC_IMGNUM(MXEPOCH)   &  ! Oct 2021: IMAGE NUNBER (e.g., EXPNUM, VISIT_ID)
         ,ISNLC_IDFIELD(MXEPOCH)  &  ! integer field id
         ,ISNLC_NFIELD_OVP        &  ! number of fields (>=2 for overlap)
@@ -4886,7 +4887,7 @@
     
     REAL*8, PARAMETER :: MJD_SAFETEY = 10.0  ! extra margin for MJD window
 
-    INTEGER OPT, NOBS_ORIG, NOBS_STORE,  o, IFILT, IFILT_OBS, OPTMASK
+    INTEGER OPT, NOBS_STORE, NOBS_KEEP, OBS_KEEP_LIST(MXEPOCH), o, IFILT, IFILT_OBS, OPTMASK
     INTEGER LENCCID, LENTMP
     REAL*8 DARRAY(MXEPOCH), MJD_WINDOW(2), MJD
     REAL   z, z1, TOBS_MIN, TOBS_MAX
@@ -4919,8 +4920,9 @@
        if ( MJD_WINDOW(2) > 90000.0 ) MJD_WINDOW(2) = 90000.0
     endif
 
-    OPTMASK = 1  ! update SNDATA.NOBS_STORE
-    NOBS_STORE = SELECT_MJD_SNDATA(OPTMASK, MJD_WINDOW, CCID_forC, LENCCID)  ! C function
+    OPTMASK    = 1  ! update SNDATA.NOBS_STORE
+    NOBS_KEEP  = 0  ! not used for MJD-window selection
+    NOBS_STORE = SELECT_MJD_SNDATA(OPTMASK, MJD_WINDOW, CCID_forC, NOBS_KEEP, OBS_KEEP_LIST)  ! C function
 
     if ( NOBS_STORE > MXEPOCH ) then
        write(C1ERR,660) NOBS_STORE, MXEPOCH
@@ -5115,35 +5117,35 @@
     ! Since SET_PEAKMJD has not been called [yet],
     ! apply all epoch cuts EXCEPT for Trest.
 
+    ! store original index of each obs to track which ones survive the cuts
+    DO o = 1, NOBS_STORE; ISNLC_OBS_ORIG(o) = o ; ENDDO
+
     CALL SELECT_EPOCH_DRIVER(1) ! 1 -> all obs/epoch cuts EXCEPT for Trest
 
     ! - - - - - - - - - - - - - - - - - - - 
     ! Aug 2026: if re-writing data and EARLYLC options is set, 
-    ! update SNDATA.NOBS accordingly  .xyz
+    ! update SNDATA.NOBS accordingly.
+    ! Dec 2026: also for TRUEFLUX selection. SELECT_EPOCH_DRIVER above has
+    ! already compacted the epoch arrays to the selected obs, which are not
+    ! necessarily contiguous in MJD. Pass the list of surviving obs (OPTMASK bit 4)
+    ! so that SNDATA keeps only these obs for the reformat output.
     REQUIRE_TRUEFLUX = ( CUTWIN_TREST_TRUEFLUX(1) < 998.0 )  ! require true(sim) flux > 0
     UPD_NOBS = ( USE_EARLYLC .or. REQUIRE_TRUEFLUX )
 
     IF ( REFORMAT_SNANA .and. UPD_NOBS ) then
 
-       if ( USE_EARLYLC ) then
-          MJD_WINDOW(2) = MJDLAST_SELECT + 0.0001
+       ! number of epochs left after SELECT_EPOCH_DRIVER
+       NOBS_KEEP = 0
+       if ( ISNLC_NEWMJD_STORE > 0 ) then
+          NOBS_KEEP = ISNLC_EPOCH_RANGE_NEWMJD(2,ISNLC_NEWMJD_STORE)
        endif
-       if ( REQUIRE_TRUEFLUX ) then
-          MJD_WINDOW(1) = SNLC8_MJD_WINDOW_TRUEFLUX(1) - 0.1
-          MJD_WINDOW(2) = SNLC8_MJD_WINDOW_TRUEFLUX(2) + 0.1
-       endif
+       DO o = 1, NOBS_KEEP; OBS_KEEP_LIST(o) = ISNLC_OBS_ORIG(o); ENDDO
 
-       print*,' xxx MJD_WIN -> ', MJD_WINDOW 
-
-       OPTMASK = 1+2  ! update SNDATA.NOBS_STORE and SNDATA.NOBS
-       NOBS_ORIG  = NOBS_STORE
-       NOBS_STORE = SELECT_MJD_SNDATA(OPTMASK, MJD_WINDOW, CCID_forC, LENCCID)  ! C function
+       OPTMASK = 1+2+4  ! update NOBS_STORE and NOBS; keep only obs in OBS_KEEP_LIST
+       NOBS_STORE = SELECT_MJD_SNDATA(OPTMASK, MJD_WINDOW, CCID_forC, NOBS_KEEP, OBS_KEEP_LIST)  ! C function
        ISNLC_NEWMJD_STORE = NOBS_STORE  ! store in global
        ISNLC_NEPOCH_STORE = NOBS_STORE
 
-!       write(6,65) SNLC_CCID, MJD_WINDOW(2), NOBS_STORE, NOBS_STORE
-!65     format(' xxx CID=',A12,'  MAXMJD=',F10.4,'  NOBS_STORE=', I4,' -> ', I4)
-       
     ENDIF
 
     RETURN
@@ -14888,6 +14890,7 @@
 ! PHOT section of TEXT format ... but not read from PHOT-FITS file??
     ISNLC_DETNUM(EP1)        = ISNLC_DETNUM(EP2)
     ISNLC_IMGNUM(EP1)        = ISNLC_IMGNUM(EP2)
+    ISNLC_OBS_ORIG(EP1)      = ISNLC_OBS_ORIG(EP2)
 
     IF ( ISJOB_SIM ) THEN
       SIM_EPMAGOBS(EP1)          = SIM_EPMAGOBS(EP2)

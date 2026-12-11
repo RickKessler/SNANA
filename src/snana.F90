@@ -645,15 +645,16 @@
 
     REAL*8  & 
          SNLC8_RA         &  ! RA   vs. SN
-        ,SNLC8_DEC        &  ! DEC  vs. SN
-        ,SNLC8_MJD(MXEPOCH)   &  ! MJD for each epoch
-        ,SNLC8_MJDMIN         &  !   min MJD among all measurements
-        ,SNLC8_MJDMAX         &  !   max MJD ...
-        ,SNLC8_MJD_TRIGGER    &  ! MJD of trigger bit (see PHOTFLAG_TRIGGER)
-        ,SNLC8_MJD_DETECT_FIRST  & 
-        ,SNLC8_MJD_DETECT_LAST  & 
-        ,SNLC8_FLUXCAL(MXEPOCH)  &  ! to call functions requiring double
-        ,SNLC8_FLUXCAL_ERRTOT(MXEPOCH)
+         ,SNLC8_DEC        &  ! DEC  vs. SN
+         ,SNLC8_MJD(MXEPOCH)   &  ! MJD for each epoch
+         ,SNLC8_MJDMIN         &  !   min MJD among all measurements
+         ,SNLC8_MJDMAX         &  !   max MJD ...
+         ,SNLC8_MJD_TRIGGER    &  ! MJD of trigger bit (see PHOTFLAG_TRIGGER)
+         ,SNLC8_MJD_DETECT_FIRST  & 
+         ,SNLC8_MJD_DETECT_LAST  & 
+         ,SNLC8_FLUXCAL(MXEPOCH)  &  ! to call functions requiring double
+         ,SNLC8_FLUXCAL_ERRTOT(MXEPOCH)  &
+         ,SNLC8_MJD_WINDOW_TRUEFLUX(2)    ! MJD window for trueflux > 0 ; Dec 2026
 
     REAL  & 
          SNLC_ZHELIO         &  ! redshift used for final analysis
@@ -764,10 +765,10 @@
         ,SNLC_FIELDLIST*(MXCHAR_FIELDNAME) ! e.g., '82S', '82N+82S'
 
 
-! - - - - -  ADDCOL stuff - - - - - - -
-! ADDCOL arrays are loaded with original filter indices,
-! or with REMAPed filter indices. Allows using unique
-! pointer for calls to SNTABLE_ADDCOL.
+    ! - - - - -  ADDCOL stuff - - - - - - -
+    ! ADDCOL arrays are loaded with original filter indices,
+    ! or with REMAPed filter indices. Allows using unique
+    ! pointer for calls to SNTABLE_ADDCOL.
 
     CHARACTER  & 
           ADDCOL_FILTERS*(MXFILT_ALL) ! SURVEY_FILTERS
@@ -1330,8 +1331,8 @@
     USE SNPAR
     IMPLICIT NONE
 
-! for fakes and sim, compute sum[F-Ftrue]^2/sigma^2 per band
-! The zeroth element is all bands together.
+    ! for fakes and sim, compute sum[F-Ftrue]^2/sigma^2 per band
+    ! The zeroth element is all bands together.
 
     REAL  & 
          CHI2_TRUEFLUX(0:MXFILT_ALL)  & 
@@ -1391,8 +1392,8 @@
         ,CUTBIT_OFFSET_SNRMAX  = 35 + MXFILT_SNRMAX  & 
         ,CUTBIT_MJD_MARKER     = CUTBIT_OFFSET_SNRMAX + MXFILT_SNRMAX  & 
         ,NCUTBIT_SNLC          = CUTBIT_MJD_MARKER  & 
-! SN-dependent cuts above
-!  MJD-dependent cuts below
+        ! SN-dependent cuts above
+        !  MJD-dependent cuts below
         ,CUTBIT_PSF          = CUTBIT_MJD_MARKER + 1   &  ! PSF cut
         ,CUTBIT_ZP           = CUTBIT_MJD_MARKER + 2   &  ! ZP  cut (Feb 2018)
         ,CUTBIT_ZPERR        = CUTBIT_MJD_MARKER + 3   &  ! ZPERR (Feb 2020)
@@ -1401,13 +1402,12 @@
         ,CUTBIT_Tobs         = CUTBIT_MJD_MARKER + 6  & 
         ,CUTBIT_MJD          = CUTBIT_MJD_MARKER + 7  & 
         ,CUTBIT_TREST_TRUEFLUX2= CUTBIT_MJD_MARKER + 8  & 
-        ,CUTBIT_ERRTEST      = CUTBIT_MJD_MARKER + 9  & 
-        ,CUTBIT_SIM_PULL     = CUTBIT_MJD_MARKER + 10  &  ! Mar 2021
-        ,CUTBIT_OFFSET       = CUTBIT_SIM_PULL  & 
+        ,CUTBIT_ERRTEST      = CUTBIT_MJD_MARKER + 9    & 
+        ,CUTBIT_SIM_PULL     = CUTBIT_MJD_MARKER + 10   &  ! Mar 2021
+        ,CUTBIT_OFFSET       = CUTBIT_SIM_PULL    & 
         ,NCUTBIT             = CUTBIT_OFFSET 
           
-
-! Define cut-masks with 64-BIT integers
+    ! Define cut-masks with 64-BIT integers
 
     INTEGER*8  & 
          CUTMASK8_SN              &  ! cutmask for each SN
@@ -4886,11 +4886,12 @@
     
     REAL*8, PARAMETER :: MJD_SAFETEY = 10.0  ! extra margin for MJD window
 
-    INTEGER OPT, NOBS_STORE, NOBS_TMP, o, IFILT, IFILT_OBS, OPTMASK
+    INTEGER OPT, NOBS_ORIG, NOBS_STORE,  o, IFILT, IFILT_OBS, OPTMASK
     INTEGER LENCCID, LENTMP
     REAL*8 DARRAY(MXEPOCH), MJD_WINDOW(2), MJD
     REAL   z, z1, TOBS_MIN, TOBS_MAX
     CHARACTER STRING*12, FNAM*14, CFILT*2, CCID_forC*(MXCHAR_CCID)
+    LOGICAL  UPD_NOBS, REQUIRE_TRUEFLUX
 
     INTEGER  SELECT_MJD_SNDATA
     EXTERNAL SELECT_MJD_SNDATA
@@ -4898,13 +4899,13 @@
 ! ---------- BEGIN --------
 
     FNAM = 'RDOBS_DRIVER'
-! set MJD window for copy SNDATA obs
+    ! set MJD window for copy SNDATA obs
     MJD_WINDOW(1) = 0.0;   MJD_WINDOW(2) = 1.0E6  ! default
 
     LENCCID = ISNLC_LENCCID
     CCID_forC = SNLC_CCID(1:LENCCID) // char(0)
 
-! check to refine window around approx peakmjd
+    ! check to refine window around approx peakmjd
     if ( SNLC_SEARCH_PEAKMJD > 40000.0 ) then
        z  = SNLC_REDSHIFT
        z1 = 1.0 + z ;
@@ -4931,11 +4932,11 @@
     ISNLC_NEWMJD_STORE = NOBS_STORE  ! store in global
     ISNLC_NEPOCH_STORE = NOBS_STORE
 
-! - - - - - - - - - - -
-! fetch SNDATA values and load fortran globals
+    ! - - - - - - - - - - -
+    ! fetch SNDATA values and load fortran globals
 
     OPT = OPTMASK_SNDATA_OBS
-!     &    + OPTMASK_SNDATA_DUMP
+    !     &    + OPTMASK_SNDATA_DUMP
 
     DARRAY(1) = -999.0 ;      STRING = ''
 
@@ -5036,7 +5037,7 @@
             NOBS_STORE, STRING, DARRAY, OPT)
     DO o=1,NOBS_STORE; SNLC_GAIN(o)=SNGL(DARRAY(o)); ENDDO
 
-! read optional variables for Atmos/DCR (Jul 2023)
+       ! read optional variables for Atmos/DCR (Jul 2023)
     FOUND_ATMOS = .FALSE.
     CALL FETCH_SNDATA_WRAPPER("AIRMASS",  & 
               NOBS_STORE, STRING, DARRAY, OPT)
@@ -5056,19 +5057,19 @@
     ENDIF
 
 
-! ----------------------------------------------
-! ----------- SIM QUANTITIES BELOW -------------
-! ----------------------------------------------
+    ! ----------------------------------------------
+    ! ----------- SIM QUANTITIES BELOW -------------
+    ! ----------------------------------------------
 
     if ( .NOT. ISJOB_SIM ) GOTO 800
 
-! read SIM_MAGOBS for SNANA sim or FAKES ...
+    ! read SIM_MAGOBS for SNANA sim or FAKES ...
 
     CALL FETCH_SNDATA_WRAPPER("SIM_MAGOBS",  & 
             NOBS_STORE, STRING, DARRAY, OPT)
     DO o=1,NOBS_STORE; SIM_EPMAGOBS(o)=SNGL(DARRAY(o)); ENDDO
 
-! the rest is for SNANA sim only ...
+       ! the rest is for SNANA sim only ...
 
     if ( .NOT. LSIM_SNANA ) GOTO 800
 
@@ -5082,8 +5083,8 @@
 ! ---------------------------------
  800  CONTINUE
 
-! compute a few misc variables related to input data;
-! these are essentially change of units.
+    ! compute a few misc variables related to input data;
+    ! these are essentially change of units.
 
     DO o = 1, NOBS_STORE
       CALL SET_EPVAR_MISC(o)   ! set SNLC_ZP (ADU or Npe) and PSF_FWHM
@@ -5111,28 +5112,39 @@
 !     &        o, ifilt, ifilt_obs
     ENDDO
 
-! Since SET_PEAKMJD has not been called [yet],
-! apply all epoch cuts EXCEPT for Trest.
+    ! Since SET_PEAKMJD has not been called [yet],
+    ! apply all epoch cuts EXCEPT for Trest.
 
     CALL SELECT_EPOCH_DRIVER(1) ! 1 -> all obs/epoch cuts EXCEPT for Trest
 
     ! - - - - - - - - - - - - - - - - - - - 
     ! Aug 2026: if re-writing data and EARLYLC options is set, 
-    ! update SNDATA.NOBS accordingly
-    IF ( REFORMAT_SNANA .and. USE_EARLYLC ) then
-       MJD_WINDOW(2) = MJDLAST_SELECT + 0.0001
-       NOBS_TMP   = NOBS_STORE
+    ! update SNDATA.NOBS accordingly  .xyz
+    REQUIRE_TRUEFLUX = ( CUTWIN_TREST_TRUEFLUX(1) < 998.0 )  ! require true(sim) flux > 0
+    UPD_NOBS = ( USE_EARLYLC .or. REQUIRE_TRUEFLUX )
+
+    IF ( REFORMAT_SNANA .and. UPD_NOBS ) then
+
+       if ( USE_EARLYLC ) then
+          MJD_WINDOW(2) = MJDLAST_SELECT + 0.0001
+       endif
+       if ( REQUIRE_TRUEFLUX ) then
+          MJD_WINDOW(1) = SNLC8_MJD_WINDOW_TRUEFLUX(1) - 0.1
+          MJD_WINDOW(2) = SNLC8_MJD_WINDOW_TRUEFLUX(2) + 0.1
+       endif
+
+       print*,' xxx MJD_WIN -> ', MJD_WINDOW 
 
        OPTMASK = 1+2  ! update SNDATA.NOBS_STORE and SNDATA.NOBS
+       NOBS_ORIG  = NOBS_STORE
        NOBS_STORE = SELECT_MJD_SNDATA(OPTMASK, MJD_WINDOW, CCID_forC, LENCCID)  ! C function
        ISNLC_NEWMJD_STORE = NOBS_STORE  ! store in global
        ISNLC_NEPOCH_STORE = NOBS_STORE
 
-!       write(6,65) SNLC_CCID, MJD_WINDOW(2), NOBS_TMP, NOBS_STORE
+!       write(6,65) SNLC_CCID, MJD_WINDOW(2), NOBS_STORE, NOBS_STORE
 !65     format(' xxx CID=',A12,'  MAXMJD=',F10.4,'  NOBS_STORE=', I4,' -> ', I4)
        
     ENDIF
-
 
     RETURN
   END SUBROUTINE RDOBS_DRIVER
@@ -10407,9 +10419,8 @@
 ! Jul 18 2023: check OPT_REFORMAT_SPECTRA
 ! Apr 19 2025: check new option for BAND_NAME
 ! Oct 22 2025: pass IVERS index for VERSION_PHOTOMETRY
-! Jul 30 2206: MXWR_TEXT = 400 -> 1000
+! Jul 30 2026: MXWR_TEXT = 400 -> 1000
 ! -------------
-
 
     USE SNDATCOM
     USE SNLCINP_NML
@@ -10474,35 +10485,35 @@
 ! =====================================
     SUBROUTINE copy_SNDATA_MISC(OPT)
 
-! Created Mar 14 2021
-! Update SNDATA struct variables that could be modified here in snana.exe;
-! for re-writting in FITS or TEXT format with changes from original data file:
-! 
-! May 26 2026: pass OPT as argument to determin GLOBAL, HEAD, OBS
-!
-!
-!   + PEAKMJD                ( if OPT_SETPKMJD > 0)
-!   + MWEBV[_ERR]            ( if OPT_MWEBV    > 0)
-!   + REDSHIFT_CMB[_ERR]
-!   + REDSHIFT_HELIO[_ERR]
-!   + VPEC[_ERR]
-!   + NPRIVATE               set to 0 OPT_REFORMAT_PRIVATE=F (Jan 2022)
-!   + HOSTGAL_LOGMASS[_ERR]  ??? TO DO (how to handle mutliple hosts?)
-!   + HOSTGAL_sSFR[_ERR]     ??? TO DO (idem)
-! 
-!   + FLUXCAL      # if MAGCOR_INFILE is set  (Dec 2021)
-!   + FLUXCALERR   # if FLUXMODELERR_FILE is set (Dec 2021)
-! 
-!   + MJD_TRIGGER        # if PHOTFLAG_TRIGGER > 0
-!   + MJD_DETECT_FIRST   # if PHOTFLAG_DETECT > 0
-!   + MJD_DETECT_LAST    # idem
-! 
-!   + MWMAGCOR_[band]  # Nov 2023
-!   + BAND name        # Apr 2025
-! 
-!   + photo-z quantiles  # Oct 14 2025
-!   + update FLUXCAL[ERR] if ZP_FLUXCAL_REFORMAT > 0
-! -------------
+      ! Created Mar 14 2021
+      ! Update SNDATA struct variables that could be modified here in snana.exe;
+      ! for re-writting in FITS or TEXT format with changes from original data file:
+      ! 
+      ! May 26 2026: pass OPT as argument to determin GLOBAL, HEAD, OBS
+      !
+      !
+      !   + PEAKMJD                ( if OPT_SETPKMJD > 0)
+      !   + MWEBV[_ERR]            ( if OPT_MWEBV    > 0)
+      !   + REDSHIFT_CMB[_ERR]
+      !   + REDSHIFT_HELIO[_ERR]
+      !   + VPEC[_ERR]
+      !   + NPRIVATE               set to 0 OPT_REFORMAT_PRIVATE=F (Jan 2022)
+      !   + HOSTGAL_LOGMASS[_ERR]  ??? TO DO (how to handle mutliple hosts?)
+      !   + HOSTGAL_sSFR[_ERR]     ??? TO DO (idem)
+      ! 
+      !   + FLUXCAL      # if MAGCOR_INFILE is set  (Dec 2021)
+      !   + FLUXCALERR   # if FLUXMODELERR_FILE is set (Dec 2021)
+      ! 
+      !   + MJD_TRIGGER        # if PHOTFLAG_TRIGGER > 0
+      !   + MJD_DETECT_FIRST   # if PHOTFLAG_DETECT > 0
+      !   + MJD_DETECT_LAST    # idem
+      ! 
+      !   + MWMAGCOR_[band]  # Nov 2023
+      !   + BAND name        # Apr 2025
+      ! 
+      !   + photo-z quantiles  # Oct 14 2025
+      !   + update FLUXCAL[ERR] if ZP_FLUXCAL_REFORMAT > 0
+      ! -------------
 
     USE SNDATCOM
     USE SNLCINP_NML
@@ -10551,7 +10562,7 @@
       DVAL(1)  = DBLE(SNLC_MWEBV_ERR)
       CALL copy_SNDATA_HEAD(COPYFLAG, cKEY, NARG, cSTRING, DVAL, LEN_KEY, LEN_STR)
 
-! write MWXT mag as diagnostic (not used)
+      ! write MWXT mag as diagnostic (not used)
       do ifilt     = 1, NFILTDEF_SURVEY
          ifilt_obs = IFILTDEF_MAP_SURVEY(ifilt)
          cfilt     = filtdef_string(ifilt_obs:ifilt_obs)
@@ -10562,10 +10573,10 @@
 
     ENDIF
 
-! always update redshift and vpec info in case of header-override
-! or other calculated update.
+    ! always update redshift and vpec info in case of header-override
+    ! or other calculated update.
 
-! zCMB
+    ! zCMB
     if ( DO_HEAD ) then
        cKEY     = "REDSHIFT_CMB" // char(0)
        DVAL(1)  = DBLE(SNLC_zCMB)
@@ -10595,17 +10606,17 @@
     endif
 
 
-! check option to exclude PRIVATE variables from output.
-! Do NOT modify NVAR_PRIVATE.
+    ! check option to exclude PRIVATE variables from output.
+    ! Do NOT modify NVAR_PRIVATE.
     IF ( DO_HEAD .and. .NOT. REFORMAT_PRIVATE .and. NVAR_PRIVATE > 0 ) then
       cKEY     = "NVAR_PRIVATE"  // char(0)
       DVAL(1)  = -1.0   ! -1 means disable to avoid abort on NVAR change
       CALL copy_SNDATA_GLOBAL(COPYFLAG, cKEY, NARG, cSTRING, DVAL, LEN_KEY, LEN_STR)
     ENDIF
 
-! ----
-! update flux[err] if modified
-! ------
+    ! ----
+    ! update flux[err] if modified
+    ! ------
 
     if ( DO_GLOBAL .and. ZP_FLUXCAL_REFORMAT > 0.0 ) then
        cKEY     = "ZP_FLUXCAL"  // char(0)
@@ -10613,7 +10624,7 @@
        CALL copy_SNDATA_GLOBAL(COPYFLAG, cKEY, NARG, cSTRING, DVAL, LEN_KEY, LEN_STR)
     endif
 
-! - - - - - - - - - - - - - - - - - - - -
+    ! - - - - - - - - - - - - - - - - - - - -
 
     IF ( DO_OBS ) THEN
        IF ( DOFUDGE_FLUXERRMODEL .or. FUDGE_MAG_ERROR.NE.'') THEN
@@ -10666,8 +10677,8 @@
 
     ENDIF ! end DO_OBS
 
-! Sep 2023: update MJD_TRIGGER and MJD_DETECT_XYZ variables
-!           if they have been computed from PHOTFLAG .
+    ! Sep 2023: update MJD_TRIGGER and MJD_DETECT_XYZ variables
+    !           if they have been computed from PHOTFLAG .
 
     if ( DO_HEAD .and. PHOTFLAG_TRIGGER > 0 ) then
        cKEY = "MJD_TRIGGER" // char(0)
@@ -10685,7 +10696,7 @@
        CALL copy_SNDATA_HEAD(copyFlag, cKEY, NARG, cSTRING, DVAL, LEN_KEY, LEN_STR)
     endif
 
-! - - - - -
+    ! - - - - -
 
     RETURN
   END SUBROUTINE copy_SNDATA_MISC
@@ -13179,17 +13190,16 @@
 
 
 ! ===========================================
-    LOGICAL FUNCTION PASS_EPOCH_CUTS(OPTMASK,EP)
+  LOGICAL FUNCTION PASS_EPOCH_CUTS(OPTMASK,EP)
 
-! Created Feb 2021
-! Return TRUE if epoch passes explicit epoch cuts such as
-! PSF, PHOTFLAG, etc ..
-!   (no implicit cuts such as TREST)
-! 
-! Mar 25 2021: init BADPHOT=F (bug fix)
-! -----------------
-
-
+    ! Created Feb 2021
+    ! Return TRUE if epoch passes explicit epoch cuts such as
+    ! PSF, PHOTFLAG, etc ..
+    !   (no implicit cuts such as TREST)
+    ! 
+    ! Mar 25 2021: init BADPHOT=F (bug fix)
+    ! -----------------
+    
     USE SNDATCOM
     USE SNLCINP_NML
     USE FILTCOM
@@ -13198,15 +13208,15 @@
 
     IMPLICIT NONE
 
-! input args
+    ! input args
     INTEGER OPTMASK, EP  ! (I)
 
-! local args
+    ! local args
     INTEGER PHOTFLAG, OV, i, IFILT, IFILT_OBS, IDFIELD
     LOGICAL BADPHOT, REJECT, LXMJD, LTMP, NO_DETECT
     REAL    ZP, PSF, MJD, SNR
-! functions
-    LOGICAL PASS_EPIGNORE_FILE, SELECT_EARLYLC
+    ! functions
+    LOGICAL PASS_EPIGNORE_FILE, SELECT_EARLYLC, SELECT_TRUEFLUX
 
 ! ----------- BEGIN ------------
 
@@ -13234,20 +13244,20 @@
        return
     endif
 
-! ----------------------------------------------
-! now check PHOTFLAG mask.
+    ! ----------------------------------------------
+    ! now check PHOTFLAG mask.
 
     BADPHOT = .FALSE.
 
-! check OR-logic
-! ==> reject epoch if any PHOTFLAG_MSKREJ bit is set
+    ! check OR-logic
+    ! ==> reject epoch if any PHOTFLAG_MSKREJ bit is set
     OV   = IAND ( PHOTFLAG_MSKREJ(1), PHOTFLAG )
     IF ( OV > 0 ) THEN
        BADPHOT = .TRUE.  ;  REJECT  = .TRUE.
     ENDIF
 
-! Now check AND logic
-! ==> reject epoch if all PHOTFLAG_MSKREJ(2:5) bits are set
+    ! Now check AND logic
+    ! ==> reject epoch if all PHOTFLAG_MSKREJ(2:5) bits are set
 
     do i = 2, 5
       OV   = IAND ( PHOTFLAG_MSKREJ(i), PHOTFLAG )
@@ -13256,17 +13266,19 @@
       ENDIF
     enddo
 
-! ----------------------
-! Check EARLY-epoch select logic (Mar 2015)
+    ! ----------------------
+    ! Check EARLY-epoch select logic (Mar 2015)
 
     IF ( .not. SELECT_EARLYLC(ep) ) REJECT = .TRUE.
 
-! -------------------------------------
-! July 11 2020
-!  Check cuts on PSF and ZP ... doesn't change analysis,
-!  but allows new OUT_EPOCH_IGNORE_FILE option to work properly.
+    if ( .not. SELECT_TRUEFLUX(ep) ) REJECT = .TRUE.
 
-! xxx      IF( RESTORE_DES3YR ) GOTO 600 ! skip ZP and PSF cut for DES3YR
+    ! -------------------------------------
+    ! July 11 2020
+    !  Check cuts on PSF and ZP ... doesn't change analysis,
+    !  but allows new OUT_EPOCH_IGNORE_FILE option to work properly.
+    
+    ! xxx      IF( RESTORE_DES3YR ) GOTO 600 ! skip ZP and PSF cut for DES3YR
 
     IF ( ZP < CUTWIN_ZP(1)   ) REJECT = .TRUE.
     IF ( ZP > CUTWIN_ZP(2)   ) REJECT = .TRUE.
@@ -13274,7 +13286,7 @@
     IF ( PSF < CUTWIN_PSF(1) ) REJECT = .TRUE.
     IF ( PSF > CUTWIN_PSF(2) ) REJECT = .TRUE.
 
-! MJD cut
+    ! MJD cut
     LXMJD = ( MJD > CUTWIN_MJD_EXCLUDE(1) .and.  & 
                 MJD < CUTWIN_MJD_EXCLUDE(2) )
     IF ( LXMJD ) REJECT = .TRUE.
@@ -13282,17 +13294,17 @@
     IF ( MJD < CUTWIN_MJD(1) ) REJECT = .TRUE.
     IF ( MJD > CUTWIN_MJD(2) ) REJECT = .TRUE.
 
-! - - - - - - - - - - - -
-! reject epochs for filter band that has SNRMIN > 99
+    ! - - - - - - - - - - - -
+    ! reject epochs for filter band that has SNRMIN > 99
     if ( IFILT < 900 ) then
       if ( CUTWIN_SNRMIN_FILT(1,IFILT) > 99.9999 ) REJECT = .TRUE.
     endif
 
-! check selected field.
+    ! check selected field.
     LTMP = DOALL_SNFIELD .or. (IDFIELD > 0)
     IF ( .NOT. LTMP ) REJECT = .TRUE.
 
-! Sep 2020: apply SNR cut for non-detections - to reject crazy fluxes.
+    ! Sep 2020: apply SNR cut for non-detections - to reject crazy fluxes.
     IF ( PHOTFLAG_DETECT > 0 ) THEN
        NO_DETECT = ( IAND(PHOTFLAG,PHOTFLAG_DETECT) == 0 )
        SNR       = SNLC_FLUXCAL(EP) / SNLC_FLUXCAL_ERRTOT(EP)
@@ -13302,12 +13314,12 @@
        endif
     ENDIF
 
-! ----------------------------
+    ! ----------------------------
 
-! set return-function value
+    ! set return-function value
     PASS_EPOCH_CUTS = ( .not. REJECT)
 
-! check option to count BAD PHOTOMETRY epochs based on PHOTFLAG
+    ! check option to count BAD PHOTOMETRY epochs based on PHOTFLAG
     IF ( BTEST(OPTMASK,0) ) THEN
        NEPOCH_TOT = NEPOCH_TOT + 1
        IF ( .NOT. REJECT)  NEPOCH_USE = NEPOCH_USE + 1
@@ -14898,19 +14910,19 @@
   END SUBROUTINE MOVE_SNLC_ARRAYS
 
 ! ===================================
-    SUBROUTINE INIT_SNLC_ARRAYS()
+  SUBROUTINE INIT_SNLC_ARRAYS()
 ! 
-! Init SNLC_XXX arrays for this SN
-! Called for each SN.
-! 
-! Nov 22 2017: use NEP_RESET to reduce CPU time for init
-! Feb 07 2021: rename INIT_SNDATA -> INIT_SNLC to avoid confusion
-!               with INIT_SNDATA in sntools.c
-! 
-! Jul 02 2026; 
-!    +  rename to INIT_SNLC_ARRAYS
-!    +  adjust NEP_RESET logic to account for searching rare event list in big sample.
-!
+    ! Init SNLC_XXX arrays for this SN
+    ! Called for each SN.
+    ! 
+    ! Nov 22 2017: use NEP_RESET to reduce CPU time for init
+    ! Feb 07 2021: rename INIT_SNDATA -> INIT_SNLC to avoid confusion
+    !               with INIT_SNDATA in sntools.c
+    ! 
+    ! Jul 02 2026; 
+    !    +  rename to INIT_SNLC_ARRAYS
+    !    +  adjust NEP_RESET logic to account for searching rare event list in big sample.
+    !
     USE SNDATCOM
     USE SNLCINP_NML
     USE SNANAFIT
@@ -14919,12 +14931,12 @@
     USE SPECCOM
 
     IMPLICIT NONE
-
-! local
+    
+    ! local
 
     INTEGER iep, ifilt, ipar, i, NEP_RESET, igal
 
-! ------------- BEGIN -------------
+    ! ------------- BEGIN -------------
 
     FOUND_SURVEY = .FALSE.
 
@@ -14958,6 +14970,9 @@
     SNLC8_MJD_TRIGGER      = -99.0
     SNLC8_MJD_DETECT_FIRST = -99.0
     SNLC8_MJD_DETECT_LAST  = -99.0
+
+    SNLC8_MJD_WINDOW_TRUEFLUX(1) = -9.0
+    SNLC8_MJD_WINDOW_TRUEFLUX(2) = -9.0
 
     NEPOCH_BADPHOT      =   0
     ISNLC_FAKE          =   0  ! Feb 2021: default is real data
@@ -15874,20 +15889,63 @@
 
 
 ! ============================================
-    LOGICAL FUNCTION SELECT_EARLYLC(EP)
-! 
-! Created March 2015 by R.Kessler
-! Return TRUE if EARLYLC-requirements are satsified.
-! Logical AND is applied to each selection defined in
-! subroutine PARSE_EARLYLC_STRING().
-! 
-! Note that all epochs BEFORE EARLYLC requirements are accepted;
-! epochs are rejected after all of the EARLYLC obs or nights
-! are found.
-! 
-! 9/15/2017: implement SNR_START and PHOTMASK_START (see manual)
-! 
-! -------------------
+  LOGICAL FUNCTION SELECT_TRUEFLUX(EP)
+
+    ! Created Dec 2026
+    ! Return TRUE if TRUEFLUX > 0 or if trueflux option is not selected
+
+    USE SNDATCOM
+    USE SNLCINP_NML
+    USE EARLYCOM
+    USE FILTCOM
+
+    IMPLICIT NONE
+
+    INTEGER EP  ! (I) 
+
+    ! local var
+    REAL TREST, TRUEMAG
+
+    ! --------- BEGIN ---------
+
+    SELECT_TRUEFLUX = .TRUE.
+
+    IF ( CUTWIN_TREST_TRUEFLUX(1) >= 998. ) RETURN
+    if ( .NOT. ISJOB_SIM )                  RETURN
+
+    Trest   = SNLC_TREST(EP)
+    TRUEMAG = SIM_EPMAGOBS(EP)
+    if ( TREST < CUTWIN_TREST_TRUEFLUX(1) ) RETURN
+    if ( TREST > CUTWIN_TREST_TRUEFLUX(2) ) RETURN
+
+    if ( TRUEMAG > 40.0 ) SELECT_TRUEFLUX = .FALSE.
+
+    ! store MJD window containing trueflux > 0
+    if ( SELECT_TRUEFLUX ) then
+       if (  SNLC8_MJD_WINDOW_TRUEFLUX(1) < 0.0 ) then
+          SNLC8_MJD_WINDOW_TRUEFLUX(1) = SNLC8_MJD(EP) 
+       endif
+       SNLC8_MJD_WINDOW_TRUEFLUX(2) = SNLC8_MJD(EP) 
+    endif
+
+    RETURN
+  END FUNCTION SELECT_TRUEFLUX
+
+! ============================================
+  LOGICAL FUNCTION SELECT_EARLYLC(EP)
+    ! 
+    ! Created March 2015 by R.Kessler
+    ! Return TRUE if EARLYLC-requirements are satsified.
+    ! Logical AND is applied to each selection defined in
+    ! subroutine PARSE_EARLYLC_STRING().
+    ! 
+    ! Note that all epochs BEFORE EARLYLC requirements are accepted;
+    ! epochs are rejected after all of the EARLYLC obs or nights
+    ! are found.
+    ! 
+    ! 9/15/2017: implement SNR_START and PHOTMASK_START (see manual)
+    ! 
+    ! -------------------
 
     USE SNDATCOM
     USE SNLCINP_NML
@@ -15898,7 +15956,7 @@
 
     INTEGER EP    ! (I) epoch to analyze
 
-! local var
+    ! local var
 
     REAL SNR, PROB
     REAL*8  MJD
@@ -15907,14 +15965,14 @@
     LOGICAL LDMP, SAMENIGHT, LNOSEL
     CHARACTER CFILT*2
 
-! --------------- BEGIN --------------
+    ! --------------- BEGIN SELECT_EARLYLC --------------
 
     SELECT_EARLYLC = .TRUE.
     IF ( .NOT. USE_EARLYLC  ) RETURN
 
-!    print*,' xxx HELOO from SELECT_EARLYLC: ep = ', ep
-
-! strip off info for this epoch.
+    !    print*,' xxx HELOO from SELECT_EARLYLC: ep = ', ep
+    
+    ! strip off info for this epoch.
     IFILT_OBS = ISNLC_IFILT_OBS(ep)
     CFILT     = FILTDEF_STRING(ifilt_obs:ifilt_obs)
     PROB      = SNLC_PHOTPROB(ep)
@@ -15936,8 +15994,8 @@
       OVPMASK = 999  ! any number > 0
     ENDIF
 
-! check PHOTMASK_START required to start counting epochs (9/15/2017)
-! --> ignore epochs before PHOTMASK_START is satisfied.
+    ! check PHOTMASK_START required to start counting epochs (9/15/2017)
+    ! --> ignore epochs before PHOTMASK_START is satisfied.
     IF ( PHOTMASK_START_EARLYLC > 0 ) THEN
       OVPMASK_START = IAND(PHOTMASK_START_EARLYLC,MASK)
     ELSE
@@ -15948,7 +16006,7 @@
        NPHOTMASK_START_EARLYLC = NPHOTMASK_START_EARLYLC + 1
     ENDIF
 
-! set cut-logicals.
+    ! set cut-logicals.
     LFILT      = (INDEX(FILTERS_EARLYLC,CFILT(1:1)) > 0)
 
     LSNR       = (SNR .GE. SNRMIN_EARLYLC) .AND.  (NSNR_START_EARLYLC>0)
@@ -15961,7 +16019,7 @@
 
     LCUTS = (LFILT .and. LSNR .and. LPHOTPROB .and. LPHOTMASK )
 
-! apply all cuts to increment number of early obs.
+    ! apply all cuts to increment number of early obs.
     IF ( LCUTS ) THEN
        NOBS_EARLYLC = NOBS_EARLYLC + 1
        if ( .NOT. SAMENIGHT ) then
@@ -15970,8 +16028,8 @@
        endif
     ENDIF
 
-! ---------------------------------------------------
-! check if we reached max number of OBS or NIGHTS
+    ! ---------------------------------------------------
+    ! check if we reached max number of OBS or NIGHTS
 
     IF( NOBS_EARLYLC > MAXOBS_EARLYLC ) THEN
        SELECT_EARLYLC = .FALSE.
@@ -15984,8 +16042,8 @@
     IF ( SELECT_EARLYLC ) MJDLAST_SELECT = MJD
 
 
-! check NDAYADD option to add number of days instead of
-! number of obs or nights.
+    ! check NDAYADD option to add number of days instead of
+    ! number of obs or nights.
 
     LNOSEL = (.NOT. SELECT_EARLYLC) .and. (NDAYADD_EARLYLC>0)
     NMJD_DIF = -9
@@ -16026,30 +16084,30 @@
     RETURN
   END FUNCTION SELECT_EARLYLC
 
-! ========================================
-    SUBROUTINE PARSE_EARLYLC_STRING()
+  ! ========================================
+  SUBROUTINE PARSE_EARLYLC_STRING()
 
-! Mar 2015 -
-!  parse &SNLCINP input EARLYLC_STRING and set global
-!  variables in common EARLYCOM.
-!  Also print summary to stdout.
-! 
-! Valid keys contained in the EARLYLC_STRING are
-! (with example values):
-!   MAXOBS:            4        ! default = 999
-!   MAXNIGHT:          4        ! default = 999
-!   FILTERS:         riz      ! default = all bands
-!   SNRMIN:          5.0      ! default = -999
-!   PHOTPROBMIN:     0.5      ! default = -999
-!   PHOTMASK        4096      ! default =  0
-!   NDAYADD           10      ! default =  0
-!   PHOTMASK_START  4096      ! default =  0    (disabled)
-!   SNR_START          5      ! default =  999  (disabled)
-! 
-! 9/15/2017: check for PHOTMASK_START
-! 
-! -------------------
-
+    ! Mar 2015 -
+    !  parse &SNLCINP input EARLYLC_STRING and set global
+    !  variables in common EARLYCOM.
+    !  Also print summary to stdout.
+    ! 
+    ! Valid keys contained in the EARLYLC_STRING are
+    ! (with example values):
+    !   MAXOBS:            4        ! default = 999
+    !   MAXNIGHT:          4        ! default = 999
+    !   FILTERS:         riz      ! default = all bands
+    !   SNRMIN:          5.0      ! default = -999
+    !   PHOTPROBMIN:     0.5      ! default = -999
+    !   PHOTMASK        4096      ! default =  0
+    !   NDAYADD           10      ! default =  0
+    !   PHOTMASK_START  4096      ! default =  0    (disabled)
+    !   SNR_START          5      ! default =  999  (disabled)
+    ! 
+    ! 9/15/2017: check for PHOTMASK_START
+    ! 
+    ! -------------------
+    
     USE SNDATCOM
     USE SNLCINP_NML
     USE EARLYCOM
@@ -16135,7 +16193,7 @@
            USEWD(iwd) = .TRUE.;  USEWD(iwd+1) = .TRUE.
         endif
 
-!   be careful with two keys that have same 'PHOTMASK' in string
+        !   be careful with two keys that have same 'PHOTMASK' in string
         if ( cwd0(1:14) .EQ. 'PHOTMASK_START' ) then
            read(cwd1,* ) PHOTMASK_START_EARLYLC
            USEWD(iwd) = .TRUE.;  USEWD(iwd+1) = .TRUE.
@@ -16177,8 +16235,8 @@
     print*,' '
     call flush(6)
 
-! ------------------------------------
-! if any words are not used --> ABORT !!!
+    ! ------------------------------------
+    ! if any words are not used --> ABORT !!!
 
     NOTUSED =  0
     DO 66 iwd = 1, NWD
@@ -16207,7 +16265,6 @@
 ! Created Sep 2017
 ! Return 1 (TRUE) if epochs satify user input REQUIRE_EPOCHS_STRING.
 ! 
-
 
     USE SNDATCOM
     USE SNLCINP_NML
@@ -17119,8 +17176,7 @@
 
     ISNLC_NEPOCH_USE = 0
 
-
-! ------ compute MJDMIN/MJDMAX here before calling SET_PKMJD ------
+    ! ------ compute MJDMIN/MJDMAX here before calling SET_PKMJD ------
 
     SNLC8_MJDMIN  = 1.0E8
     SNLC8_MJDMAX  = 0.0
@@ -17277,16 +17333,16 @@
                  LAMOBS .GE. CUTWIN_LAMOBS(1)  .and.  & 
                  LAMOBS .LE. CUTWIN_LAMOBS(2)
         ENDIF
-! 
-! strip off local variables.
+        ! 
+        ! strip off local variables.
         Fluxcal      = SNLC_FLUXCAL(ep)
         Fluxcal_err  = SNLC_FLUXCAL_ERRTOT(ep)
         mag          = SNLC_MAG(ep)
 
-! Jan 3 2018: skip saturated mags
+        ! Jan 3 2018: skip saturated mags
         if ( FLUXCAL_ERR .GE. 0.9E8 .AND. LSIM_SNANA ) GOTO 201
 
-! convert sim-mag to SIM_FLUXCA
+        ! convert sim-mag to SIM_FLUXCA
         IF ( ISJOB_SIM ) THEN
            ZP        = ZP_FLUXCAL
            SIM_MAG   = SIM_EPMAGOBS(ep)
@@ -17389,7 +17445,7 @@
 
         IF ( .NOT. LSIG ) GOTO 201 ! Nov 30, 2011
 
-! set use-flag for this epoch
+        ! set use-flag for this epoch
         ISNLC_SNRECON_USE(ep) = 1
 
         if ( USE4SNRMAX ) then
@@ -21252,37 +21308,36 @@
 
 
 ! ==================================================
-    SUBROUTINE SET_CUTMASK()
+  SUBROUTINE SET_CUTMASK()
 
-! 
-! Created Jan 31, 2006 by R.Kessler
-! 
-! After SN data are read in, this routine
-! sets CUTMASK8_SN and CUTMASK8_MJD(epoch),
-! and then determines which SN and epochs pass/fail cuts.
-! 
-! To test SN
-!   if ( CUTMASK8_SN .EQ. CUTMASK8_SN_ALL ) then
-!      use this SN
-!   endif
-! 
-! To test epochs,
-! 
-!    if (  btest(EPOCHMASK(isn),epoch-1 )  ) then
-!       use this epoch
-!    endif
-! 
-!       HISTORY
-!    ~~~~~~~~~~~~~
-! Feb 27 2018: set cut for ZP in Npe; see CUTWIN_ZP
-! Feb 06 2020: add cut for Trest_trueflux
-! Feb 20 2020: make sure PHOTPROB cut passes if PHOTPROB < 0
-! Mar 16 2021: load SIM_EPPULL to enable cut on PULL
-! Jul 01 2024: compute SNRLIST and pass to GET_TRESTVAR
-! Nov 25 2025: check SNCUT_NOBS_TREST
-! 
-! -----------------------------
-
+    ! 
+    ! Created Jan 31, 2006 by R.Kessler
+    ! 
+    ! After SN data are read in, this routine
+    ! sets CUTMASK8_SN and CUTMASK8_MJD(epoch),
+    ! and then determines which SN and epochs pass/fail cuts.
+    ! 
+    ! To test SN
+    !   if ( CUTMASK8_SN .EQ. CUTMASK8_SN_ALL ) then
+    !      use this SN
+    !   endif
+    ! 
+    ! To test epochs,
+    ! 
+    !    if (  btest(EPOCHMASK(isn),epoch-1 )  ) then
+    !       use this epoch
+    !    endif
+    ! 
+    !       HISTORY
+    !    ~~~~~~~~~~~~~
+    ! Feb 27 2018: set cut for ZP in Npe; see CUTWIN_ZP
+    ! Feb 06 2020: add cut for Trest_trueflux
+    ! Feb 20 2020: make sure PHOTPROB cut passes if PHOTPROB < 0
+    ! Mar 16 2021: load SIM_EPPULL to enable cut on PULL
+    ! Jul 01 2024: compute SNRLIST and pass to GET_TRESTVAR
+    ! Nov 25 2025: check SNCUT_NOBS_TREST
+    ! 
+    ! -----------------------------
 
     USE SNDATCOM
     USE FILTCOM
@@ -21291,7 +21346,7 @@
 
     IMPLICIT NONE
 
-! local var
+    ! local var
 
     INTEGER  & 
          NEWMJD, imjd, NEWMJD_CUTS  & 
@@ -21306,19 +21361,19 @@
 
     REAL  TMP, Tmin, Tmax, ZZ, TGAPMAX, T0GAPMAX
     REAL  TLIST(MXEPOCH), SNRLIST(MXEPOCH)
-    REAL  TREST, TRUEMAG, PHOTPROB, SNRSUM
+    REAL  TREST, TRUEMAG, MJD, PHOTPROB, SNRSUM
 
-! functions
+    ! functions
     LOGICAL MJDSELECT, LCIDSELECT
     INTEGER  EVAL_SNCUT_NOBS_TREST
     EXTERNAL EVAL_SNCUT_NOBS_TREST
 
-! ---------------- BEGIN ---------------
+    ! ---------------- BEGIN SET_CUTMASK ---------------
 
     NEWMJD       = ISNLC_NEWMJD_STORE
     NEWMJD_CUTS  = 0
 
-! init common block var output
+    ! init common block var output
 
     CUTMASK8_SN   = 0
 
@@ -21336,20 +21391,20 @@
        zz = 1.0  ! avoid crazy Tobsmin/max
     ENDIF
 
-! check privat-var cuts and user cuts from private code
+    ! check privat-var cuts and user cuts from private code
     IF ( .not. PASS_PRIVCUTS ) ISNLC_CUTFLAG_PRIVATE = 0
     IF ( .not. PASS_SIMCUTS  ) ISNLC_CUTFLAG_SIMVAR  = 0
 
-! --------------------------------------------------------
-! first evaluate SNLC_CUTVAR array for MJD-dependent
-! SNLC_XXX arrays.
+    ! --------------------------------------------------------
+    ! first evaluate SNLC_CUTVAR array for MJD-dependent
+    ! SNLC_XXX arrays.
 
     DO 100 imjd = 1, NEWMJD
 
       EPMIN = ISNLC_EPOCH_RANGE_NEWMJD(1,imjd)
       EPMAX = ISNLC_EPOCH_RANGE_NEWMJD(2,imjd)
 
-! Dec 18 2017: replace cloudAVG with PSF cut. Note that cut is in ARCSEC
+      ! Dec 18 2017: replace cloudAVG with PSF cut. Note that cut is in ARCSEC
        SNEP_CUTVAR(CUTBIT_PSF,imjd)  =  & 
              SNLC_PSF_SIG1(EPMIN) * (SNLC_PIXSIZE * 2.355)
 
@@ -21378,25 +21433,30 @@
        SNEP_CUTVAR(CUTBIT_MJD,imjd)  =  & 
              SNGL( SNLC8_MJD(EPMIN) )
 
-! Requiring valid true flux is a little tricky.
-! Motivation is for fake light curves on images where a few epochs
-! didn't get overlaid for unknown reasons.
+       ! Requiring valid true flux is a little tricky.
+       ! Motivation is for fake light curves on images where a few epochs
+       ! didn't get overlaid for unknown reasons.
        SNEP_CUTVAR(CUTBIT_TREST_TRUEFLUX2,imjd) = 1.0
        IF ( ISJOB_SIM ) THEN
           Trest   = SNLC_TREST(EPMIN)
           TRUEMAG = SIM_EPMAGOBS(EPMIN)
+          MJD     = sngl(SNLC8_MJD(EPMIN))
           LCUT1   = (TREST > CUTWIN_TREST_TRUEFLUX(1) .and.  & 
-                       TREST < CUTWIN_TREST_TRUEFLUX(2) )
+                     TREST < CUTWIN_TREST_TRUEFLUX(2) )
           LCUT2   = (TRUEMAG < 40)
+
+          !print*,' xxx Trest, truemag, mjd, LCUT[1,2] = ', &
+          !     sngl(Trest), sngl(truemag), mjd, LCUT1, LCUT2 ; call flush(6); ! .xyz
+
           if ( LCUT1 .and. (.not. LCUT2) ) then
             SNEP_CUTVAR(CUTBIT_TREST_TRUEFLUX2,imjd) = 0.0
           endif
        ENDIF
 
-100   CONTINUE
+100 ENDDO
 
-! ----------------------------------------------------
-! Evaluate cutmask for each epoch
+    ! ----------------------------------------------------
+    ! Evaluate cutmask for each epoch
 
     DO 200 imjd = 1, NEWMJD
 
@@ -21413,98 +21473,97 @@
 
         tmp = snep_cutvar(icut,imjd)
         LCUT = tmp .GE. cutwin_var(1,icut) .and.  & 
-                 tmp .LE. cutwin_var(2,icut)
+             tmp .LE. cutwin_var(2,icut)
 
-! set cut-bit if cut is satisfied
+        ! set cut-bit if cut is satisfied
         if ( LCUT ) then
            CUTMASK8_TMP = IBSET ( CUTMASK8_TMP, icut-1 )
         endif
 
 
-201   CONTINUE   ! end ICUT loop
+201  ENDDO   ! end ICUT loop
 
-! if all cuts are satisfied for this epoch, then set MJDMASK
+     ! if all cuts are satisfied for this epoch, then set MJDMASK
 
       CUTMASK8_MJD(imjd) = CUTMASK8_TMP
-
 
       if ( CUTMASK8_TMP .EQ. CUTMASK8_MJD_ALL ) then
          MJDMASK(imjd) = 1
          NEWMJD_CUTS   = NEWMJD_CUTS + 1
       endif
 
-200   CONTINUE  ! end of IMJD loop
+200 ENDDO  ! end of IMJD loop
 
-! -----------------------------------------------
-! store number of epochs passing cuts,
+   ! -----------------------------------------------
+   ! store number of epochs passing cuts,
 
     ISNLC_NEWMJD_CUTS = NEWMJD_CUTS
 
-! -------------------------------------------
-! fill SNLC_CUTVAR array for SN-dependent variables
-! Note that this is done AFTER epoch-dependent cutmask
-! so that NEWMJD_CUTS can be evaluated correctly.
+    ! -------------------------------------------
+    ! fill SNLC_CUTVAR array for SN-dependent variables
+    ! Note that this is done AFTER epoch-dependent cutmask
+    ! so that NEWMJD_CUTS can be evaluated correctly.
 
-       imjd  = 1
+    imjd  = 1
 
-       SNLC_CUTVAR(CUTBIT_CID)       =  & 
-              float ( SNLC_CID )
+    SNLC_CUTVAR(CUTBIT_CID)       =  & 
+         float ( SNLC_CID )
 
-       SNLC_CUTVAR(CUTBIT_SNTYPE)     =  & 
-              float ( ISNLC_TYPE )
+    SNLC_CUTVAR(CUTBIT_SNTYPE)     =  & 
+         float ( ISNLC_TYPE )
 
-       SNLC_CUTVAR(CUTBIT_REDSHIFT)  =  & 
-             SNLC_REDSHIFT
+    SNLC_CUTVAR(CUTBIT_REDSHIFT)  =  & 
+         SNLC_REDSHIFT
 
-       SNLC_CUTVAR(CUTBIT_REDSHIFT_ERR)  =  & 
-             SNLC_REDSHIFT_ERR
+    SNLC_CUTVAR(CUTBIT_REDSHIFT_ERR)  =  & 
+         SNLC_REDSHIFT_ERR
 
-       SNLC_CUTVAR(CUTBIT_RA)  =  & 
-             SNGL( SNLC8_RA )
-       SNLC_CUTVAR(CUTBIT_DEC)  =  & 
-             SNGL( SNLC8_DEC )
+    SNLC_CUTVAR(CUTBIT_RA)  =  & 
+         SNGL( SNLC8_RA )
+    SNLC_CUTVAR(CUTBIT_DEC)  =  & 
+         SNGL( SNLC8_DEC )
+       
+    SNLC_CUTVAR(CUTBIT_HOST_SEP)     = SNHOST_ANGSEP(1)
+    SNLC_CUTVAR(CUTBIT_HOST_NMATCH)  = SNHOST_NMATCH
 
-       SNLC_CUTVAR(CUTBIT_HOST_SEP)     = SNHOST_ANGSEP(1)
-       SNLC_CUTVAR(CUTBIT_HOST_NMATCH)  = SNHOST_NMATCH
+    SNLC_CUTVAR(CUTBIT_PEAKMJD)  =  & 
+         SNLC_SEARCH_PEAKMJD
 
-       SNLC_CUTVAR(CUTBIT_PEAKMJD)  =  & 
-             SNLC_SEARCH_PEAKMJD
+    SNLC_CUTVAR(CUTBIT_NOBS_PREDETECT)  =  & 
+         float ( ISNLC_NOBS_PREDETECT )
 
-       SNLC_CUTVAR(CUTBIT_NOBS_PREDETECT)  =  & 
-             float ( ISNLC_NOBS_PREDETECT )
+    SNLC_CUTVAR(CUTBIT_SNRMAX)  =  & 
+         SNLC_SNRMAX_FILT(0)
+    SNLC_CUTVAR(CUTBIT_SNRMAX2)  =  & 
+         SNLC_SNRMAX_FILT(0)  ! temp val; changed below
 
-       SNLC_CUTVAR(CUTBIT_SNRMAX)  =  & 
-             SNLC_SNRMAX_FILT(0)
-       SNLC_CUTVAR(CUTBIT_SNRMAX2)  =  & 
-             SNLC_SNRMAX_FILT(0)  ! temp val; changed below
+    SNLC_CUTVAR(CUTBIT_NEPOCH)  =  & 
+         float ( ISNLC_NEPOCH_STORE )
 
-       SNLC_CUTVAR(CUTBIT_NEPOCH)  =  & 
-             float ( ISNLC_NEPOCH_STORE )
+    SNLC_CUTVAR(CUTBIT_NFIELD)  =  & 
+         float ( ISNLC_NFIELD_OVP )
 
-       SNLC_CUTVAR(CUTBIT_NFIELD)  =  & 
-             float ( ISNLC_NFIELD_OVP )
+    SNLC_CUTVAR(CUTBIT_MWEBV)  =  & 
+         SNLC_MWEBV               ! added May 2012
 
-       SNLC_CUTVAR(CUTBIT_MWEBV)  =  & 
-              SNLC_MWEBV               ! added May 2012
+    SNLC_CUTVAR(CUTBIT_NSEASON_ACTIVE)  =  & 
+         float(NSEASON_ACTIVE)
 
-       SNLC_CUTVAR(CUTBIT_NSEASON_ACTIVE)  =  & 
-              float(NSEASON_ACTIVE)
+    SNLC_CUTVAR(CUTBIT_REQEP)  =  & 
+         float( ISNLC_CUTFLAG_REQEP )   ! added Sep 17 2017
 
-       SNLC_CUTVAR(CUTBIT_REQEP)  =  & 
-              float( ISNLC_CUTFLAG_REQEP )   ! added Sep 17 2017
+    SNLC_CUTVAR(CUTBIT_PRIVATE)  =  & 
+         float( ISNLC_CUTFLAG_PRIVATE )   ! added Nov 3 2014
 
-       SNLC_CUTVAR(CUTBIT_PRIVATE)  =  & 
-              float( ISNLC_CUTFLAG_PRIVATE )   ! added Nov 3 2014
+    SNLC_CUTVAR(CUTBIT_SIMVAR)  =  & 
+         float( ISNLC_CUTFLAG_SIMVAR )    ! added Dec 2018
 
-       SNLC_CUTVAR(CUTBIT_SIMVAR)  =  & 
-              float( ISNLC_CUTFLAG_SIMVAR )    ! added Dec 2018
-
-! ---------------------------------------
-! set TREST-related variables.
-! Warning: this code must go here after evaluating
-! cutmask from all other cuts.
-
-! first build TLIST array for epochs that pass MJDSELECT()
+    ! ---------------------------------------
+    ! set TREST-related variables.
+    ! Warning: this code must go here after evaluating
+    ! cutmask from all other cuts.
+    
+    ! first build TLIST array for epochs that pass MJDSELECT()
      NTLIST = 0
      DO 444 imjd = 1, NEWMJD
        if ( .NOT. MJDSELECT(imjd,0)  ) GOTO 444
@@ -21516,17 +21575,17 @@
          FLIST(NTLIST)   = ISNLC_IFILT_OBS(EP)
          SNRLIST(NTLIST) = SNLC_SNR(EP)
        ENDDO
-444    CONTINUE
+444 ENDDO
 
-     CALL GET_TRESTVAR(NTLIST, TLIST, FLIST, SNRLIST   &  ! (I)
-             ,CUTWIN_TREST                         &  ! (I)
-             ,CUTWIN_TRESTMIN, CUTWIN_TRESTMAX     &  ! (I)
-             ,CUTWIN_TREST2                        &  ! (I)
-             ,NFILT, TMIN, TMAX                    &  ! (O)
-             ,NFTMIN, NFTMAX, NFT2                 &  ! (O)
-             ,TGAPMAX, T0GAPMAX, SNRSUM )         ! (O)
+    CALL GET_TRESTVAR(NTLIST, TLIST, FLIST, SNRLIST   &  ! (I)
+         ,CUTWIN_TREST                         &  ! (I)
+         ,CUTWIN_TRESTMIN, CUTWIN_TRESTMAX     &  ! (I)
+         ,CUTWIN_TREST2                        &  ! (I)
+         ,NFILT, TMIN, TMAX                    &  ! (O)
+         ,NFTMIN, NFTMAX, NFT2                 &  ! (O)
+         ,TGAPMAX, T0GAPMAX, SNRSUM )         ! (O)
 
-     SNLC_TGAPMAX  = TGAPMAX
+    SNLC_TGAPMAX  = TGAPMAX
      SNLC_T0GAPMAX = T0GAPMAX
      SNLC_SNRSUM   = SNRSUM
 

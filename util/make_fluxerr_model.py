@@ -24,6 +24,8 @@
 #     [beware this could be buggy if there are no FIELD groups]
 #
 # May 26 2026: force 4-bit on OPT_SIMLIB_OUT to abort if any meta data is missing.
+# 
+# Dec 2026: begin revival to update map with GALMAG bugfix
 #
 # ========================
 
@@ -552,7 +554,8 @@ def run_snana_job(config, nml_file, args_command_line):
     os.system(cmd)
 
     # May 2026: exit here if snana job aborted
-    with open(log_file, 'r') as f:
+    log_path = f"{OUTDIR}/{log_file}"
+    with open(log_path, 'r') as f:
         for line in f:
             if re.search(SNANA_ABORT_STRING, line): 
                 sys.exit(f"\n ERROR: found SNANA abort in {log_file}")
@@ -987,13 +990,7 @@ def make_fluxerr_model_map(ISTAGE,config):
                 cor_sim  = errscale_dict['cor_sim'][i]                
                 write_map_row(f_fake, config, bin1d, cor_fake, n_fake, -9)
                 write_map_row(f_sim,  config, bin1d, cor_sim,  n_fake, n_sim )
-        
-        # xxx mark delete
-        # update map files.
-        #write_map_row(f_fake, config, BIN1D, cor_fake, n_fake, -9)
-        #write_map_row(f_sim,  config, BIN1D, cor_sim,  n_fake, n_sim )
-        # xxxx
-        
+                
     # - - - 
     print("\n")
     print(f" Done creating {fluxerrmodel_file_fake} ")
@@ -1867,7 +1864,7 @@ if __name__ == "__main__":
     parse_map_bins(config)
     make_fluxerr_model_map(ISTAGE,config)
 
-    if config.args.verify:   sys.exit(0)
+    if config.args.verify:       sys.exit(0)
 
     if config.args.redcov_skip:  sys.exit(0)
 

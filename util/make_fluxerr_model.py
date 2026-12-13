@@ -110,10 +110,10 @@ HELP_CONFIG = """
 
 OUTDIR: [OUTDIR]   # name of output directory
 
-VERSION_FAKES:    [full path to data folder with fakes that include true mag]
-HOSTLIB_FILE:     [full path to HOSTLIB]
-KCOR_FILE:        [full path to KCOR/calib file]
-PATH_SNDATA_SIM:  [optional path for sim data output]
+VERSION_FAKES:       [full path to data folder with fakes that include true mag]
+HOSTLIB_FILE:        [full path to HOSTLIB]
+KCOR_FILE:           [full path to KCOR/calib file]
+PATH_SNDATA_SIM:     [optional path for sim data output]
 
 OPT_SIMLIB:  2  # 1=all epochs, 2=only epochs with Ftrue>0
 
@@ -205,6 +205,9 @@ def get_args():
     parser.add_argument("-s", "--start_stage", help=msg, nargs='?', 
                         type=int, default=1)
 
+    msg = f"restore sim bug that over-estimates SBMAG (SNANA issue #1812)"
+    parser.add_argument("--restore_bug_sim", help=msg, action="store_true")
+
     msg = f"Jump to make map stage {ISTAGE_MAKEMAP} " \
           f"(previous stages already run)" 
     parser.add_argument("-m", "--makemap", help=msg, action="store_true")
@@ -218,9 +221,6 @@ def get_args():
     msg = "reduced cov for sim test using  FLUXERRMODEL_SIM map "
     parser.add_argument("--redcov_test", help=msg, nargs='?', 
                         type=float, default=-9.0 )
-
-    msg = "include HBOOK file for each output table"
-    parser.add_argument("--hbook", help=msg, action="store_true")
 
     args = parser.parse_args()
 
@@ -295,6 +295,12 @@ def prep_outdir(ISTAGE,config):
         sys.exit(f"\n ERROR: missing required OUTDIR key in {input_file}\n")
 
     OUTDIR = input_yaml[key]
+
+    if args.restore_bug_sim :
+        OUTDIR_ORIG = OUTDIR
+        OUTDIR     += "+SIMBUG"
+        input_yaml['OUTDIR']      = OUTDIR
+        input_yaml['OUTDIR_ORIG'] = OUTDIR_ORIG
 
     if args.verify : 
         OUTDIR_ORIG = OUTDIR
@@ -642,6 +648,9 @@ def simgen_nocorr(ISTAGE,config):
             sim_input_lines.append(f"{simkey}:      {arg}")
         sim_input_lines.append("")
         
+    if args.restore_bug_sim:
+        sim_input_lines.append(f"RESTORE_BUG_GALMAG:  1")  # Dec 11 2026
+
     sim_input_lines.append(f"RANSEED:           {ranseed} ")
     sim_input_lines.append(f"FORMAT_MASK:       32  # 2=TEXT  32=FITS ")
     sim_input_lines.append(f"SMEARFLAG_FLUX:    1   # Poisson noise from sky+source")
@@ -1506,9 +1515,6 @@ def create_nml_redcov(ISTAGE,config):
     if config.args.redcov_test > -0.001 :
         args_cmd_line += f"{NMLKEY_SIM_MODEL_FILE} {map_file} "
 
-    if config.args.hbook :
-        args_cmd_line += f"{NMLKEY_HFILE_OUT} {nml_prefix}.HBOOK "
-
     # run it for data; analyze sims with overrides in next stage
     run_snana_job(config, nml_file, args_cmd_line )
 
@@ -1564,13 +1570,6 @@ def redcov_simgen_plus_snana(ISTAGE,config,rho):
     cmd  = f"cd {OUTDIR}; {JOBNAME_SNANA} {nml_file} "
     cmd += f"VERSION_PHOTOMETRY {GENVERSION} "
     cmd += f"TEXTFILE_PREFIX {GENVERSION} "
-
-    # xxxx mark delete xxxx
-    #if config.args.redcov_test > -0.01 :
-    #    cmd += f"{NMLKEY_SIM_MODEL_FILE} NONE "
-
-    if config.args.hbook :
-        cmd += f"{NMLKEY_HFILE_OUT} {GENVERSION}.HBOOK "
 
     cmd += f" > {log_file_snana}"
     print(f"\t Run {JOBNAME_SNANA} on {GENVERSION} to produce SNANA table")

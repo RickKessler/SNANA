@@ -3367,7 +3367,33 @@ void applyCut_nmax(void) {
     fprintf(FP_STDOUT, "\t %-20s : %5d -> %5d   %s\n",
 	    INFO_DATA.FIELD_LIST[idfield], NPER, nper, str_nmax);
   }
-  
+
+  // Dec 12 2026:
+  // ABORT if user requests nmax for a survey or field that has no data events
+  // (e.g., nmax=2000(LOWZ) when the LOWZ events have IDSURVEY = CSP, CFA3S, ...);
+  // otherwise this nmax request is silently ignored and the data sample
+  // is not what the user intended.
+  for(idsurvey = 0; idsurvey < MXIDSURVEY; idsurvey++ ) {
+    if ( INPUTS.nmax_survey[idsurvey] >= 999888000 ) { continue; }
+    if ( NPERSURVEY[idsurvey] > 0 ) { continue; }
+    sprintf(c1err,"nmax=%d requested for SURVEY=%s, but there are no data events "
+	    "for this SURVEY.", INPUTS.nmax_survey[idsurvey],
+	    SURVEY_INFO.SURVEYDEF_LIST[idsurvey] );
+    snprintf(c2err, sizeof(c2err), "Check nmax='%.100s'; use SURVEY names that appear in "
+	     "the IDSURVEY column (see nmax summary above).", INPUTS.nmaxString);
+    errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err);
+  }
+
+  for(idfield = 0; idfield < NFIELD; idfield++ ) {
+    if ( INPUTS.nmax_field[idfield] >= 999888000 ) { continue; }
+    if ( NPERFIELD[idfield] > 0 ) { continue; }
+    sprintf(c1err,"nmax=%d requested for FIELD=%s, but there are no data events "
+	    "for this FIELD.", INPUTS.nmax_field[idfield], INFO_DATA.FIELD_LIST[idfield] );
+    snprintf(c2err, sizeof(c2err), "Check nmax='%.100s'; use FIELD names that appear in "
+	     "the FIELD column (see nmax summary above).", INPUTS.nmaxString);
+    errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err);
+  }
+
   return ;
 
 } // end applyCut_nmax
@@ -10003,12 +10029,13 @@ void prepare_IDSAMPLE_biasCor(void) {
       FIELDDEF     = INFO_DATA.TABLEVAR.field[isn]; 
       SELECT_FIELD = select_FIELD(FIELDDEF);    
 
-      // xxxxxxxxxx
+      /* xxxxxxxxxx
       if ( strcmp(NAME_SN,"234490") == 0 ) {
 	printf(" xxx %s: SNID=%s  FIELDDEF = '%s' SELECT=%d \n", 
 	       fnam, NAME_SN, FIELDDEF, SELECT_FIELD);
       }
-      // xxxxxxxxxx
+      xxxxxxxxxx*/
+
     }
 
 

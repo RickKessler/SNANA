@@ -5129,7 +5129,7 @@
     ! already compacted the epoch arrays to the selected obs, which are not
     ! necessarily contiguous in MJD. Pass the list of surviving obs (OPTMASK bit 4)
     ! so that SNDATA keeps only these obs for the reformat output.
-    REQUIRE_TRUEFLUX = ( CUTWIN_TREST_TRUEFLUX(1) < 998.0 )  ! require true(sim) flux > 0
+    REQUIRE_TRUEFLUX = ( CUTWIN_TREST_TRUEFLUX(1) < 9998.0 )  ! require true(sim) flux > 0
     UPD_NOBS = ( USE_EARLYLC .or. REQUIRE_TRUEFLUX )
 
     IF ( REFORMAT_SNANA .and. UPD_NOBS ) then
@@ -5885,8 +5885,8 @@
        CUTWIN_SNRMIN_FILT(2,ifilt) = +CUTVAL_OPEN
     enddo
 
-    CUTWIN_TREST_TRUEFLUX(1)  = 999.0 ! user input
-    CUTWIN_TREST_TRUEFLUX(2)  = 999.0
+    CUTWIN_TREST_TRUEFLUX(1)  = 9999.0 ! user input
+    CUTWIN_TREST_TRUEFLUX(2)  = 9999.0
     CUTWIN_TREST_TRUEFLUX2(1) = 0.9  ! logical cutwin
     CUTWIN_TREST_TRUEFLUX2(2) = 1.1
 
@@ -15913,7 +15913,7 @@
 
     SELECT_TRUEFLUX = .TRUE.
 
-    IF ( CUTWIN_TREST_TRUEFLUX(1) >= 998. ) RETURN
+    IF ( CUTWIN_TREST_TRUEFLUX(1) >= 9998. ) RETURN
     if ( .NOT. ISJOB_SIM )                  RETURN
 
     Trest   = SNLC_TREST(EP)

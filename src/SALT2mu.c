@@ -8836,7 +8836,7 @@ void SNTABLE_READPREP_TABLEVAR(int IFILE, int ISTART, int LEN,
     }
 
     sprintf(vartmp, "%s:F", cutname );
-    if ( strcmp(cutname,"IDSURVEY")==0 )   { sprintf(vartmp,"%s:S", cutname ); } 
+    if ( strcmp(cutname,"IDSURVEY")==0 )    { sprintf(vartmp,"%s:S", cutname ); } 
 
     // skip some of the SIM_XXX variables
     if ( !usesim_CUTWIN(vartmp)  ) { continue ; }
@@ -8889,6 +8889,9 @@ void SNTABLE_READPREP_TABLEVAR(int IFILE, int ISTART, int LEN,
   }
 
   
+  int icut_SIM_ZFLAG = icut_CUTWIN("SIM_ZFLAG"); // .xyz
+  printf(" xxx %s  icut_SIM_ZFLAG = %d\n", fnam, icut_SIM_ZFLAG); fflush(stdout);
+
   sprintf(vartmp,"SIM_ZFLAG:S" );
   ivar = SNTABLE_READPREP_VARDEF(vartmp, &TABLEVAR->SIM_ZFLAG[ISTART], 
 				 LEN, OPTMASK_VBOSE );
@@ -21158,6 +21161,12 @@ void parseLine_SELECT_VAR(char *line, char *KEYNAME_SELECT, int NARG,
     if ( i == 1 ) { 
       nread = sscanf ( item, "%s", SELECT_VAR->NAME_LIST[ICUT] ); 
       if ( nread != 1 ) { abort_bad_input(KEY, ptrtok, i, fnam); }
+
+      if ( strcmp(SELECT_VAR->NAME_LIST[ICUT],"SIM_ZFLAG") == 0  && INPUTS.debug_flag != 1214) {
+	sprintf(c1err,"Cannot cut on SIM_ZFLAG until a code fix is made to handle");
+	sprintf(c2err,"conflictings casts: S for SIM_ZFLAG, but F for CUTWIN");
+	errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err); 	
+      } 
     } 
 
     

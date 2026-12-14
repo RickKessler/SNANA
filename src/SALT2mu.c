@@ -372,6 +372,13 @@ For help, run code with no arguments
       The remaining challenge is the output NPZ table and what to do with all 
       the human-readable comment-mess at the top of the output FITRES (TEXT) files.
 
+  Dec 14 2206 RK -
+    To protect against accidentally including wrong host in BCOR sample,
+    default is not to reject BCOR events with SIM_ZFLAG=4. To include
+    wrong host in BCOR, opt_biascor += 8196. See SNANA issue #1861.
+
+    Also add new feature opt_biascor+=[value]
+
  ******************************************************/
 
 #include "sntools.h" 
@@ -486,8 +493,8 @@ double *SCORE_CHI2MAX_RESCORE     = NULL ; // chi2_score of the current iter
 #define MASK_BIASCOR_noCUT  1024    // do NOT reject event if no biasCor
 #define MASK_BIASCOR_DEFAULT  MASK_BIASCOR_5D + MASK_BIASCOR_MUCOVSCALE + MASK_BIASCOR_SAMPLE
 #define MASK_BIASCOR_MAD    2048 // bit11: median instead of rms in COV scale
-#define MASK_BIASCOR_MUCOVADD 4096 // bit12: use error floor for error tuning
-
+#define MASK_BIASCOR_MUCOVADD  4096 // bit12: use error floor for error tuning
+#define MASK_BIASCOR_WRONGHOST 8192 // bit13: include wrong hosts (SIM_ZFLAG=4) in BCOR sample
 
 #define USEMASK_BIASCOR_COVFIT 1
 #define USEMASK_BIASCOR_COVINT 2
@@ -629,27 +636,29 @@ double  M0_DEFAULT;
 #define CUTBIT_c          2    //  CUTMASK=4: cmin - cmax cut (or cut on BAYESN AV)
 #define CUTBIT_logmass    3    //  CUTMASK=8: logmass cut
 #define CUTBIT_sntype     4    //  sntype cut 
-#define CUTBIT_HOST       5    //  required host info
-#define CUTBIT_CUTWIN     6    //  user-CUTWIN 
-#define CUTBIT_BADERR     7    //  a fit param error is <=0
-#define CUTBIT_BADCOV     8    //  bad COV for a fit param
-#define CUTBIT_MINBIN     9    //  z-bin with too few to fit 
-#define CUTBIT_SPLITRAN  10    //  random subsample for NSPLITRAN
-#define CUTBIT_SIMPS     11    //  SIM event from pre-scale 
-#define CUTBIT_BIASCOR   12    //  CUTMASK=4096:  valid biasCor (data only)
-#define CUTBIT_zBIASCOR  13    //  BIASCOR z cut
-#define CUTBIT_sBIASCOR  14    //  BIASCOR x1 cut
-#define CUTBIT_cBIASCOR  15    //  BIASCOR c cut
-#define CUTBIT_TRUESNIa  16    //  true SNIa 
-#define CUTBIT_TRUESNCC  17    //  true !SNIa (i.e., SNCC,SNIax, etc ...)
-#define CUTBIT_NMAXCUT   18    //  NMAX-sample cut
-#define CUTBIT_DUPL      19    //  duplicate 
-#define CUTBIT_IDSAMPLE  20    //  IDSAMPLE
-#define CUTBIT_IDSURVEY  21    //  IDSURVEY from SURVEY.DEF file
-#define CUTBIT_CHI2      22    //  chi2 outlier (data only)
-#define CUTBIT_CID       23    //  for specifying a list of cids to process
-#define CUTBIT_FIELD     24    //  see fieldlist= input
-#define MXCUTBIT         26  
+// xxx mark delete 12.14.2026 #define CUTBIT_HOST       5    //  required host info
+#define CUTBIT_CUTWIN          6    //  user-CUTWIN 
+#define CUTBIT_BADERR          7    //  a fit param error is <=0
+#define CUTBIT_BADCOV          8    //  bad COV for a fit param
+#define CUTBIT_MINBIN          9    //  z-bin with too few to fit 
+#define CUTBIT_SPLITRAN       10    //  random subsample for NSPLITRAN
+#define CUTBIT_SIMPS          11    //  SIM event from pre-scale 
+// xxx mark #define CUTBIT_BIASCOR_VALID    12    //  DATA cut requiring valid biascor
+#define CUTBIT_DATA_BCOR_VALID  12    //  DATA cut requiring valid biascor
+#define CUTBIT_BCOR_z           13    //  BIASCOR cut on z 
+#define CUTBIT_BCOR_s           14    //  BIASCOR cut on x1
+#define CUTBIT_BCOR_c           15    //  BIASCOR cut on c
+#define CUTBIT_BCOR_HOST        16    //  BIASCOR has correct host (Dec 14 2026)
+#define CUTBIT_BCOR_TRUESNIa    17    //  true SNIa (BCOR)
+#define CUTBIT_BCOR_TRUESNCC    18    //  true !SNIa (i.e., SNCC,SNIax, etc ...) for CCPRIOR
+#define CUTBIT_NMAXCUT          19    //  NMAX-sample cut
+#define CUTBIT_DUPL             20    //  duplicate 
+#define CUTBIT_IDSAMPLE         21    //  IDSAMPLE
+#define CUTBIT_IDSURVEY         22    //  IDSURVEY from SURVEY.DEF file
+#define CUTBIT_CHI2             23    //  chi2 outlier (data only)
+#define CUTBIT_CID              24    //  for specifying a list of cids to process
+#define CUTBIT_FIELD            25    //  see fieldlist= input
+#define MXCUTBIT                26  
 
 #define CUTVAL_NONE   -9999.88  // initialize CUTVAL to this value
 
@@ -3587,7 +3596,7 @@ void applyCut_chi2max(void) {
   if ( INPUTS.cutwin_only ) {
     int n_unset = 0;
     for ( n=0; n < NSN_DATA; n++ ) 
-      { n_unset += unsetbit_CUTMASK(n, CUTBIT_BIASCOR, &INFO_DATA.TABLEVAR ) ; }
+      { n_unset += unsetbit_CUTMASK(n, CUTBIT_DATA_BCOR_VALID, &INFO_DATA.TABLEVAR ) ; }
     fprintf(FP_STDOUT,"%s:\t For cutwin_only: restore %d events that failed valid BiasCor", 
 	    KEY_GREP_CHI2MAX_UPDATE, n_unset);
   }
@@ -6860,17 +6869,18 @@ void init_CUTMASK(void) {
   sprintf(CUTSTRING_LIST[CUTBIT_CUTWIN],    "CUTWIN");
   sprintf(CUTSTRING_LIST[CUTBIT_FIELD],     "CUTFIELD");
   sprintf(CUTSTRING_LIST[CUTBIT_sntype],    "sntype");
-  sprintf(CUTSTRING_LIST[CUTBIT_HOST],      "HOST");
+  // xxx mark dele  sprintf(CUTSTRING_LIST[CUTBIT_HOST],      "HOST");
   sprintf(CUTSTRING_LIST[CUTBIT_BADERR],    "BADERR among SALT2 fitPar");
   sprintf(CUTSTRING_LIST[CUTBIT_BADCOV],    "BADCOV among SALT2 fitPar");
   sprintf(CUTSTRING_LIST[CUTBIT_SPLITRAN],  "SPLITRAN-subset"); 
   sprintf(CUTSTRING_LIST[CUTBIT_SIMPS],     "sim Prescale" ) ;
-  sprintf(CUTSTRING_LIST[CUTBIT_BIASCOR],   "valid BIASCOR" );
-  sprintf(CUTSTRING_LIST[CUTBIT_zBIASCOR],  "z-range BIASCOR" );
-  sprintf(CUTSTRING_LIST[CUTBIT_sBIASCOR], "x1-range BIASCOR" );
-  sprintf(CUTSTRING_LIST[CUTBIT_cBIASCOR],  "c-range BIASCOR" );
-  sprintf(CUTSTRING_LIST[CUTBIT_TRUESNIa],  "TRUESNIa" );
-  sprintf(CUTSTRING_LIST[CUTBIT_TRUESNCC],  "TRUESNCC" );
+  sprintf(CUTSTRING_LIST[CUTBIT_DATA_BCOR_VALID], "DATA_BCOR_VALID" );
+  sprintf(CUTSTRING_LIST[CUTBIT_BCOR_z],         "BCOR_z_range" );
+  sprintf(CUTSTRING_LIST[CUTBIT_BCOR_s],         "BCOR_stretch_range" );
+  sprintf(CUTSTRING_LIST[CUTBIT_BCOR_c],         "BCOR_color_range" );
+  sprintf(CUTSTRING_LIST[CUTBIT_BCOR_HOST],      "BCOR_HOST" );
+  sprintf(CUTSTRING_LIST[CUTBIT_BCOR_TRUESNIa],  "BCOR_TRUESNIa" );
+  sprintf(CUTSTRING_LIST[CUTBIT_BCOR_TRUESNCC],  "BCOR_TRUESNCC" );
   sprintf(CUTSTRING_LIST[CUTBIT_DUPL],      "DUPLICATE" );
   sprintf(CUTSTRING_LIST[CUTBIT_NMAXCUT],   "NMAXCUT" );
   sprintf(CUTSTRING_LIST[CUTBIT_IDSAMPLE],  "IDSAMPLE" );
@@ -8149,10 +8159,11 @@ float malloc_TABLEVAR(int opt, int LEN_MALLOC, TABLEVAR_DEF *TABLEVAR) {
       { MEMTOT += malloc_TABLEVAR_CUTVAL(LEN_MALLOC, i, TABLEVAR ); }
   
     TABLEVAR->SIM_TEMPLATE_INDEX  = (short int *) malloc(MEMS); MEMTOT+=MEMS;
-    TABLEVAR->SIM_ZCMB         = (float *) malloc(MEMF); MEMTOT+=MEMF;
-    TABLEVAR->SIM_VPEC         = (float *) malloc(MEMF); MEMTOT+=MEMF;
-    TABLEVAR->SIM_MU           = (float *) malloc(MEMF); MEMTOT+=MEMF;
-    TABLEVAR->SIM_MUz          = (float *) malloc(MEMF); MEMTOT+=MEMF;
+    TABLEVAR->SIM_ZFLAG           = (short int *) malloc(MEMS); MEMTOT+=MEMS;
+    TABLEVAR->SIM_ZCMB            = (float *) malloc(MEMF); MEMTOT+=MEMF;
+    TABLEVAR->SIM_VPEC            = (float *) malloc(MEMF); MEMTOT+=MEMF;
+    TABLEVAR->SIM_MU              = (float *) malloc(MEMF); MEMTOT+=MEMF;
+    TABLEVAR->SIM_MUz             = (float *) malloc(MEMF); MEMTOT+=MEMF;
 
     TABLEVAR->SIM_WGT_POPULATION = (float *) malloc(MEMF); MEMTOT+=MEMF;
 
@@ -8236,6 +8247,7 @@ float malloc_TABLEVAR(int opt, int LEN_MALLOC, TABLEVAR_DEF *TABLEVAR) {
     }
 
     free(TABLEVAR->SIM_TEMPLATE_INDEX);
+    free(TABLEVAR->SIM_ZFLAG);
     free(TABLEVAR->SIM_ZCMB);
     free(TABLEVAR->SIM_VPEC);
     free(TABLEVAR->SIM_MU);
@@ -8586,6 +8598,7 @@ void SNTABLE_READPREP_TABLEVAR(int IFILE, int ISTART, int LEN,
 
     TABLEVAR->SIM_WGT_POPULATION[irow]  =  1.0 ;
     TABLEVAR->SIM_TEMPLATE_INDEX[irow]  = -9 ;
+    TABLEVAR->SIM_ZFLAG[irow]           = -9 ;
     TABLEVAR->SIM_AV[irow]           =  0.0 ;
     TABLEVAR->SIM_GAMMADM[irow]      =  0.0 ; // allow missing gammadm
     TABLEVAR->SIM_MU[irow]           = -9.0 ;
@@ -8823,9 +8836,9 @@ void SNTABLE_READPREP_TABLEVAR(int IFILE, int ISTART, int LEN,
     }
 
     sprintf(vartmp, "%s:F", cutname );
-    if ( strcmp(cutname,"IDSURVEY")==0 ) {sprintf(vartmp,"%s:S",cutname );}
+    if ( strcmp(cutname,"IDSURVEY")==0 )   { sprintf(vartmp,"%s:S", cutname ); } 
 
-    // skip SIM_XXX variables
+    // skip some of the SIM_XXX variables
     if ( !usesim_CUTWIN(vartmp)  ) { continue ; }
 
     if ( L_RDFLAG ) {
@@ -8854,6 +8867,7 @@ void SNTABLE_READPREP_TABLEVAR(int IFILE, int ISTART, int LEN,
 				 LEN, OPTMASK_VBOSE );
   if ( IS_DATA && INPUTS.force_realdata ) { ivar = -9; } // Jun 17 2021
 
+
   FOUNDKEY_SIM=0;
 
   if ( ivar >=0 ) 
@@ -8873,6 +8887,11 @@ void SNTABLE_READPREP_TABLEVAR(int IFILE, int ISTART, int LEN,
     // if the 64 blind-sim bit isn't set by xuser, set blindFlag=0
     if ( (INPUTS.blindFlag & BLINDMASK_SIM)==0 ) { INPUTS.blindFlag=0; }
   }
+
+  
+  sprintf(vartmp,"SIM_ZFLAG:S" );
+  ivar = SNTABLE_READPREP_VARDEF(vartmp, &TABLEVAR->SIM_ZFLAG[ISTART], 
+				 LEN, OPTMASK_VBOSE );
  
   sprintf(vartmp,"SIM_WGT_POP:F" );
   SNTABLE_READPREP_VARDEF(vartmp, &TABLEVAR->SIM_WGT_POPULATION[ISTART], 
@@ -11609,7 +11628,7 @@ void prepare_biasCor(void) {
     NUSE[IDSAMPLE]++ ; NUSE_TOT++ ;
     if ( istore == 0 && REQUIRE_VALID_BIASCOR )  { 
       NSKIP_TOT++; NSKIP[IDSAMPLE]++ ;  
-      setbit_CUTMASK(n, CUTBIT_BIASCOR, &INFO_DATA.TABLEVAR); 
+      setbit_CUTMASK(n, CUTBIT_DATA_BCOR_VALID, &INFO_DATA.TABLEVAR); 
       if( NSKIP_TOT < ndump_nobiasCor ) 
 	{ storeBias_data(n,1); } 
     }    
@@ -11712,6 +11731,9 @@ void print_biascor_options(void) {
 
   print_mask_comment(FP_STDOUT, opt_biasCor, MASK_BIASCOR_MUCOVADD,
 		     "add COVINT in z,c,m bins (expect sigint=0)"); 
+
+  print_mask_comment(FP_STDOUT, opt_biasCor, MASK_BIASCOR_WRONGHOST,
+		     "include WRONG HOSTs in BCOR"); 
 
   fprintf(FP_STDOUT,"\n");
   return;
@@ -12284,14 +12306,14 @@ void  prepare_biasCor_zinterp(void) {
     if ( cutmask ) { continue ; }
 
     if ( SAMPLE_BIASCOR[idsample].DOFLAG_SELECT == 0 ) 
-      { setbit_CUTMASK(ievt, CUTBIT_BIASCOR, &INFO_DATA.TABLEVAR); }
+      { setbit_CUTMASK(ievt, CUTBIT_DATA_BCOR_VALID, &INFO_DATA.TABLEVAR); }
 
     z        = INFO_DATA.TABLEVAR.zhd[ievt] ;
     izmin    = IZMIN[idsample];
     izmax    = IZMAX[idsample];
     
     if ( z < zlo[idsample][izmin] || z > zhi[idsample][izmax] ) {
-      setbit_CUTMASK(ievt, CUTBIT_BIASCOR, &INFO_DATA.TABLEVAR); 
+      setbit_CUTMASK(ievt, CUTBIT_DATA_BCOR_VALID, &INFO_DATA.TABLEVAR); 
       ndata_reject[idsample]++ ;
       NDATA_REJECT++ ;
     }
@@ -14343,7 +14365,7 @@ void  init_sigInt_biasCor_SNRCUT(int IDSAMPLE) {
           
     // apply selection without BIASCOR-z cut (but keep global z cut)
     cutmask  = ptr_CUTMASK[i] ;
-    cutmask -= (cutmask & CUTMASK_LIST[CUTBIT_zBIASCOR]);
+    cutmask -= (cutmask & CUTMASK_LIST[CUTBIT_BCOR_z]);
 
     if ( cutmask ) { continue; }
 
@@ -18645,7 +18667,7 @@ void print_eventStats(int event_type, char *callFun) {
 
   for(isn=0; isn < NSN_TOT; isn++ ) {
     cutmask        = CUTMASK_PTR[isn];
-    cutmask_noBCOR = cutmask - ( cutmask & CUTMASK_LIST[CUTBIT_BIASCOR] ) ;
+    cutmask_noBCOR = cutmask - ( cutmask & CUTMASK_LIST[CUTBIT_DATA_BCOR_VALID] ) ;
 
     if ( NSAMPLE_BIASCOR > 0 )
       { idsample = IDSAMPLE_PTR[isn]; }
@@ -18774,10 +18796,12 @@ void set_CUTMASK(int isn, TABLEVAR_DEF *TABLEVAR ) {
   bool ISMODEL_LCFIT_SALT2  = INPUTS.ISMODEL_LCFIT_SALT2;
   bool ISMODEL_LCFIT_BAYESN = INPUTS.ISMODEL_LCFIT_BAYESN;
 
-  //  int  LDMP = 0;
+  bool ALLOW_BIASCOR_WRONGHOST = (INPUTS.opt_biasCor & MASK_BIASCOR_WRONGHOST)>0 ;
+  bool IS_WRONGHOST;
+
   int  DOFLAG_CUTWIN[MXSELECT_VAR], icut, outside ;
   int  CUTMASK, REJECT, ACCEPT, NCUTWIN ;
-  int  sntype, SIM_TEMPLATE_INDEX, idsample, idsurvey, IZBIN ;
+  int  sntype, SIM_TEMPLATE_INDEX, SIM_ZFLAG, idsample, idsurvey, IZBIN ;
   bool BADERR=false, BADCOV=false, sel, DUMPFLAG=false ;
   double cutvar_local[MXSELECT_VAR];
   double z, s, c, logmass, x0err, serr, cerr  ;
@@ -18826,8 +18850,8 @@ void set_CUTMASK(int isn, TABLEVAR_DEF *TABLEVAR ) {
   }
 
   SIM_TEMPLATE_INDEX = (int)TABLEVAR->SIM_TEMPLATE_INDEX[isn] ;
-
-
+  SIM_ZFLAG          = (int)TABLEVAR->SIM_ZFLAG[isn] ;
+  IS_WRONGHOST       = (SIM_ZFLAG==4);
 
   if ( ISMODEL_LCFIT_SALT2 ) {
     cmin = INPUTS.cmin;   cmax = INPUTS.cmax;
@@ -18943,7 +18967,6 @@ void set_CUTMASK(int isn, TABLEVAR_DEF *TABLEVAR ) {
   }
 
 
-     
   // - - - - - - - - - - - - - - - - - - - - - - -  -
   // check cuts specific to event_type
 
@@ -18965,7 +18988,7 @@ void set_CUTMASK(int isn, TABLEVAR_DEF *TABLEVAR ) {
   else if ( IS_BIASCOR ) { 
     
     if ( SIM_TEMPLATE_INDEX != 0 ) 
-      { setbit_CUTMASK(isn, CUTBIT_TRUESNIa, TABLEVAR); }
+      { setbit_CUTMASK(isn, CUTBIT_BCOR_TRUESNIa, TABLEVAR); }
         
     if ( idsample < 0 )
       { setbit_CUTMASK(isn, CUTBIT_IDSAMPLE, TABLEVAR); }
@@ -18973,6 +18996,8 @@ void set_CUTMASK(int isn, TABLEVAR_DEF *TABLEVAR ) {
     if ( prescale_reject_biasCor(isn,TABLEVAR) ) 
       { setbit_CUTMASK(isn, CUTBIT_SIMPS, TABLEVAR); }
 
+    if ( !ALLOW_BIASCOR_WRONGHOST && IS_WRONGHOST ) 
+      { setbit_CUTMASK(isn, CUTBIT_BCOR_HOST, TABLEVAR); } // Dec 14 2026
     
     // check biasCor grid-cuts only if cutmask is not already set
     // (to avoid confusion with global cuts on z,x1,c)
@@ -18981,11 +19006,11 @@ void set_CUTMASK(int isn, TABLEVAR_DEF *TABLEVAR ) {
     if ( CUTMASK == 0 && ISMODEL_LCFIT_SALT2 ) {
       outside = outside_biasCor_grid(isn);
       if ( outside == INDEX_z )  
-	{ setbit_CUTMASK(isn, CUTBIT_zBIASCOR, TABLEVAR); }
+	{ setbit_CUTMASK(isn, CUTBIT_BCOR_z, TABLEVAR); }
       else if ( outside == INDEX_s ) 
-	{ setbit_CUTMASK(isn, CUTBIT_sBIASCOR, TABLEVAR); }
+	{ setbit_CUTMASK(isn, CUTBIT_BCOR_s, TABLEVAR); }
       else if ( outside == INDEX_c ) 
-	{ setbit_CUTMASK(isn, CUTBIT_cBIASCOR, TABLEVAR); }
+	{ setbit_CUTMASK(isn, CUTBIT_BCOR_c, TABLEVAR); }
     }
     if ( CUTMASK == 0 && ISMODEL_LCFIT_BAYESN ) {
       // ??
@@ -18995,13 +19020,13 @@ void set_CUTMASK(int isn, TABLEVAR_DEF *TABLEVAR ) {
   else if ( IS_CCPRIOR ) {
    
     if ( SIM_TEMPLATE_INDEX == 0 ) // if true SNIa, set cut-fail bit for TRUE SNCC
-      { setbit_CUTMASK(isn, CUTBIT_TRUESNCC, TABLEVAR); }
+      { setbit_CUTMASK(isn, CUTBIT_BCOR_TRUESNCC, TABLEVAR); }
     
     if ( idsample < 0 )
       { setbit_CUTMASK(isn, CUTBIT_IDSAMPLE, TABLEVAR); }
 
     if ( !storeBias_CCprior(isn) ) 
-      { setbit_CUTMASK(isn, CUTBIT_BIASCOR, TABLEVAR); }    
+      { setbit_CUTMASK(isn, CUTBIT_DATA_BCOR_VALID, TABLEVAR); }    
   }
   
   return ;
@@ -19034,7 +19059,7 @@ void setbit_CUTMASK(int isn, int bitnum, TABLEVAR_DEF *TABLEVAR ) {
     // on CID (read from list), biasCor, and few others
     APPLY = 
       (bitnum == CUTBIT_CID     ) || 
-      (bitnum == CUTBIT_BIASCOR ) ||
+      (bitnum == CUTBIT_DATA_BCOR_VALID ) ||
       (bitnum == CUTBIT_z       ) ||
       (bitnum == CUTBIT_BADCOV  ) ||
       (bitnum == CUTBIT_SIMPS  )       // Apr 2 2025
@@ -19470,7 +19495,9 @@ int ppar(char* item) {
   // Aug 05 2026 TZ Tang: repoint alpha1= alias to p24 (broken alpha) and add
   //              new dalpha_dz= and dbeta_dz= aliases for p3 and p4.
   //
-  int  ipar, len, ikey, ntmp, MEMC ;
+  // Dec 14 2206 R. Kessler - add opt_baiscor+= option for command line override
+
+  int  ipar, len, ikey, ntmp, MEMC, ITMP ;
   char key[MXCHAR_VARNAME], *s, tmpString[60];
   char fnam[] = "ppar" ;
 
@@ -19643,6 +19670,11 @@ int ppar(char* item) {
  
   if ( uniqueOverlap(item,"opt_biascor=")  )
     { sscanf(&item[12],"%d", &INPUTS.opt_biasCor);   return(1); }
+
+  if ( uniqueOverlap(item,"opt_biascor+=")  )  { 
+    sscanf(&item[13],"%d", &ITMP);  INPUTS.opt_biasCor += ITMP; 
+    return(1); 
+  }
 
   if ( uniqueOverlap(item,"sigmb_biascor=") )  // legacy name (9/2016)
     { sscanf(&item[14],"%le", &INPUTS.sigint_biasCor); return(1); }
@@ -21284,7 +21316,7 @@ int reject_CUTWIN(int EVENT_TYPE, int IDSAMPLE, int IDSURVEY,
       errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err); 
     }
     
-    // check SIM-option to skip SIM_TYPE_INDEX
+    // check SIM-option to skip SIM_TEMPLATE_INDEX
     if( (IS_BIASCOR || IS_CCPRIOR) && !usesim_CUTWIN(NAME)  ) 
       { continue ; }
 
@@ -21433,10 +21465,10 @@ int usesim_CUTWIN(char *varName) {
 
   int use ;
   use = 1; 
-  if (strcmp(varName,"SIM_TYPE_INDEX" ) == 0 ) { use = 0 ; }   // legacy SIM_GENTYPE
-  if (strcmp(varName,"SIM_GENTYPE" )    == 0 ) { use = 0 ; }   // Apr 21 2024
-  if (strcmp(varName,"SIM_NONIA_INDEX") == 0 ) { use = 0 ; }  
-  if (strcmp(varName,"SIM_NON1A_INDEX") == 0 ) { use = 0 ; }  // 7.31.2018
+  if (strcmp(varName,"SIM_TYPE_INDEX" )    == 0 ) { use = 0 ; }   // legacy SIM_GENTYPE
+  if (strcmp(varName,"SIM_GENTYPE" )       == 0 ) { use = 0 ; }   // Apr 21 2024
+  if (strcmp(varName,"SIM_NONIA_INDEX")    == 0 ) { use = 0 ; }  
+  if (strcmp(varName,"SIM_NON1A_INDEX")    == 0 ) { use = 0 ; }  // 7.31.2018
   if (strcmp(varName,"SIM_TEMPLATE_INDEX") == 0 ) { use = 0 ; }  // 7.31.2018
   return(use);
 }
@@ -23554,7 +23586,7 @@ void write_yaml_info(char *fileName) {
   // May 02 2025: write NREJECT_[CUTWIN,BIASCOR]_BY_SAMPLE
   // Jun 05 2026: write FITRESULT.CHI2RED_IA
 
-  int  NDATA_REJECT_BIASCOR = NSTORE_CUTBIT[EVENT_TYPE_DATA][CUTBIT_BIASCOR] ;
+  int  NDATA_REJECT_BIASCOR = NSTORE_CUTBIT[EVENT_TYPE_DATA][CUTBIT_DATA_BCOR_VALID] ;
   int  NDATA_PASS  = *NPASS_CUTMASK_POINTER[EVENT_TYPE_DATA]; 
   int  NERR        = NWARN_CRAZYERR[NCALL_SALT2mu_DRIVER_EXEC] ;
 
@@ -24498,10 +24530,6 @@ void write_header_appendcol_fitpar(void) {
     SNTABLE_APPENDCOL_HEADER(KEY, VAL);
   
   }
-
-
-
-  // xxxx  .xyz
 
 
   if ( USE_CCPRIOR ) { // write out contamination info

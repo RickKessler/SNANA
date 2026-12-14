@@ -24546,8 +24546,9 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
         See SNANA issue #1854.
 
     SALT2mu.c
-      + fix abort causes by sigint_muresid_list() in sntools.c.
+      + fix abort caused by sigint_muresid_list() in sntools.c.
         Claude suggested better iteration algorithm when original stdpull >> 1.
+      + abort if nmax= includes a sample that has zero events.
 
     snana/F90, snlc_fit.F90
       + add MODELSPEC_TRUE table to enable corrections with true SED on sim

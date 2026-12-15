@@ -1920,6 +1920,9 @@ int parse_input_key_driver(char **WORDS, int keySource ) {
     N++;  sscanf(WORDS[N], "%s", INPUTS.DETCOR_MJD[1] );
     N++;  sscanf(WORDS[N], "%s", INPUTS.DETCOR_MJD[2] );
     N++;  sscanf(WORDS[N], "%s", INPUTS.DETCOR_MJD[3] );
+
+    README_KEYPLUSARGS_load(100, 4, WORDS, keySource,
+    			    &README_KEYS_SIMLIB, fnam );      
   }
 
   else if ( strstr(WORDS[0],"ZVARIATION_") != NULL ) {

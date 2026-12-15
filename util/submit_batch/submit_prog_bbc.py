@@ -1618,39 +1618,6 @@ class BBC(Program):
         return
         # end tag_missing_events
 
-
-    def exec_cat_fitres(self,cat_list, cat_file_out, cat_file_log):
-
-        # prepare & execute catenate command for this cat_list 
-        # (comma-sep list of files) into cat_file_out.
-        # Use the "SALT2mu.exe cat_only" option to handle different
-        # columns in each FITRES file. While .gz extensions are
-        # not included, SALT2mu handles files with or without
-        # .gz extensions.
-        #
-        # function returns number of rows in catenated file
-
-        snana_dir   = self.config_yaml['args'].snana_dir
-        code_name  = util.get_program_name(PROGRAM_NAME_BBC, snana_dir)
-
-
-        cmd_cat = f"{code_name}  " \
-                  f"cat_only  "    \
-                  f"datafile={cat_list}  " \
-                  f"append_varname_missing='{VARNAME_APPEND}'  " \
-                  f"catfile_out={cat_file_out}  " \
-                  f" &> {cat_file_log}"
-
-        #print(f" xxx command to cat fitres files, \n {cmd_cat} \n")
-        os.system(cmd_cat)
-
-        # check number of rows
-        n_row, n_nan = util.nrow_table_TEXT(cat_file_out, "SN:")
-
-        return n_row
-
-        # end exec_cat_fitres
-
     def make_cat_fitres_list(self, iver, ifit ):
         
         # Use input indices for version (iver) and fitopt (ifit)

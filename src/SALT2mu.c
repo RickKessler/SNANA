@@ -141,7 +141,8 @@ For help, run code with no arguments
       Add ndump_nobiascor key to do same thing.
    +  begin datafile_override feature.
  
- Nov 20 2020: few fixes to avoid conflicts with cat_only option.
+ Nov 20 2020: few fixes to avoid conflicts with cat_only option
+             (cat_only option removed Dec 14 2026; use sntable_cat.py).
 
  Dec 01 2020: 
     + call diagnostic function M0dif_rebin_check
@@ -1205,10 +1206,6 @@ struct INPUTS {
   int nfile_data_override ; 
   char **dataFile_override ; // e.g, change all VPEC, VPEC_ERR
   
-  bool   cat_only;    // cat data fitres files and do nothing else
-  int    cat_prescale; // scale to reduce file size for debugging
-  char   cat_file_out[MXCHAR_FILENAME] ;
-  
   bool   cutwin_only ;   // apply cuts and re-write FITRES file; no fit
 
   int    write_yaml;  // used by submit_batch_jobs.py
@@ -1685,7 +1682,6 @@ void fcn(int* npar, double grad[], double* fval,
 void parse_parFile(char *parFile );
 void override_parFile(int argc, char **argv);
 
-void parse_cat_only(char *string_cat_only); 
 
 void parse_simfile_CCprior(char *item);
 void parse_ZPOLY_COVMAT(char *item);
@@ -1744,8 +1740,6 @@ void  read_data_override(void);
 void  apply_data_parshift(TABLEVAR_DEF *TABLEVAR, SELECT_VAR_DEF *PARSHIFT) ;
 
 //double zhd_data_override_legacy(int isn, double vpec_over ) 
-void  write_word_override(int ivar_tot, int indx, char *word) ;
-void  write_word_parshift(int ivar_tot, int indx, char *word) ;
 
 void  store_input_varnames(int ifile, TABLEVAR_DEF *TABLEVAR) ;
 void  store_output_varnames(void);
@@ -1909,7 +1903,6 @@ void update_fitres_passcuts(int flag, int isn, char *which, FILE **fp) ;
 
 void  write_fitres_driver(char *fileName);
 void  write_fitres_driver_legacy(char *fileName);
-void  write_fitres_cat(char *fileName) ;       // Nov 2026
 void  write_fitres_appendcol(char *fileName) ;  // Nov 2026
 void  write_header_appendcol(void) ;      // Nov 2026
 void  write_header_appendcol_cutwin(void);
@@ -1925,12 +1918,9 @@ void  write_debug_mucovcorr(int IDSAMPLE, double *muDif_list, double *muBias_lis
 			    double *muErr_list, double *muErr_raw_list );
 
 void  define_varnames_append(void) ;
-int   write_fitres_line(int indx, int ifile, char *rowkey, 
-			char *line, FILE *fout) ;
 int   write_fitres_line_legacy(int indx, int ifile, char *rowkey, 
 			char *line, FILE *fout) ;
 void  write_fitres_line_append_legacy(FILE *fp, int indx) ;
-void  write_cat_info(FILE *fout) ;
 void  write_cutwin_info(FILE *fout) ;
 void  prep_blindVal_strings(void);
 void  write_blindFlag_message(FILE *fout) ;
@@ -2303,9 +2293,6 @@ void SALT2mu_DRIVER_INIT(int argc, char **argv) {
   read_data();
 
   compute_more_INFO_DATA();  
-
-  if( INPUTS.cat_only ) 
-    { write_fitres_driver(INPUTS.cat_file_out);  exit(0); }
 
   // check for duplicate SNIDs and take action based on iflag_duplicate
   if ( !INFO_DATA.TABLEVAR.IS_SIM )  { check_duplicates_util(EVENT_TYPE_DATA); }
@@ -3204,7 +3191,6 @@ void  apply_blindpar(void) {
 
   // -------------- BEGIN ---------------
 
-  if ( INPUTS.cat_only ) { return; }
   if ( (INPUTS.blindFlag & BLINDMASK_FIXPAR) == 0 ) { return ; }
   
   if ( LDMP ) {
@@ -6558,9 +6544,6 @@ void set_defaults(void) {
   INPUTS.cutwin_only   = false ; // same as fixpar_all, but no biasCor and no output MU,MUERR ...
   INPUTS.fixpar_all    = 0;
 
-  INPUTS.cat_only   = false ;
-  INPUTS.cat_prescale = 1;
-  INPUTS.cat_file_out[0] = 0 ;
   INPUTS.write_yaml = 0 ;
   INPUTS.write_csv  = 0 ;
   INPUTS.write_chi2grid  = 0 ;
@@ -6977,10 +6960,7 @@ void read_data(void) {
     SNTABLE_READPREP_TABLEVAR(ifile, ISTART, NEVT[ifile],
 			      TABLEVAR);
 
-    if ( INPUTS.cat_only ) 
-      { NROW = NEVT[ifile]; SNTABLE_CLOSE_TEXT(); }
-    else
-      { NROW = SNTABLE_READ_EXEC(0); }    // read entire file; load arrays
+    NROW = SNTABLE_READ_EXEC(0);    // read entire file; load arrays
     TABLEVAR->NSN_ALL += NROW ;
 
     TABLEVAR->EVENT_RANGE[ifile][0] = ISTART ;
@@ -9019,7 +8999,7 @@ void SNTABLE_READPREP_TABLEVAR(int IFILE, int ISTART, int LEN,
 #endif
 
 
-  if ( NVAR_REQ_MISS > 0 && !INPUTS.cat_only ) {
+  if ( NVAR_REQ_MISS > 0 ) {
     sprintf(c1err,"%d required variables missing.", NVAR_REQ_MISS);
     sprintf(c2err,"Scroll back to see SNTABLE_READPREP_VARDEF  warnings.");
     errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err); 
@@ -9107,8 +9087,6 @@ void compute_more_TABLEVAR(int ISN, TABLEVAR_DEF *TABLEVAR ) {
   char fnam[] =  "compute_more_TABLEVAR";
 
   // ----------------- BEGIN ------------------
-
-  if ( INPUTS.cat_only ) { return; }
 
   if ( FIRST_EVENT ) { TABLEVAR->NCOVFIX  =  0 ;  }
 
@@ -9489,7 +9467,6 @@ void compute_CUTMASK(int ISN, TABLEVAR_DEF *TABLEVAR ) {
   // Was part of compute_more_TABLEVAR, but seperated here
   // so that read_data_override can take effect before cuts.
 
-  if ( INPUTS.cat_only ) { return; }
   set_CUTMASK(ISN, TABLEVAR);
   return;
 } // end compute_CUTMASK
@@ -9513,8 +9490,6 @@ void compute_more_INFO_DATA(void) {
 
   // ----------- BEGIN ------------
 
-  if ( INPUTS.cat_only) { return; }
-
   for(isn=0; isn < NSN_DATA; isn++ ) {
 
     muerrsq = 9.0;
@@ -9532,7 +9507,6 @@ void compute_more_INFO_DATA(void) {
 	}
       }
 
-      // strip INPUTS.parval here to avoid crash with cat_only option
       double alpha      = INPUTS.parval[IPAR_ALPHA0] ;
       double beta       = INPUTS.parval[IPAR_BETA0] ;
       double gamma      = INPUTS.parval[IPAR_GAMMA0] ;
@@ -19381,9 +19355,6 @@ void parse_parFile(char *parFile ) {
 
   // ------------------ BEGIN --------------
 
-  if ( strstr(parFile,"cat_only") != NULL ) 
-    { parse_cat_only(parFile); return; }
-
 #ifdef USE_SUBPROCESS
   if ( strcmp(parFile,"SUBPROCESS_HELP") == 0 )  { SUBPROCESS_HELP(); }
 #endif
@@ -19542,15 +19513,6 @@ int ppar(char* item) {
     { sscanf(&item[7],"%s",INPUTS.PREFIX); return(1); }
 
   // - - - 
-  if ( uniqueOverlap(item,"catfile_out=") ) {  // legacy key name
-    s = INPUTS.cat_file_out ;
-    sscanf(&item[12],"%s",s); remove_quote(s); return(1);
-  }
-  if ( uniqueOverlap(item,"cat_file_out=") ) {
-    s = INPUTS.cat_file_out ;
-    sscanf(&item[13],"%s",s); remove_quote(s); return(1);
-  }
-
   if ( uniqueOverlap(item,"cutwin_only") ) {
     INPUTS.cutwin_only = true; return(1);
   }
@@ -20229,43 +20191,6 @@ int ppar(char* item) {
   return(0);
   
 } // end ppar
-
-// **************************************************
-void parse_cat_only(char *string_cat_only) {
-  
-  char fnam[]="parse_cat_only";
-
-  // check for cat_only or cat_only/5 (where 5 = prescale)
-  int LDMP=0;
-  int OPT=0;
-  
-
-  INPUTS.cat_only = true ;
-
-
-  // for exact cat_only match, exit with default PS=1
-
-  // xxx  if ( strcmp(string_cat_only,"cat_only") == 0 ) { return; }
-  if ( strstr(string_cat_only,"/") == NULL ) { return; }
-
-  // check for prescale; e.g., cat_only/4.
-  // Try python-like dictionary function parse_string_prescales
-
-  STRING_DICT_DEF DICT_PRESCALE ;
-  init_string_dict(&DICT_PRESCALE, "cat_only", 2);
- 
-  parse_string_prescales(string_cat_only, &DICT_PRESCALE);
-
-  double ps = get_string_dict(OPT, "cat_only", &DICT_PRESCALE);
-
-  INPUTS.cat_prescale = (int)ps;
-
-  if ( LDMP ) {
-    //printf("xxx %s: ps=%d",fnam,(int)ps);
-    debugexit(fnam);
-  }
-
-} // end parse_cat_only
 
 // **************************************************
 void parse_simfile_CCprior(char *item) {
@@ -21932,9 +21857,6 @@ void prep_input_driver(void) {
       {  INPUTS.use_surveyGroup_biasCor = 1; }
   }
 
-  if ( INPUTS.cat_only ) 
-    { prep_input_varname_missing(); return; }
-
 
   // for cutwin_only, disable bcor and ccprior unless chi2max cut is set
   if ( INPUTS.cutwin_only ) {
@@ -23437,8 +23359,6 @@ void conflict_check() {
 
   // ---------- BEGIN -----------
 
-  if( INPUTS.cat_only ) { return; } // Mar 2024
-
   if ( INPUTS.zpolyflag == 1 && INPUTS.fitflag_sigmb > 0 ) {
     sprintf(varName[NERR][0], "zpolyflag");
     sprintf(varName[NERR][1], "fitflag_sigmb");
@@ -23484,16 +23404,14 @@ void conflict_check() {
     errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err); 
   }
 
-  if ( !INPUTS.cat_only ) {
-    double zmin = INPUTS.zmin;
-    double zmax = INPUTS.zmax;
-    bool   define_zbinuser  = strlen(INPUTS.zbinuser) > 0 ;
-    bool   define_zminzmax  = ( zmin > 0.0 && zmax < 9.0 );
-    if ( !define_zminzmax && !define_zbinuser ) {
-      sprintf(c1err,"Input file must specify zmin and zmax,");
-      sprintf(c2err,"or specify zbinuser.");
-      errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err); 
-    }
+  double zmin = INPUTS.zmin;
+  double zmax = INPUTS.zmax;
+  bool   define_zbinuser  = strlen(INPUTS.zbinuser) > 0 ;
+  bool   define_zminzmax  = ( zmin > 0.0 && zmax < 9.0 );
+  if ( !define_zminzmax && !define_zbinuser ) {
+    sprintf(c1err,"Input file must specify zmin and zmax,");
+    sprintf(c2err,"or specify zbinuser.");
+    errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err); 
   }
 
   return ;
@@ -24220,13 +24138,11 @@ void write_fitres_driver(char* fileName) {
   // May 09 2020: 
   //   + refactor to write columns defined in OUTPUT_VARNAMES struct.
   //   + call define_varnames_append()
-  //   + check cat_only option that skips fit and just catenates
   //
   // Nov 26 2026: refactor to use the SNTABLE_APPENDCOL tools in sntools_table,
   //   which append entire columns to the input table(s), and work for both
   //   TEXT and NPZ formats.
-  //   + cat_only option is still done here, row by row, for TEXT format only
-  //     (see write_fitres_cat).
+  //   + Dec 14 2026: cat_only option removed; use sntable_cat.py instead.
   //   + header comments are limited to the version info;
   //     see write_fitres_appendcol.
 
@@ -24240,8 +24156,7 @@ void write_fitres_driver(char* fileName) {
   else 
     { FITRESULT.SNMAG0 = M0_DEFAULT; }
 
-  if ( INPUTS.cat_only )  { write_fitres_cat(fileName); }
-  else                    { write_fitres_appendcol(fileName); }
+  write_fitres_appendcol(fileName);
 
   
   return ;
@@ -24250,108 +24165,6 @@ void write_fitres_driver(char* fileName) {
 
 
 
-
-// ******************************************
-void write_fitres_cat(char *fileName) {
-
-  // Catenate input data tables (cat_only option).
-  // Rows are not stored in memory, so the SNTABLE_APPENDCOL tools
-  // cannot be used. Works for TEXT-format tables only.
-  //
-  // Nov 26 2026: moved from write_fitres_driver.
-
-  int   IWD_KEY  = 0;
-  int   IWD_CCID = 1;
-  FILE  *fout, *finp;
-  int   ivar, NWR, NLINE, GZIPFLAG, nfile, ifile, MSKOPT_PARSE_WORDS, indx;
-  bool  VALID_ROWKEY, IS_RECYCLE ;
-  char  line[MXCHAR_LINE], *ptrFile, *ptrName ;
-  char  KEY[MXCHAR_VARNAME] ;
-  char  fnam[] = "write_fitres_cat" ;
-
-  // ------------------ BEGIN ----------------
-
-  if ( INFO_DATA.IFORMAT == IFORMAT_NPZ ) {
-    sprintf(c1err,"cat_only option is not implemented for NPZ tables");
-    sprintf(c2err,"Use TEXT-format input tables for cat_only.");
-    errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err); 
-  }
-
-  define_varnames_append();  // sets NVAR_APPEND=0 for cat_only
-
-  fprintf(FP_STDOUT, "\n Open output file with  cutmask_write=%d : \n", 
-	  INPUTS.cutmask_write );
-  fprintf(FP_STDOUT, "\t %s \n", fileName );  
-  fflush(FP_STDOUT);
-
-  fout = fopen(fileName,"wt");
-  if (!fout ) {
-    sprintf(c1err,"Could not open catfile_out='%.*s'", 
-	    MXCHAR_MSGERR-20, INPUTS.cat_file_out);
-    sprintf(c2err,"Check cat_file_out key." );
-    errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err); 
-  }
-
-  write_cat_info(fout); // write cat info to output file header
-
-  if ( INPUTS.cutmask_write != -9 ) { 
-    fprintf(fout,"VARNAMES: ");
-    IS_RECYCLE = false;
-    for ( ivar=0; ivar < OUTPUT_VARNAMES.NVAR_TOT; ivar++ ) {
-      ptrName = OUTPUT_VARNAMES.LIST[ivar];
-      if ( IS_APPEND_VARNAME(ptrName) ) { IS_RECYCLE = true; }
-      if ( !IS_RECYCLE ) { fprintf(fout,"%s ", ptrName ); }
-    }
-    fprintf(fout, "\n\n");
-  }
-
-  // ignore comma in case sntable_cat.py utility is used for HOSTLIB
-  // that can have commas in the NBR_LIST column.
-  MSKOPT_PARSE_WORDS = 
-    MSKOPT_PARSE_WORDS_STRING + MSKOPT_PARSE_WORDS_IGNORECOMMA ;
-
-  indx = NWR  = NLINE = 0;
-  nfile = INPUTS.nfile_data;
-  for(ifile=0; ifile < nfile; ifile++ ) {
-
-    ptrFile = INPUTS.dataFile[ifile];
-    finp  = open_TEXTgz(ptrFile, "rt", 0, &GZIPFLAG, fnam); 
-
-    while ( fgets (line, MXCHAR_LINE, finp) !=NULL  ) {
-
-      if ( line[0] == ' '    ) { continue ; }
-      if ( strlen(line) < 3  ) { continue ; }
-      if ( commentchar(line) ) { continue ; }
-
-      store_PARSE_WORDS(MSKOPT_PARSE_WORDS,line, fnam);
-
-      // skip if first wd of line is not a valid row key
-      get_PARSE_WORD(0, IWD_KEY, KEY, fnam);
-      VALID_ROWKEY = 
-	( strcmp(KEY,"SN:" )    == 0 ) ||
-	( strcmp(KEY,"ROW:")    == 0 ) ||
-	( strcmp(KEY,"GAL:")    == 0 ) ;
-      if ( !VALID_ROWKEY ) { continue ; }
-
-      // check prescale
-      NLINE++ ;
-      if ( NLINE % INPUTS.cat_prescale != 0 ) { continue ; }
-
-      NWR += write_fitres_line(indx,ifile, KEY,line,fout);
-    }  // end reading line with fgets
-
-    fclose(finp);   
-  } // end ifile
-
-  fclose(fout);
-
-  fprintf(FP_STDOUT, " Wrote %d events to cat table.\n", NWR); 
-  fflush(FP_STDOUT);
-
-  (void)IWD_CCID;
-  return ;
-
-} // end of write_fitres_cat
 
 // ******************************************
 void write_header_appendcol(void) {
@@ -24975,188 +24788,6 @@ bool IS_APPEND_VARNAME(char *varName) {
 } // end IS_APPEND_VARNAME
 
 // ===============================================
-int write_fitres_line(int indx, int ifile, char *rowkey, 
-		      char *line, FILE *fout) {
-
-  // for input 'ifile' and 'line', write to fout.
-  // Note that store_PARSE_WORDS has already been called,
-  // so here use get_PARSE_WORDS to retrieve.
-  //
-  // Each *line is split into words in case different files have
-  // different columns.
-  //  
-  // Nov 14 2020: check for datafile_overrides.
-  // Dec 28 2021: pass rowkey to allow for prescaling HOSTLIB
-  //
-  // Oct 02 2026: increase word size from MXCHAR_VARNAME to 2*MXCHAR_VARNAME
-  //              to protect against long NBR_LIST strings
-  //
-  // Nov 26 2026: now used only for cat_only option (see write_fitres_cat);
-  //              other output is done with SNTABLE_APPENDCOL tools.
-
-  int NVAR_TOT = OUTPUT_VARNAMES.NVAR_TOT ;  
-  int ISTAT = 0 ;
-  int  ivar_tot, ivar_file, ivar_word ;
-  bool IS_RECYCLED = false; 
-  char word[2*MXCHAR_VARNAME], line_out[MXCHAR_LINE] ;  
-  char blank[] = " ";
-  char fnam[] = "write_fitres_line" ;
-  int  LDMP = 0 ; // (strstr(line,"3200020316") != NULL ) || (GLOBAL_DEBUG_FLAG > 0);
-  // ----------- BEGIN -----------
-
-  if ( LDMP ) {
-    GLOBAL_DEBUG_FLAG = 1;
-    printf(" xxx %s DUMP ---------------------------------------- \n", fnam);
-    printf(" xxx %s: line = '%s' \n", fnam, line);
-    fflush(stdout);
-  }
-
-  sprintf(line_out,"%s ", rowkey);
-
-  for(ivar_tot=0; ivar_tot < NVAR_TOT; ivar_tot++ ) {
-    ivar_file = OUTPUT_VARNAMES.IVARMAP[ifile][ivar_tot];
-    ivar_word = ivar_file + 1; // add 1 to skip SN: key
-    if ( ivar_word >=0 ) 
-      { get_PARSE_WORD(0, ivar_word, word, fnam ); }
-    else 
-      { sprintf(word,"-9.0"); }
-
-    // Jun 26 2024: check if input file is recycled SALT2mu output
-    //  Earlier SALT2mu output started with MU ... then CUTMASK was added ...
-    //  so check both.
-    if ( IS_APPEND_VARNAME(word) ) { IS_RECYCLED = true; }
-    if ( IS_RECYCLED ) { continue; }
-    
-    if ( LDMP ) {
-      printf(" xxx %s: ivar[tot,file,word]=%2d,%2d,%2d  word='%s' \n",
-	     fnam, ivar_tot,ivar_file,ivar_word, word); fflush(stdout);
-    }
-
-    // Nov 15 2020: check for data override and parshift override
-    write_word_override(ivar_tot,  indx, word);
-    write_word_parshift(ivar_tot,  indx, word);     
-
-    int n0 = strlen(line_out), n1=strlen(word);
-    if ( (n0 + n1) >= MXCHAR_LINE ) {
-      print_preAbort_banner(fnam);
-      printf("\t line_out = '%s' \n", line_out);
-      printf("\t next word to add = '%s' \n", word);
-      sprintf(c1err,"len(line_out) + len(word = %d + %d = %d", n0, n1, n0+n1);
-      sprintf(c2err,"but MXCHAR_LINE = %d", MXCHAR_LINE);
-      errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err); 
-    }
-
-    strcat(line_out, word  );  // <== crash here using table-dump mode
-    strcat(line_out, blank );
-  }
-
-  fprintf(fout,"%s\n", line_out);
-
-  ISTAT = 1;
-
-  //  if ( LDMP ) { debugexit(fnam); }
-
-  return(ISTAT);
-
-} // end write_fitres_line
-
-// ================================================
-void  write_word_override(int ivar_tot, int indx, char *word) {
-
-  // Nov 15 2020
-  // Check to overwrite word for ivar_tot and SN indx.
-  //
-  // Inputs:
-  //   ivar_tot : index of variable to check
-  //   indx     : SN index
-  //   word     : string containing original FITRES value
-  //
-  // Output
-  //   word     : final string containing value;
-  //               either original or override value.
-  //
-  
-  // Jan 27 2021: write any zXXX variable with %.5f format.
-
-  int NVAR_OVERRIDE  = INFO_DATA.NVAR_OVERRIDE ;
-  int ivar_over ;
-  bool IS_z;
-  char *varName ;
-  char fnam[] = "write_word_override";  (void)fnam;
-
-  // ---------- BEGIN -------------
-
-  if ( NVAR_OVERRIDE == 0 ) { return; }
-
-  ivar_over = INFO_DATA.IVAR_OVERRIDE_OUTPUT_INVMAP[ivar_tot];
-  if ( ivar_over < 0 ) { return; }
-
-  // this variable gets an override value fval:
-  float fval = INFO_DATA.PTRVAL_OVERRIDE[ivar_over][indx];
-
-  // for formatting, check if variable contains zHD
-  varName   = OUTPUT_VARNAMES.LIST[ivar_tot]; 
-  IS_z      = ( varName[0] == 'z' );
-
-  // replace word string
-  if ( IS_z ) 
-    { sprintf(word,"%.5f", fval); }
-  else
-    { sprintf(word,"%.3f", fval); }
-
-  return;
-
-} // end write_word_override
-
-// ================================================
-void  write_word_parshift(int ivar_tot, int indx, char *word) {
-
-  // Nov 3 2024
-  // Check to shift value in word for ivar_tot and SN indx.
-  //
-  // Inputs:
-  //   ivar_tot  : absolute index of variable 
-  //   indx      : SN index
-  //   word      : string containing original FITRES value
-  //
-  // Output
-  //   word     : final string containing value;
-  //               either original or override value.
-  //
-  
-  int NPARSHIFT = INPUTS.SELECT_PARSHIFT.NVAR;
-  int ivar_parshift ;
-  float fval ;
-  bool IS_z;
-  char *varName ;
-  char fnam[] = "write_word_parshift";  (void)fnam;
-
-  // ---------- BEGIN -------------
-
-  if ( NPARSHIFT == 0 ) { return; }
-
-  ivar_parshift = INFO_DATA.IVAR_PARSHIFT_OUTPUT_INVMAP[ivar_tot];
-  if ( ivar_parshift < 0 ) { return; }
-
-  // this variable gets an parshifted value fval:
-  fval = INFO_DATA.PTRVAL_PARSHIFT[ivar_parshift][indx];
-
-  // for formatting, check if variable contains zHD
-  varName   = OUTPUT_VARNAMES.LIST[ivar_tot]; 
-  IS_z      = ( varName[0] == 'z' );
-
-  // replace word string
-  if ( IS_z ) 
-    { sprintf(word,"%.5f", fval); }
-  else
-    { sprintf(word,"%.3f", fval); }
-
-  
-  return;
-
-} // end write_word_parshift
-
-// ===============================================
 void define_varnames_append(void) {
 
   // Nov 12 2020: add MUERR_VPEC
@@ -25174,7 +24805,7 @@ void define_varnames_append(void) {
   // ----------- BEGIN -----------
 
   NVAR_APPEND = 0 ;
-  if ( INPUTS.cat_only || INPUTS.cutwin_only ) { return; }
+  if ( INPUTS.cutwin_only ) { return; }
 
   sprintf(VARNAMES_APPEND[NVAR_APPEND],"CUTMASK");      NVAR_APPEND++ ;  
   sprintf(VARNAMES_APPEND[NVAR_APPEND],"MU");           NVAR_APPEND++ ;  
@@ -25491,112 +25122,6 @@ void write_fitres_misc(FILE *fout) {
   return ;
 
 } // end write_fitres_misc
-
-// ================================
-void write_cat_info(FILE *fout) {
-
-  // Write header info at top of file. If there is a DOCANA block
-  // copy it and write new info in same YAML format.
-
-  int NFILE = INPUTS.nfile_data; 
-  int ifile, NWD, GZIPFLAG, FOUND_DOCANA = 0, FOUND_DOCANA_END=0 ;
-  FILE *finp ;
-  bool skip_line ;
-  int  MEMC = MXCHAR_LINE * sizeof(char) ;
-  char *line = (char*) malloc(MEMC);
-  char nline_read=0,  KEY[100] ;
-  char fnam[] = "write_cat_info" ;
-
-  // --------- BEGIN --------
-
-  // check for DOCUMENTATION block (Aug 21 2023)
-  finp  = open_TEXTgz(INPUTS.dataFile[0], "rt", 0, &GZIPFLAG, fnam ); 
-  while ( fgets (line, MXCHAR_LINE, finp) !=NULL  ) {
-
-    NWD = store_PARSE_WORDS(MSKOPT_PARSE_WORDS_STRING,line, fnam);    
-    skip_line = ( NWD == 0 || strlen(line)==0 );
-
-    if ( !skip_line ) {
-
-      nline_read++ ;
-      // skip if first wd of line is not a valid row key
-      get_PARSE_WORD(0, 0, KEY, fnam);
-
-      if ( strcmp(KEY,KEYNAME_DOCANA_REQUIRED)==0 )  { FOUND_DOCANA = 1; }
-
-      if ( strcmp(KEY,KEYNAME2_DOCANA_REQUIRED)==0 ) { FOUND_DOCANA_END = 1; }
-    }
-
-    // print DOCANA line
-    if ( FOUND_DOCANA   && !FOUND_DOCANA_END ) { fprintf(fout,"%s", line); }
-
-    // just before end of DOCANA, embed cat-file notes into DOCANA block 
-    if ( FOUND_DOCANA_END ) { 
-
-      char pad[] = "    "; // need to compute pad spacing from PURPOSE indentation
-      fprintf(fout,"\n");
-      fprintf(fout,"%sCAT_FILE_NOTES:\n", pad);
-      fprintf(fout,"%s%sSNANA_VERSION: %s\n", pad, pad, SNANA_VERSION_CURRENT);
-
-      if ( INPUTS.cat_prescale <= 1 ) {
-	fprintf(fout,"%s%sCOLUMN_APPEND:  %s \n", pad, pad, 
-		INPUTS.append_varname_missing);
-	fprintf(fout,"%s%sCOLUMN_DROP:    %s \n", pad, pad, 
-		OUTPUT_VARNAMES.DROPLIST );
-      }
-      else {
-	fprintf(fout,"%s%sPRESCALE: %d\n",  pad, pad, INPUTS.cat_prescale);
-      }
-
-      fprintf(fout,"%s%sINPUT_CAT_FILES: \n", pad, pad);
-      for(ifile=0; ifile < NFILE; ifile++ ) {
-	fprintf(fout,"%s%s - %s \n", pad, pad, INPUTS.dataFile[ifile] );
-      }
-
-      fprintf(fout,"%s\n\n", line); 
-      break;
-    }
-
-    if (nline_read > 0 && !FOUND_DOCANA ) { break; }
-    
-  } // end while
-
-  fclose(finp);
-
-  if ( FOUND_DOCANA ) { return; }
-
-  // - - - - -
-  // if we get here there is no DOCANA, so just write comment notes 
-  // at top of file.
-  if ( strlen(SNTABLE_VERSION_PHOTOMETRY) > 0 )  { 
-    fprintf(fout,"# %s %s \n", 
-	    KEYNAME_VERSION_PHOTOMETRY, SNTABLE_VERSION_PHOTOMETRY);
-  }
-
-  fprintf(fout,"# SNANA_VERSION: %s \n", SNANA_VERSION_CURRENT);
-
-  fprintf(fout,"# Catenated data files: \n");
-  for(ifile=0; ifile < NFILE; ifile++ ) {
-    fprintf(fout,"#   + %s \n", INPUTS.dataFile[ifile] );
-  }
-  
-  if ( INPUTS.cat_prescale <= 1 ) {
-    fprintf(fout,"#\n# Appended columns: %s \n", 
-	    INPUTS.append_varname_missing);
-    fprintf(fout,"#\n# Dropped columns: %s \n", 
-	    OUTPUT_VARNAMES.DROPLIST );
-  }
-  else {
-    fprintf(fout,"# PRESCALE = %d\n",
-	    INPUTS.cat_prescale);
-  }
-
-  fprintf(fout,"#\n");
-  fflush(fout);
-
-  return;
-} // end write_cat_info
-
 
 // ================================
 void write_cutwin_info(FILE *fout) {
@@ -25977,7 +25502,7 @@ void muerr_renorm(void) {
 
   // --------- BEGIN ----------
 
-  if ( INPUTS.cat_only || INPUTS.cutwin_only ) { return; }
+  if ( INPUTS.cutwin_only ) { return; }
 
   if ( NPARz_write > MXCOSPAR ) 
     { sprintf(msg, "%s: Reduced COV matrix:", fnam); }
@@ -26772,15 +26297,8 @@ void print_SALT2mu_HELP(void) {
     "",
     "",
     "# - - - - - catenate FITRES files with different columns - - - - - - ",
-    "# In this example, columns missing in any FITRES file are discarded",
-    "# except for PROB*; missing PROB* columns are appended with -9",
-    "SALT2mu.exe cat_only  \\",
-    "            datafile=<commaSepList> \\",
-    "            append_varname_missing='PROB*'  \\ ",
-    "            catfile_out=<cat_file_out>  ",
-    "",
-    "  or python utility",
-    "      sntable_cat.py -h  # uses SALT2mu.exe ",
+    "# Use python utility",
+    "      sntable_cat.py -h",
     "",
     "# - - - - - debug options  - - - - - ",
     "",

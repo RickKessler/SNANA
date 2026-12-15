@@ -25,14 +25,22 @@
 #
 # May 26 2026: force 4-bit on OPT_SIMLIB_OUT to abort if any meta data is missing.
 # 
-# Dec 2026: begin revival to update map with GALMAG bugfix
-#
+# Dec 2026: 
+#   + begin revival to update map with GALMAG bugfix
+#   + replace print with logging.info
+#   + append _{seconds_since_midnight} to each GENVERSION to enable
+#      multiple jobs in parallel
+#   
 # ========================
 
-import os, sys, argparse, glob, yaml, math, re
+import os, sys, argparse, glob, yaml, math, re, time, datetime, logging
 import numpy as np
 from   argparse import Namespace
 import pandas as pd
+
+# define stamps on simulated GENVERSIONS to enable multiple tasks in parallel
+today = datetime.date.today()
+seconds_since_midnight = int(time.time() - time.mktime(today.timetuple()))
 
 #JOBNAME_SNANA = "/home/rkessler/SNANA/bin/snana.exe"
 JOBNAME_SNANA = "snana.exe"
@@ -189,6 +197,12 @@ These are the three output files to use/examine:
 
 # ==================================
 
+def setup_logging():
+    #logging.basicConfig(level=logging.DEBUG,
+    logging.basicConfig(level=logging.INFO,
+        format="[%(levelname)8s |%(lineno)4d]  %(message)s")
+    # end setup_logging
+
 def get_args():
     parser = argparse.ArgumentParser()
 
@@ -266,7 +280,6 @@ def read_input(input_file):
             field_list = FIELDS[field_group_name].split()
             FIELD_GROUP_NAMES.append(field_group_name)
             FIELD_GROUP_LISTS.append(field_list)
-            #print(f" xxx field group {field_group_name} = {field_list}")
 
     input_yaml['NFIELD_GROUP']      = len(FIELD_GROUP_NAMES)
     input_yaml['FIELD_GROUP_NAMES'] = FIELD_GROUP_NAMES
@@ -320,10 +333,10 @@ def prep_outdir(ISTAGE,config):
 
     
     if do_mkdir:  
-        print(f"{prefix}: Create OUTDIR  /{OUTDIR}")
+        logging.info(f"{prefix}: Create OUTDIR  {OUTDIR}/")
         os.mkdir(OUTDIR)
     else:
-        print(f"{prefix}: Skip creating existing OUTDIR  /{OUTDIR}")
+        logging.info(f"{prefix}: Skip creating existing OUTDIR  {OUTDIR}/")
 
     sys.stdout.flush()
 
@@ -344,7 +357,7 @@ def get_survey_info(config):
     else:
         arg_path = f"PRIVATE_DATA_PATH {PRIVATE_DATA_PATH} "
 
-    print(f" Extract SURVEY-FILTER info from {VERSION} :")
+    logging.info(f" Extract SURVEY-FILTER info from {VERSION} :")
 
     cmd = f"{JOBNAME_SNANA} NOFILE " \
           f"VERSION_PHOTOMETRY {VERSION} " \
@@ -357,7 +370,7 @@ def get_survey_info(config):
     snana_yaml = read_yaml(yaml_file)
     survey  = snana_yaml['SURVEY']
     filters = snana_yaml['FILTERS']
-    print(f"\t -> Found SURVEY-FILTERS = {survey}-{filters} ")
+    logging.info(f"\t -> Found SURVEY-FILTERS = {survey}-{filters} ")
 
     cmd_rm = f"rm {yaml_file} {log_file}"
     os.system(cmd_rm)
@@ -393,7 +406,7 @@ def create_simdata(ISTAGE,config):
 
     # overwrite selected user inputs    
     OUTDIR        = f"{OUTDIR_ORIG}_REDCOV{Jrho:03d}"
-    VERSION       = f"SIMTEST_{VERSION_ORIG}"
+    VERSION       = f"SIMTEST_{VERSION_ORIG}_{seconds_since_midnight}"
     config.input_yaml['OUTDIR']            = OUTDIR
     config.input_yaml['VERSION_FAKES']     = VERSION
     config.input_yaml['VERSION']           = VERSION
@@ -401,9 +414,9 @@ def create_simdata(ISTAGE,config):
 
     prefix        = stage_prefix(ISTAGE)
 
-    print(f"{prefix}: create sim data to replace fakes")
+    logging.info(f"{prefix}: create sim data to replace fakes")
     if config.args.start_stage > 1 :
-        print(f"\t Already done --> SKIP")
+        logging.info(f"\t Already done --> SKIP")
         return
     
     # find simgen-input file in OUTDIR_ORIG; easier than re-creating it
@@ -448,9 +461,9 @@ def create_fake_simlib(ISTAGE,config):
     SIMLIB_OUTFILE = f"{prefix}_FAKES.SIMLIB"
     config.SIMLIB_FILE = SIMLIB_OUTFILE
 
-    print(f"{prefix}: create SIMLIB/cadence file from fakes")
+    logging.info(f"{prefix}: create SIMLIB/cadence file from fakes")
     if ISTAGE < config.args.start_stage :
-        print(f"\t Already done --> SKIP")
+        logging.info(f"\t Already done --> SKIP")
         return
 
     KCOR_FILE         = config.input_yaml['KCOR_FILE']
@@ -517,7 +530,7 @@ def create_nml_file(config, nmlarg_dict, nml_prefix):
     NML_FILE = f"{OUTDIR}/{nml_file}"
     n_lines  = len(nml_lines_auto) + len(nml_lines_user)
 
-    print(f"\t Create {nml_file} with {n_lines} keys.")
+    logging.info(f"\t Create {nml_file} with {n_lines} keys.")
 
     with open(NML_FILE,"wt") as f:
         f.write(f" &SNLCINP\n")
@@ -548,7 +561,7 @@ def run_snana_job(config, nml_file, args_command_line):
     prefix   = nml_file.split(".")[0]
     log_file = f"{prefix}.log"
 
-    print(f"\t Run {JOBNAME_SNANA} on {nml_file} ")
+    logging.info(f"\t Run {JOBNAME_SNANA} on {nml_file} ")
     sys.stdout.flush()
 
     # run it ...
@@ -610,16 +623,16 @@ def simgen_nocorr(ISTAGE,config):
 
     SIM_INPUT_FILE = f"{OUTDIR}/{sim_input_file}"
     SIM_LOG_FILE   = f"{OUTDIR}/{sim_log_file}"
-    GENVERSION     = f"{prefix}_simgen_fakes_{USERNAME4}"
+    GENVERSION     = f"{prefix}_simgen_fakes_{USERNAME4}_{seconds_since_midnight}"
     config.SIM_GENVERSION = GENVERSION
     config.sim_input_file = sim_input_file
 
     ranseed = 12345 
     sim_input_lines = []
 
-    print(f"{prefix}: run SNANA simulation using SIMLIB model")
+    logging.info(f"{prefix}: run SNANA simulation using SIMLIB model")
     if ISTAGE < config.args.start_stage :
-        print(f"\t Already done --> SKIP")
+        logging.info(f"\t Already done --> SKIP")
         return
 
     if args.verify :
@@ -668,7 +681,7 @@ def simgen_nocorr(ISTAGE,config):
         for line in sim_input_lines:
             f.write(f"{line}\n")
 
-    print(f"\t Run {JOBNAME_SIM} to generate {GENVERSION} ")
+    logging.info(f"\t Run {JOBNAME_SIM} to generate {GENVERSION} ")
     sys.stdout.flush()
 
     cmd = f"cd {OUTDIR} ; {JOBNAME_SIM} {sim_input_file} > {sim_log_file}"
@@ -696,10 +709,10 @@ def make_flux_table(ISTAGE,config,what):
     nml_prefix   = f"{prefix}_fluxTable_{what}"
     table_file   = f"{nml_prefix}.{TABLE_SUFFIX_OUTLIER}"
 
-    print(f"{prefix}: make {TABLE_NAME} table for {what}")
+    logging.info(f"{prefix}: make {TABLE_NAME} table for {what}")
     sys.stdout.flush()
     if ISTAGE < config.args.start_stage :
-        print(f"\t Already done --> SKIP")
+        logging.info(f"\t Already done --> SKIP")
         return table_file
 
     input_yaml        = config.input_yaml
@@ -734,7 +747,7 @@ def make_flux_table(ISTAGE,config,what):
 
     
     # compress large TEXT tables
-    print(f"\t gzip TEXT tables from {JOBNAME_SNANA} ... ")
+    logging.info(f"\t gzip TEXT tables from {JOBNAME_SNANA} ... ")
     cmd = f"cd {OUTDIR}; gzip STAGE*.TEXT"
     os.system(cmd)
 
@@ -787,14 +800,14 @@ def parse_map_bins(config):
         nbin=int(row[1]);  valmin=float(row[2]); valmax=float(row[3])
         NBIN1D *= nbin
         bins    = np.linspace(valmin,valmax,nbin+1)
-        print(f"    Store {nbin:2d} {varname} bins from {valmin} to {valmax}")
+        logging.info(f"    Store {nbin:2d} {varname} bins from {valmin} to {valmax}")
         varname_list.append(varname)
         nbin_list.append(nbin)
         valmin_list.append(valmin)
         valmax_list.append(valmax)
         bin_edge_list.append(bins)
 
-    print(f"    Store total of {NBIN1D} 1D bins")
+    logging.info(f"    Store total of {NBIN1D} 1D bins")
     sys.stdout.flush()
 
     # make list for header without FIELD or IFILTOBS 
@@ -882,10 +895,10 @@ def make_fluxerr_model_map(ISTAGE,config):
     fluxerrmodel_file_fake = f"{OUTDIR}/{FLUXERRMODEL_FILENAME_FAKE}"
     fluxerrmodel_file_sim  = f"{OUTDIR}/{FLUXERRMODEL_FILENAME_SIM}"
 
-    print(f"{prefix}: create FLUXERRMODEL maps. ")
+    logging.info(f"{prefix}: create FLUXERRMODEL maps. ")
     sys.stdout.flush()
     if ISTAGE < config.args.start_stage :
-        print(f"\t Already done --> SKIP")
+        logging.info(f"\t Already done --> SKIP")
         return
 
     flux_table_fake = f"{OUTDIR}/{config.flux_table_fake}"
@@ -933,7 +946,7 @@ def make_fluxerr_model_map(ISTAGE,config):
 
     # start loop over 1D bins (which loops over all dimensions of map)
 
-    print(f" Begin loop over {NBIN1D} 1D map bins ... ")
+    logging.info(f" Begin loop over {NBIN1D} 1D map bins ... ")
     sys.stdout.flush()
     errscale_dict = \
         { 'bin1d':[], 'n_fake':[], 'n_sim':[], 'cor_fake':[], 'cor_sim':[] }
@@ -1001,9 +1014,9 @@ def make_fluxerr_model_map(ISTAGE,config):
                 write_map_row(f_sim,  config, bin1d, cor_sim,  n_fake, n_sim )
                 
     # - - - 
-    print("\n")
-    print(f" Done creating {fluxerrmodel_file_fake} ")
-    print(f" Done creating {fluxerrmodel_file_sim} ")
+    logging.info("\n")
+    logging.info(f" Done creating {fluxerrmodel_file_fake} ")
+    logging.info(f" Done creating {fluxerrmodel_file_sim} ")
     sys.stdout.flush()
 
     return
@@ -1092,9 +1105,8 @@ def  modify_tables(df_fake, df_sim, config):
     config.nrow_fake  = nrow_fake
     config.nrow_sim   = nrow_sim
 
-    print(f" Nrow(fake) = {nrow_orig_fake} -> {nrow_fake} after cuts.")
-    print(f" Nrow(sim)  = {nrow_orig_sim} -> {nrow_sim} after cuts.")
-    sys.stdout.flush()
+    logging.info(f" Nrow(fake) = {nrow_orig_fake} -> {nrow_fake} after cuts.")
+    logging.info(f" Nrow(sim)  = {nrow_orig_sim} -> {nrow_sim} after cuts.")
 
     # - - - - 
     # force variables in map to lie within map ranges e.g., 
@@ -1106,7 +1118,7 @@ def  modify_tables(df_fake, df_sim, config):
     NFIELD_GROUP = input_yaml['NFIELD_GROUP']
     if NFIELD_GROUP > 0 :
         FIELD_LISTS = input_yaml['FIELD_GROUP_LISTS']
-        print(f"   Add {COLNAME_IFIELD} column to tables ...")
+        logging.info(f"   Add {COLNAME_IFIELD} column to tables ...")
         df_fake[COLNAME_IFIELD] = \
             df_fake.apply(lambda row: get_IFIELD(row['FIELD'],config), axis=1)
            #df_fake.apply(lambda row: apply_field(row,FIELD_LISTS), axis=1)
@@ -1134,7 +1146,7 @@ def  modify_tables(df_fake, df_sim, config):
 
     # add 1d index colum to each flux table to enable easy selection
     # of multi-D cells from 1D index.
-    print(f"   Add {COLNAME_BIN1D} column to tables ...")
+    logging.info(f"   Add {COLNAME_BIN1D} column to tables ...")
     df_fake[COLNAME_BIN1D] = \
         df_fake.apply(lambda row: apply_id_1d(row,map_bin_dict), axis=1)
 
@@ -1155,7 +1167,7 @@ def force_bounds(df,config):
     for varname,valmin,valmax in zip(varname_list,valmin_list,valmax_list):
         if varname == COLNAME_IFILTOBS : continue
         if varname == COLNAME_IFIELD   : continue
-        print(f"\t Force {valmin} < {varname} < {valmax}")
+        logging.info(f"\t Force {valmin} < {varname} < {valmax}")
         df[varname] = df[varname].where(df[varname] > valmin, valmin+0.0001)
         df[varname] = df[varname].where(df[varname] < valmax, valmax-0.0001)
         
@@ -1374,7 +1386,7 @@ def store_flux_table(flux_table, map_bin_dict):
 
     df = pd.read_csv(flux_table, comment="#", sep=r'\s+')
     nrow = len(df)
-    print(f"    Read/store {flux_table} with {nrow} rows.")
+    logging.info(f"    Read/store {flux_table} with {nrow} rows.")
 
     STR_F        = 'FLUXCAL_DATA' ; 
     STR_FTRUE    = 'FLUXCAL_TRUE' ; 
@@ -1407,8 +1419,8 @@ def get_filter_list(df, map_bin_dict):
         band_map[ifiltobs] = band
 
     band_string = ''.join(band_list)
-    print(f"    Found IFILTOBS set = {ifiltobs_list}")
-    print(f"       -->    BAND set = {band_list}  ({band_string})")
+    logging.info(f"    Found IFILTOBS set = {ifiltobs_list}")
+    logging.info(f"       -->    BAND set = {band_list}  ({band_string})")
 
     map_bin_dict['ifiltobs_list']  = ifiltobs_list
     map_bin_dict['band_list']      = band_list
@@ -1484,10 +1496,10 @@ def create_nml_redcov(ISTAGE,config):
     prefix = stage_prefix(ISTAGE)
 
     nml_prefix = f"{prefix}_redcov"
-    print(f"{prefix}: create NML file for analyzing redcov. ")
+    logging.info(f"{prefix}: create NML file for analyzing redcov. ")
     sys.stdout.flush()
     if ISTAGE < config.args.start_stage :
-        print(f"\t Already done --> SKIP")
+        logging.info(f"\t Already done --> SKIP")
         return f"{nml_prefix}.nml"
 
     KCOR_FILE         = config.input_yaml['KCOR_FILE']
@@ -1532,12 +1544,12 @@ def redcov_simgen_plus_snana(ISTAGE,config,rho):
     survey       = config.survey
     prefix       = stage_prefix(ISTAGE)
     Jrho         = int(100*rho)  # used for file names
-    GENVERSION   = f"{prefix}_{survey}_fakes_REDCOV{Jrho:03d}"
+    GENVERSION   = f"{prefix}_{survey}_fakes_REDCOV{Jrho:03d}_{seconds_since_midnight}"
 
-    print(f"{prefix}: generate and process sim with rho = {rho}")
+    logging.info(f"{prefix}: generate and process sim with rho = {rho}")
     sys.stdout.flush()
     if ISTAGE < config.args.start_stage :
-        print(f"\t Already done --> SKIP")
+        logging.info(f"\t Already done --> SKIP")
         return GENVERSION
 
     sim_input_file = config.sim_input_file
@@ -1559,8 +1571,7 @@ def redcov_simgen_plus_snana(ISTAGE,config,rho):
     cmd += f"FLUXERRMODEL_REDCOV {simarg_redcov}"
     cmd += f" > {log_file_sim}"
 
-    print(f"\t Generage {GENVERSION}")
-    sys.stdout.flush()
+    logging.info(f"\t Generage {GENVERSION}")
 
     #sys.exit(f"\n xxx cmd=\n{cmd}")
     os.system(cmd)
@@ -1572,7 +1583,7 @@ def redcov_simgen_plus_snana(ISTAGE,config,rho):
     cmd += f"TEXTFILE_PREFIX {GENVERSION} "
 
     cmd += f" > {log_file_snana}"
-    print(f"\t Run {JOBNAME_SNANA} on {GENVERSION} to produce SNANA table")
+    logging.info(f"\t Run {JOBNAME_SNANA} on {GENVERSION} to produce SNANA table")
     os.system(cmd)
 
     return GENVERSION
@@ -1614,10 +1625,10 @@ def redcov_analyze(ISTAGE,config, ifield, rho, prefix_sim, f_summary ):
     #   f_summary  : file pointer to write summary
     
     prefix       = stage_prefix(ISTAGE)
-    print(f"{prefix}: Compute FoM per band for rho = {rho}")
+    logging.info(f"{prefix}: Compute FoM per band for rho = {rho}")
     sys.stdout.flush()
     if ISTAGE < config.args.start_stage :
-        print(f"\t Already done --> SKIP")
+        logging.info(f"\t Already done --> SKIP")
         return
     
     OUTDIR            = config.input_yaml['OUTDIR']
@@ -1631,8 +1642,7 @@ def redcov_analyze(ISTAGE,config, ifield, rho, prefix_sim, f_summary ):
     table_file_data  = f"{prefix_data}.{TABLE_SUFFIX_SNANA}"
     table_file_sim   = f"{prefix_sim}.{TABLE_SUFFIX_SNANA}"
 
-
-    print(f"\t Compare data to {prefix_sim}")
+    logging.info(f"\t Compare data to {prefix_sim}")
 
     # fom_list is FoM per band
     chi2red_list, n_data_list, n_sim_list = \
@@ -1698,7 +1708,7 @@ def compute_chi2red(config, ifield, table_file_data, table_file_sim):
     prob_bins = np.linspace(prob_min, prob_max, nbin_prob+1)
 
   
-    print(f"\t nrow(data,sim) = {nrow_data} , {nrow_sim} ")
+    logging.info(f"\t nrow(data,sim) = {nrow_data} , {nrow_sim} ")
     dump_flag = False
 
     if dump_flag : print(" xxx ----------------------------------- ")
@@ -1762,7 +1772,7 @@ def create_redcov_summary_file(ISTAGE,config):
     summary_file = f"{OUTDIR}/{REDCOV_SUMMARY_FILE}"
 
     prefix       = stage_prefix(ISTAGE)
-    print(f"{prefix}: Open {REDCOV_SUMMARY_FILE}")
+    logging.info(f"{prefix}: Open {REDCOV_SUMMARY_FILE}")
 
     f_summary    = open(summary_file,"wt")
     f_summary.write("# Data/sim chi2red vs. Reduced Flux Correlation \n")
@@ -1780,14 +1790,12 @@ def compress_output(ISTAGE,config):
     cdout = f"cd {OUTDIR}"
 
     prefix     = stage_prefix(ISTAGE)
-    print(f"{prefix}: compress output")
-    sys.stdout.flush()
+    logging.info(f"{prefix}: compress output")
 
     # gzip SIMLIB and TEXT files
     cmd_gzip = f"{cdout} ; gzip STAGE*.SIMLIB STAGE*.TEXT STAGE*.LOG"
     #print(f"\t xxx cmd_gzip = {cmd_gzip}")
-    print(f"\t gzip SIMLIB TEXT and LOG files ... ")
-    sys.stdout.flush()
+    logging.info(f"\t gzip SIMLIB TEXT and LOG files ... ")
     os.system(cmd_gzip)
 
     # tar output for a few stages with lots of files
@@ -1799,8 +1807,7 @@ def compress_output(ISTAGE,config):
         prefix_istage = f"STAGE{istage:02d}"
         wildcard      = f"{prefix_istage}{w}"
         tar_file      = f"{prefix_istage}.tar"
-        print(f"\t Create {tar_file}")
-        sys.stdout.flush()
+        logging.info(f"\t Create {tar_file}")
         cmd_tar = f"{cdout}; tar -cf {tar_file} {wildcard} ; rm {wildcard}"
         #print(f"\t xxx cmd_tar = {cmd_tar}")
         os.system(cmd_tar)
@@ -1816,8 +1823,15 @@ def compress_output(ISTAGE,config):
 
 if __name__ == "__main__":
 
+    setup_logging()
+    cmd = ' '.join(sys.argv)
+    logging.info(f"# ========== BEGIN ===============")
+    logging.info(f"# full command: {cmd}")
+    logging.info(f"# time stamp:   {seconds_since_midnight}")
+
     config      = Namespace()
     config.args = get_args()
+
 
     # option for long HELP menus
     if config.args.HELP :
@@ -1832,10 +1846,10 @@ if __name__ == "__main__":
     config.survey, config.filters = get_survey_info(config)
 
     ISTAGE = 0
-    print()
+    logging.info("")
 
     # check option to replace fake data with sim data that includes
-    # fluxerr mape and user-input redcov.
+    # fluxerr map and user-input redcov.
     if config.args.redcov_test >= 0.0 :
         create_simdata(ISTAGE,config)
 
@@ -1868,7 +1882,7 @@ if __name__ == "__main__":
     if config.args.redcov_skip:  sys.exit(0)
 
     # - - - - - - - -
-    print("")
+    logging.info("")
     # stages below examine correlations in excess scatter
     # by comparing data to sims with different RHO
 

@@ -380,6 +380,8 @@ For help, run code with no arguments
 
     Also add new feature opt_biascor+=[value]
 
+ Dec 15 2026: undo false-alarm fix from https://github.com/RickKessler/SNANA/issues/1839
+
  ******************************************************/
 
 #include "sntools.h" 
@@ -17403,6 +17405,7 @@ void setup_MUZMAP_DMUPDF_CCPRIOR(int IDSAMPLE, TABLEVAR_DEF *TABLEVAR, MUZMAP_DE
   // Input structures MUZMAP and PROB are updated.
   //
   // Nov 2026: do not divide prob /= DMUBIN
+  // Dec 15 2026: init flat prior to tiny e04/binsize so that PIa dominates.
 
   int NBIN3D          = MUZMAP->NBIN3D;
   int NMUBIN  	      = MUZMAP->DMUBIN.nbin;
@@ -17444,7 +17447,8 @@ void setup_MUZMAP_DMUPDF_CCPRIOR(int IDSAMPLE, TABLEVAR_DEF *TABLEVAR, MUZMAP_DE
     for(imu=0; imu < NMUBIN; imu++ ) { 
       NCC[i3d][imu] = 0 ;
       MUZMAP->NDMUPDF[IDSAMPLE][i3d][imu] = 0 ;
-      MUZMAP->DMUPDF[IDSAMPLE][i3d][imu]  = (1.0/XMU)  ; // init to flat prior
+      // xxx mark MUZMAP->DMUPDF[IDSAMPLE][i3d][imu]  = (1.0/XMU)  ; // init to flat prior
+      MUZMAP->DMUPDF[IDSAMPLE][i3d][imu] = (1.0e-4/XMU)  ; // init to flat prior with tiny prob
     }
   }
   
@@ -18475,16 +18479,14 @@ double prob_CCprior_sim(int IDSAMPLE, MUZMAP_DEF *MUZMAP,
     AVG    = MUZMAP->DMUAVG[IDSAMPLE][I3D];
     RMS    = MUZMAP->DMURMS[IDSAMPLE][I3D];
 
-    if ( ISPRIOR_FLAT && !INPUTS.restore_bug_ccprior) {
+    if ( ISPRIOR_FLAT ) {
       // since it's a flat prior, prob = prob of any bin, so use prob in 1st bin
       prob     = MUZMAP->DMUPDF[IDSAMPLE][I3D][0] ; // imu=0 is first bin
     }
     else if ( RMS > 0.0000001 ) {      
       resid  = (dmu-AVG)/RMS ; arg=0.5*resid*resid ;
       prob   = (PIFAC/RMS) * exp(-arg);
-      prob  *= dmubin ; 
-      
-      if ( INPUTS.restore_bug_ccprior && prob > 0.0 ) { prob /= dmubin; }
+      if ( INPUTS.debug_flag == -1215 ) { prob  *= dmubin ; } // false-alarm bug fix
     }
 
     /* xxxxxxxxxxx

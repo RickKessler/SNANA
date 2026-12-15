@@ -1431,9 +1431,7 @@ void SNTABLE_APPENDCOL_EXEC_TEXT(void) {
       appendcol_replaced_index(NVAR_OUT, VARNAME_OUT, ICOL_REPLACE, IS_APPENDED);
 
       // ----- open output file and write header -----
-      int   ISTATE_NORMAL = 0, ISTATE_START_SUBDICT = 1, ISTATE_APPEND_SUBDICT=2 ;
-      int   ISTATE = ISTATE_NORMAL;
-      char  pad[4]    = "" ;
+      bool  IN_SECTION = false ;
       fout = fopen(A->OUTFILE, "wt");
       if ( fout == NULL ) {
 	sprintf(MSGERR1, "Could not open output table file:");
@@ -1442,18 +1440,20 @@ void SNTABLE_APPENDCOL_EXEC_TEXT(void) {
       }
       setvbuf(fout, NULL, _IOFBF, 1<<20);
 
+      // Sub-dictionaries are flagged by key names: SECTION_XXX starts the 
+      // dictionary (written to header); END_SECTION_XXX ends it and is NOT written.
+      // A blank value alone does NOT flag a sub-dictionary.
       for(j=0; j < A->NHDR; j++ ) {
 	char KEYC[220];  snprintf(KEYC, sizeof(KEYC), "%s:", A->HDR_KEY[j]);
 	char *VALC      = A->HDR_VAL[j];
+	bool IS_START   = ( strncmp(A->HDR_KEY[j], "SECTION_",     8) == 0 );
+	bool IS_END     = ( strncmp(A->HDR_KEY[j], "END_SECTION_", 12) == 0 );
 
-	// blank VALC is a flag that it's a sub-dictionary
-	if ( strlen(VALC) == 0 && ISTATE  > ISTATE_NORMAL ) { ISTATE = ISTATE_NORMAL;  continue; }
-	if ( strlen(VALC) == 0 && ISTATE == ISTATE_NORMAL ) { ISTATE = ISTATE_START_SUBDICT; }
-	if ( ISTATE == ISTATE_APPEND_SUBDICT ) { sprintf(pad,"  "); } else { pad[0] = 0; } 
-	if ( ISTATE == ISTATE_START_SUBDICT  ) { fprintf(fout,"#\n"); }
+	if ( IS_END ) { IN_SECTION = false;  continue; }
+	if ( IS_START ) { fprintf(fout,"#\n");  IN_SECTION = true; }
 
+	const char *pad = ( IN_SECTION && !IS_START ) ? "  " : "" ;
 	fprintf(fout, "# %s%-28s  %s \n", pad, KEYC, VALC);
-	if ( ISTATE == ISTATE_START_SUBDICT ) { ISTATE = ISTATE_APPEND_SUBDICT; }
       }
       fprintf(fout, "\n");
 

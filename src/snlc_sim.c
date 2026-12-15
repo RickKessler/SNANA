@@ -172,9 +172,6 @@ int main(int argc, char **argv) {
 		    INPUTS.FLUXERRMAP_IGNORE_DATAERR);
 
 
-  // init anomalous host-subtraction noise
-  INIT_NOISEMODEL_HOST_LEGACY(INPUTS.HOSTNOISE_FILE);
-
   // init WRONGHOST model
   double zMIN = INPUTS.GENRANGE_REDSHIFT[0] - 0.01 ;
   double zMAX = INPUTS.GENRANGE_REDSHIFT[1] + 0.01 ;
@@ -1239,7 +1236,6 @@ void set_user_defaults(void) {
   INPUTS.FLUXERRMODEL_SNRMIN_REDCOV = 2.0; // to avoid slow Chol. decomp.
   sprintf(INPUTS.FLUXERRMODEL_FILE,          "NONE" ); 
   sprintf(INPUTS.FLUXERRMAP_IGNORE_DATAERR,  "NONE" );
-  sprintf(INPUTS.HOSTNOISE_FILE,             "NONE" ); 
   sprintf(INPUTS.WRONGHOST_FILE,             "NONE" ); 
 
   sprintf(INPUTS.DETCOR_MJD[0],"NONE");
@@ -1910,10 +1906,6 @@ int parse_input_key_driver(char **WORDS, int keySource ) {
   }
 
   // - - - - -
-
-  else if ( keyMatchSim(1, "HOSTNOISE_FILE", WORDS[0],keySource) ) {
-    N++;  sscanf(WORDS[N], "%s", INPUTS.HOSTNOISE_FILE );
-  }
 
   else if ( keyMatchSim(1, "DETCOR_MJD", WORDS[0], keySource) ) {
     N++;  sscanf(WORDS[N], "%s", INPUTS.DETCOR_MJD[0] );
@@ -6464,6 +6456,9 @@ void parse_input_OBSOLETE(char **WORDS, int keySource ) {
   else if ( keyMatchSim(1, "SMEARFLAG_HOSTGAL", WORDS[0], keySource) )
     { legacyInput_abort(fnam, KEY, "SMEARFLAG_HOSTGAL:", ""); }
 
+  else if ( keyMatchSim(1, "HOSTNOISE_FILE", WORDS[0], keySource) )
+    { legacyInput_abort(fnam, KEY, "HOSTNOISE_FILE:", "FLUXERRMODEL_FILE:"); }
+
  
   bool IS_CONFIG_FILE = 
     ( keyMatchSim(1, "BATCH_INFO", WORDS[0], keySource)  ||
@@ -6760,7 +6755,6 @@ void prep_user_input(void) {
   ENVreplace(INPUTS.HOSTLIB_SPECBASIS_FILE,fnam,1);
   ENVreplace(INPUTS.HOSTLIB_SPECDATA_FILE,fnam,1);
   ENVreplace(INPUTS.FLUXERRMODEL_FILE,fnam,1 );
-  ENVreplace(INPUTS.HOSTNOISE_FILE,fnam,1 );
   ENVreplace(INPUTS.WRONGHOST_FILE,fnam,1 );
   ENVreplace(INPUTS.PATH_BINARY_SIMSED,fnam,1);
   ENVreplace(INPUTS.NON1ASED.PATH,fnam,1);
@@ -7523,10 +7517,6 @@ void prep_user_input(void) {
     INPUTS.SMEARFLAG_HOSTGAL += SMEARMASK_HOSTGAL_PHOT; // internal logical flag
   }
 
-  if ( !IGNOREFILE(INPUTS.HOSTNOISE_FILE)  ) {
-    INPUTS.SMEARFLAG_HOSTGAL += SMEARMASK_HOSTGAL_IMAGE; 
-  }
-
   // if we are fudging SNRMAX, then turn off zero-point smearing
   // and host-gal noise
   if ( INPUTS.OPT_FUDGE_SNRMAX > 0  ) {
@@ -7593,12 +7583,6 @@ void prep_user_input(void) {
   // Feb 2018:
   // if using FLUXERRMODEL, make sure none of the legacy options are used
   if ( !IGNOREFILE(INPUTS.FLUXERRMODEL_FILE)  ) {
-    if ( !IGNOREFILE(INPUTS.HOSTNOISE_FILE)  ) {
-      sprintf(c1err,"Cannot mix FLUXERRMODEL_FILE with HOSTNOISE_FILE");
-      sprintf(c2err,"Pick one, not both.");
-      errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
-    }
-
     if ( INPUTS.FUDGEOPT_FLUXERR  ) {
       sprintf(c1err,"Cannot mix FLUXERRMODEL_FILE with FUDGEOPT_FLUXERR");
       sprintf(c2err,"Pick one, not both.");
@@ -28280,12 +28264,10 @@ void  gen_fluxNoise_fudge_diag(int epoch, int VBOSE, FLUXNOISE_DEF *FLUXNOISE){
   double  ZPADU     = SIMLIB_OBS_GEN.ZPTADU[epoch] ;
   double  PIXSIZE   = SIMLIB_OBS_GEN.PIXSIZE[epoch];
 
-  long long GALID           = SNHOSTGAL.GALID ;
   double SBmag              = SNHOSTGAL.SB_MAG[ifilt_obs];
   double SNSEP              = SNHOSTGAL.SNSEP ;
 
   double Npe_over_FLUXCAL   = FLUXNOISE->Npe_over_FLUXCAL;
-  double NEA                = FLUXNOISE->NEA;
   
   double SQSIG_CALC         = FLUXNOISE->SQSIG_CALC_DATA;
   double SIG_CALC           = sqrt(SQSIG_CALC);
@@ -28294,12 +28276,10 @@ void  gen_fluxNoise_fudge_diag(int epoch, int VBOSE, FLUXNOISE_DEF *FLUXNOISE){
   //  double SNR_CALC_S         = FLUXNOISE->SNR_CALC_S ;
 
   double SQSIG_SRC          = FLUXNOISE->SQSIG_SRC; // = SN flux, p.e.
-  double SQSIG_SKY          = FLUXNOISE->SQSIG_SKY;
-  double SQSIG_HOST_PHOT    = FLUXNOISE->SQSIG_HOST_PHOT;
   double GALMAG_NEA         = FLUXNOISE->GALMAG_NEA ;
 
   int    NTYPE = NTYPE_FLUXNOISE;
-  int    OVP, itype, ICOV ;
+  int    itype, ICOV ;
   double SCALE, SQSCALE, magerr_tmp, fluxErr_tmp ;
   double SQSIG_TRUE[NTYPE_FLUXNOISE];
   double SQSIG_DATA, SQSIG_TMP, SNR_MON, SQSIG_SCALED, SQSIG_F ;
@@ -28444,40 +28424,6 @@ void  gen_fluxNoise_fudge_diag(int epoch, int VBOSE, FLUXNOISE_DEF *FLUXNOISE){
 
   }
   // @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
-
-
-  // @@@@@@@@@@@@@@@@@ LEGACY ERRFUDGE from HOST-SB @@@@@@@@@@@@@@@@@@@@@@@@@
-  // Aug 2014: anomolous host-subtraction noise (HOSTNOISE_FILE)
-  //           Note the dependence on both band and field.
-  //  Should use newer FLUXERRMODEL_FILE
-  OVP = INPUTS.SMEARFLAG_HOSTGAL & SMEARMASK_HOSTGAL_IMAGE ;
-  if ( OVP ) {    
-    double noisePar[10];
-    double sqImageNoise_pe = 0.0 ;
-    double HOSTNOISE_pe = 0.0, HOSTNOISE_FLUXCAL = 0.0 ;
-    double HOSTNOISE_ERRSCALE, SQ0, SQ1 ;
-
-    GEN_NOISEMODEL_HOST_LEGACY(BAND,FIELD,(int)GALID,GALMAG_NEA,SBmag,SNSEP, 
-			       noisePar);  // <== return this array
-
-    HOSTNOISE_FLUXCAL  = noisePar[0] ; // add this noise, per pixel
-    HOSTNOISE_ERRSCALE = noisePar[1] ; // scale on added sky noise
-
-    // convert extra noise in FLUXCAL unit to Npe (per pixel)
-    HOSTNOISE_pe    = HOSTNOISE_FLUXCAL * Npe_over_FLUXCAL ;
-    SQ0 = HOSTNOISE_pe * HOSTNOISE_pe ;
-    SQ1 = HOSTNOISE_ERRSCALE * HOSTNOISE_ERRSCALE ;
-
-    sqImageNoise_pe  = 
-      (NEA * SQ0)  +                       // quadrature model
-      (SQSIG_SKY+SQSIG_HOST_PHOT)*(SQ1-1.0)  ;    // err-scale;
-
-    // update TRUE error only; leave reported error as is.
-    SQSIG_TRUE[TYPE_FLUXNOISE_S] += sqImageNoise_pe;    
-  }
-  // @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
-
-
 
 
   // @@@@@@@@@@@@@@@@@ LEGACY ERROR SCALE @@@@@@@@@@@@@@@@@@@@@@@@@

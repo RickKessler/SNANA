@@ -315,7 +315,6 @@
         ,REFORMAT_PRIVATE       &  ! T-> include private variables (default=T)
         ,REFORMAT_SIMTRUTH      &  ! T -> include SIM truth (default=T)
         ,STDOUT_UPDATE          &  ! T => update event to screen
-        ,DOFUDGE_HOSTNOISE      &  ! T => FUDGE_HOSTNOISE_FILE is set
         ,DOFUDGE_NONLIN         &  ! T => NONLINEARITY_FILE is set
         ,DOFUDGE_FLUXERRMODEL   &  ! T => FLUXERRMODEL_FILE
         ,DOzSHIFT               &  ! T => apply a zSHIFT systematic
@@ -1711,7 +1710,6 @@
         ,SIMLIB_ZPERR_LIST     &  ! I: e.g., 'abc .01 def .02 ghi .005'
         ,NONLINEARITY_FILE     &  ! I: non-linearity map
 ! 
-        ,FUDGE_HOSTNOISE_FILE   &  ! legacy: inflate error vs. hostSB (Mar 2015)
         ,FLUXERRMODEL_FILE      &  ! I: DATA ONLY: err-fudge maps
         ,SIM_FLUXERRMODEL_FILE  &  ! I: idem, SIM only
         ,MAGCOR_FILE            &  ! I: DATA ONLY: mag-cor for each CID-MJD-band
@@ -1970,7 +1968,6 @@
          ,FUDGE_MAG_ERROR, FUDGE_MAG_COVERR, SIM_FUDGE_MAG_ERROR  & 
          ,FLUXERRMODEL_FILE,SIM_FLUXERRMODEL_FILE,FLUXERRMODEL_OPTMASK  & 
          ,MAGCOR_FILE, SIM_MAGCOR_FILE, FORCE_MAGCOR_ZERO, FORCE_WAVECOR_ZERO &
-         ,FUDGE_HOSTNOISE_FILE  & 
          ,RV_MWCOLORLAW, OPT_MWCOLORLAW, PARLIST_MWCOLORLAW, OPT_MWEBV  & 
          ,MWEBV_SCALE, MWEBV_SHIFT, MWEBV_FORCE  & 
          ,HOSTGAL_ZPHOT_SHIFT, HOSTGAL_ZSPEC_SHIFT  & 
@@ -5981,7 +5978,6 @@
     FUDGE_FLUXERR_SCALE  = ''
     FUDGE_MAG_ERROR      = ''
     FUDGE_MAG_COVERR     = ''
-    FUDGE_HOSTNOISE_FILE = ''
     SIM_FUDGE_MAG_ERROR  = ''
     FLUXERRMODEL_FILE    = ''
     SIM_FLUXERRMODEL_FILE = ''
@@ -8138,7 +8134,9 @@
 
        else if ( MATCH_NMLKEY('FUDGE_HOSTNOISE_FILE',  & 
                    1, iArg, ARGLIST) ) then
-         FUDGE_HOSTNOISE_FILE = ARGLIST(1)(1:MXCHAR_FILENAME)
+         c1err = 'FUDGE_HOSTNOISE_FILE is obsolete'
+         c2err = 'Use FLUXERRMODEL_FILE instead'
+         CALL MADABORT('SNLCINP_OVERRIDE', c1err, c2err )
 
        else if ( MATCH_NMLKEY('FLUXERRMODEL_FILE',  & 
                    1, iArg, ARGLIST) ) then
@@ -18502,8 +18500,6 @@
 ! 
 ! Init fudges on FLUXCAL[ERR]
 ! Apr 2017: call INIT_NONLIN().
-! Dec 2017: use IGNOREFILE function on FUDGE_HOSTNOISE_FILE
-!              to allow NONE
 ! Feb 15 2018: call INIT_FLUXERRMODEL
 ! Apr 15 2018: mass OPTMASK argument to INIT_FLUXERRMODEL
 
@@ -18527,7 +18523,6 @@
     IERR = 0
     FNAM = 'INIT_FUDGE_FLUXCAL'
 
-    DOFUDGE_HOSTNOISE    = .FALSE.
     DOFUDGE_NONLIN       = .FALSE.
     DOFUDGE_FLUXERRMODEL = .FALSE.
     FORCEMASK_FLUXCOR    = 0
@@ -18540,7 +18535,6 @@
 
     MSKTMP = MASK_FLUXERRCOR_SNANA
     CALL SETFORCE_FLUXCOR_SNANA(MSKTMP,FLUXERRMODEL_FILE)
-    CALL SETFORCE_FLUXCOR_SNANA(MSKTMP,FUDGE_HOSTNOISE_FILE)
     FORCE_FLUXERRCOR = ( IAND(MSKTMP,FORCEMASK_FLUXCOR) > 0 )
     ALLOW_FLUXERRCOR =  & 
         FORCE_FLUXERRCOR .or. (IAND(RDMASK,MSKTMP)==0 )
@@ -18553,14 +18547,6 @@
         FORCE_FLUXCOR .or. (IAND(RDMASK,MSKTMP)==0 )
 
 ! ------------------------------------------------
-    CALL ENVreplace(FUDGE_HOSTNOISE_FILE)
-    LL    = INDEX(FUDGE_HOSTNOISE_FILE,' ')-1
-    cFILE = FUDGE_HOSTNOISE_FILE(1:LL) // char(0)
-    IF ( IGNOREFILE(cFILE,LL) == 0 ) THEN
-       DOFUDGE_HOSTNOISE = .TRUE.
-       CALL INIT_NOISEMODEL_HOST_LEGACY( cFILE, LL );
-    ENDIF
-
 ! Apr 2017: check nonlinearity from user-supplied map
     CALL ENVreplace(NONLINEARITY_FILE);
     LL    = INDEX(NONLINEARITY_FILE,' ')-1
@@ -18626,15 +18612,6 @@
     IF ( IGNOREFILE(cFILE,LL) == 0  .and. LSIM_SNANA ) THEN
        CALL INIT_MAGCOR(SIM_MAGCOR_FILE);
     ENDIF
-
-! - - - - - - - - - - - - -
-! error checking
-    if ( DOFUDGE_HOSTNOISE .and. DOFUDGE_FLUXERRMODEL ) then
-       c1err = 'Cannot specify FUDGE_HOSTNOISE_FILE ' //  & 
-                 'and FLUXERRMODEL_FILE'
-       c2err = 'Use one file or the other.'
-       CALL MADABORT(FNAM, c1err, c2err )
-    endif
 
     RETURN
   END SUBROUTINE INIT_FUDGE_FLUXCAL
@@ -18736,12 +18713,12 @@
     REAL*8  & 
          ERR1, ERR2a, ERR2b, ERR3, ERR3_SIM, ERR_SIM, ERR_DATA  & 
         ,ERR_ORIG, SCALE, FUDGE, SNR, SNR_PROTECT, LOGSNR  & 
-        ,SQERR, SQERR1, SQERR2a, SQERR2b, SQERR3, SQERRHOST, SQERRMAP  & 
+        ,SQERR, SQERR1, SQERR2a, SQERR2b, SQERR3, SQERRMAP  & 
         ,RDNOISE_pe, FLUXCAL, FLUXADU  & 
         ,AREA, NEA, PSFSIG1, PSFSIG2, PSFRATIO  & 
-        ,GALMAG, SBMAG, SBFLUX, SNSEP, NOISEPAR(2)  & 
+        ,GALMAG, SBMAG, SBFLUX, SNSEP  & 
         ,MJD, GAIN, SKYSIG, ZP, ZPDIF, PARLIST(20), Texpose  & 
-        ,SQTMP, Fscale, Fpe_source, Fpe_sky, Fpe_galaxy, GENMAG  & 
+        ,Fscale, Fpe_source, Fpe_sky, Fpe_galaxy, GENMAG  & 
         ,Fpe_list(3)
 
     INTEGER*8 GALID
@@ -18805,7 +18782,6 @@
     IF ( ERR2a .LT. 0.0 ) SQERR2a = -SQERR2a
     SQERR2b    = ERR2b * ERR2b   ! * AREA  ! sum in quad over pixels
     SQERR3     = ERR3  * ERR3
-    SQERRHOST  = 0.0
     SQERRMAP   = 0.0
 
     IF ( LSIM_SNANA ) THEN
@@ -18816,17 +18792,6 @@
 
 ! --------------------------------------------
 !  Check for map corrections
-
-    IF ( DOFUDGE_HOSTNOISE  ) THEN  ! compute ERRHOST
-! call function to return
-!  noisePar(1) =  FLUXCAL noise per pixel
-!  noisePar(2) =  ERRSCALE to multiply skynoise
-       CALL GEN_NOISEMODEL_HOST_LEGACY(cBAND,cFIELD,GALID,  & 
-                 GALMAG, SBMAG, SNSEP, noisePar, 2,30);
-       SQTMP     = NOISEPAR(2)**2 - 1.0 ! don't double-count error
-       SQERRHOST = SQERR1 * SQTMP
-    ENDIF
-
 
     IF ( DOFUDGE_FLUXERRMODEL  ) THEN ! compute ERRMAP
       OPT = 0 ; NPAR=0
@@ -18858,7 +18823,6 @@
            ( ERR2a > 0.0 ) .or.  & 
            ( ERR2b > 0.0 ) .or.  & 
            ( ERR3  > 0.0 ) .or.  & 
-           ( SQERRHOST  > 0.0 ) .or.  & 
            ( SQERRMAP   > 0.0 )
 
     if ( .NOT. DOFUDGE ) GOTO 880  ! jump to nonlinearity flux-fudge
@@ -18877,7 +18841,7 @@
 
 
     SQERR = SQERR1 + SQERR2a + (SQERR2b*AREA) + SQERR3  & 
-            + SQERRHOST + SQERRMAP
+            + SQERRMAP
 
     IF ( SQERR .LE. 0.0 ) THEN
        CALL PRINT_PREABORT_BANNER(FNAM(1:18)//char(0),40)
@@ -18885,8 +18849,6 @@
        print*,'   ERR2a(user-fluxcal fudge): ',     sngl(ERR2a)
        print*,'   ERR2b(user-fluxcal fudge/pix): ', sngl(ERR2b)
        print*,'   ERR3(user magerr fudge): ' ,      sngl(ERR3)
-       print*,'   ERRHOST(FUDGE_HOSTNOISE_FILE): ',  & 
-                        sngl( sqrt(SQERRHOST) )
        print*,'   ERRMAP(FLUXERRMODEL_FILE): ',  & 
                         sngl( sqrt(SQERRMAP) )
        write(c1err,61)  & 

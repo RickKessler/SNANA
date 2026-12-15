@@ -24507,6 +24507,9 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
      + lots of sim speed-up fixes, mainly reading SIMLIB_FILE; see SNANA issue 1853;
        Speed-up is about x2.
 
+   SALT2mu.c: undo false-alarm fixes from #1839 (Dec 15 2026).   
+        debug_flag=-1215 restores the incorrect PROB *= dmubin to reduce PROBCC by 2.
+
          *****  USEFUL(v12_02h) *****
          
    Finally fix sim to read gzipped SIMLIB_FILE #1852 ... but not yet tested.
@@ -24529,6 +24532,8 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
         but ignored.
 
     mass removal of "xxx mark delete" blocks
+
+    Removed HOSTNOIST_FILE and associated/obolete functions from snlc_sim and snana.F90
 
     quick_commands.py
       +  add --header option to print table header to stdout (for humans to read).
@@ -24568,7 +24573,7 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
               ==> REF:  ZPHOT-72 = 0.65544 +/- 0.6641E-02(P)
               ==> TEST: ZPHOT-72 = 0.65796 +/- 0.4530E-02(P)
 
-   to do: remove obsolste HOSTNOISE_FILE ??
+   
 
 END:
 

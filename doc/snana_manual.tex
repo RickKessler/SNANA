@@ -5469,53 +5469,6 @@ galaxy position and Sersic profile can be selected with
 \end{itemize}
 
 
-\clearpage
-\subsubsection{Anomalous Flux-Scatter on Bright Galaxies}
-
-This is a near-obsolete utility, and it is recommended to use
-{\tt FLUXERRMAP}s in \S\ref{subsec:noise_cor}.
-With this legacy model, the true flux uncertainty is increased as a 
-function of surface brightness, while the nominal uncertainty is 
-reported in the data file.
-The sim-input key word is
-%
-\begin{verbatim}
-   HOSTNOISE_FILE:  <fileName>
-\end{verbatim}
-%
-and the file syntax is
-%
-\begin{Verbatim}[frame=single]
-NOISEMODEL_NAME: SB_ERRSCALE 
-
-# SBMAG    = mag/arcsec^2 in template at SN location 
-#          = 31.4 - 2.5*log10(FLUXCAL_SB) 
-# ERRSCALE: fluxerr -> fluxerr x ERRSCALE 
-
-LIBID: 1 
-BAND: g    FIELD: E1+E2+S1+S2+C1+C2+X1+X2 
-#          SBMAG  ERRSCALE  
-HOSTNOISE:  20.50  4.60 
-HOSTNOISE:  21.50  2.70 
-HOSTNOISE:  22.50  1.78 
-HOSTNOISE:  23.50  1.40 
-HOSTNOISE:  24.50  1.09 
-HOSTNOISE:  25.50  1.02 
-HOSTNOISE:  26.50  0.99 
-HOSTNOISE:  27.50  1.00 
-HOSTNOISE:  28.50  0.99 
-
-and repeat for each band and group of fields.
-\end{Verbatim}
-%
-In the analysis, the data-file errors can be increased
-with the same model using
-\begin{verbatim}
-    &SNLCINP
-       FUDGE_HOSTNOISE_FILE = '<fileName>'
-\end{verbatim}
-
-
 % ------------------------------------
 %   \clearpage
    \subsubsection{Simulating Mis-Matched Host Galaxy}

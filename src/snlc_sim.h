@@ -133,7 +133,6 @@ int IFLAG_GENSMEAR ;
 
 
 #define SMEARMASK_HOSTGAL_PHOT   1 // add Poisson shot noise
-#define SMEARMASK_HOSTGAL_IMAGE  2 // anomalouse image noise in HOSTNOISE_FILE
 
 int WRFLAG_VBOSE     ;
 int WRFLAG_TEXT      ;
@@ -438,7 +437,6 @@ typedef struct {
   double SQSIG_TSRC;      // template source noise
   double SQSIG_TSKY ;     // corrsky_ccd  noise from template
   double SQSIG_HOST_PHOT ;  // galaxy shot noise
-  double SQSIG_HOST_IMAGE ; // anomalous noise from HOSTNOISE_FILE->obsolete
   double SQSIG_RAN ;        // error shift due to Poisson noise
 
   // SNR for monitor
@@ -677,7 +675,6 @@ struct INPUTS {
 
   // define anomalous subtraction noise in separate file to be
   // used in both the simulation and in snana to inflate errors.
-  char HOSTNOISE_FILE[MXPATHLEN];
 
   // DETCOR_MJD:  <COLUMN_NAME>  <RATIO_NAME>  <MJD file>  <detcor_file>
   // e.g. DETCOR_MJD:  ICE_THICKNESS  RATIO_THUSHARA  <MJD file>  <detcor_file>

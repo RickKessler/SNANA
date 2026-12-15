@@ -357,11 +357,6 @@ void README_DOCANA_INPUT_NOTES(int *iline) {
     { strcat(cptr,"SKY only"); } 
   
 
-  i++; cptr = VERSION_INFO.README_DOC[i] ;
-  OVP = INPUTS.SMEARFLAG_HOSTGAL & SMEARMASK_HOSTGAL_IMAGE ; 
-  onoff_readme_docana(OVP,onoff);
-  sprintf(cptr, "%s SB-dependent flux scatter is %s",dash, onoff);
-
   for ( j=0; j < NLINE_RATE_INFO; j++ ) {
      i++; cptr = VERSION_INFO.README_DOC[i] ;
      sprintf(cptr,"%s %s", dash, LINE_RATE_INFO[j] );

@@ -555,6 +555,7 @@ char PATH_SNDATA_ROOT[MXPATHLEN];
 #define VARNAME_BAYESN_AV      "AV"
 #define VARNAME_BAYESN_mu      "mu"
 
+#define VARNAME_SIM_ZFLAG  "SIM_ZFLAG"
 
 // B.P.Done - split things like "BIASCOR_MINVAL_LCFIT" into two  
 // BIASCOR_MINVAL_SALT & BIASCOR_MINVAL_BAYESN
@@ -774,8 +775,9 @@ typedef struct {
   bool   IS_DATA, IS_SIM ;
   int    DOFLAG_CUTWIN[MXSELECT_VAR];   // flag to apply each cutwin
   int    DOFLAG_PARSHIFT[MXSELECT_VAR]; // flag to apply each PARSHIFT
-  int    ICUTWIN_GAMMA;           // CUTWIN index for gamma-variable
+  int    ICUTWIN_GAMMA;             // CUTWIN index for gamma-variable
   int    ICUTWIN_VARNAME_PIA ;      // CUTWIN index for varname_pIa
+  int    ICUTWIN_SIM_ZFLAG   ; 
   int    IVAR_VPEC, IVAR_SIM_VPEC, IVAR_OPT_PHOTOZ ; // logicals
   int    IVAR_ZPRIOR;
   int    IVAR_SNTYPE, IVAR_SIM_GAMMADM;
@@ -8152,6 +8154,7 @@ float malloc_TABLEVAR(int opt, int LEN_MALLOC, TABLEVAR_DEF *TABLEVAR) {
 
     TABLEVAR->ICUTWIN_GAMMA       = -9 ;
     TABLEVAR->ICUTWIN_VARNAME_PIA = -9 ;
+    TABLEVAR->ICUTWIN_SIM_ZFLAG   = -9 ;
 
     NCUTWIN = INPUTS.SELECT_CUTWIN.NVAR ; 
     
@@ -8409,6 +8412,9 @@ int malloc_TABLEVAR_CUTVAL(int LEN_MALLOC, int icut,
 
     if ( strcmp(CUTNAME,INPUTS.varname_gamma) == 0 ) 
       { TABLEVAR->ICUTWIN_GAMMA = icut;  }
+
+    if ( strcmp(CUTNAME,VARNAME_SIM_ZFLAG) == 0 ) 
+      { TABLEVAR->ICUTWIN_SIM_ZFLAG = icut;  } // Dec 14 2026
 
   }
 
@@ -8889,13 +8895,15 @@ void SNTABLE_READPREP_TABLEVAR(int IFILE, int ISTART, int LEN,
   }
 
   
-  int icut_SIM_ZFLAG = icut_CUTWIN("SIM_ZFLAG"); // .xyz
-  printf(" xxx %s  icut_SIM_ZFLAG = %d\n", fnam, icut_SIM_ZFLAG); fflush(stdout);
+  // if SIM_ZFLAG is on CUTWIN list (as float), then skip reading it here as short int
+  if ( TABLEVAR->ICUTWIN_SIM_ZFLAG < 0 )  { 
+    // this variable is NOT on CUTWIN list, so read it here as short int to be
+    // used in default BCOR cut
+    sprintf(vartmp,"SIM_ZFLAG:S" );
+    ivar = SNTABLE_READPREP_VARDEF(vartmp, &TABLEVAR->SIM_ZFLAG[ISTART], 
+				   LEN, OPTMASK_VBOSE );
+  }
 
-  sprintf(vartmp,"SIM_ZFLAG:S" );
-  ivar = SNTABLE_READPREP_VARDEF(vartmp, &TABLEVAR->SIM_ZFLAG[ISTART], 
-				 LEN, OPTMASK_VBOSE );
- 
   sprintf(vartmp,"SIM_WGT_POP:F" );
   SNTABLE_READPREP_VARDEF(vartmp, &TABLEVAR->SIM_WGT_POPULATION[ISTART], 
 			  LEN, OPTMASK_VBOSE);
@@ -17950,6 +17958,7 @@ void  dump_DMUPDF_CCprior(int IDSAMPLE, int I3D, MUZMAP_DEF *MUZMAP) {
 
   int imu, NCC ;
   double PDF_TRUE, PDF_BBC, DMU_LO, DMU_HI, DMU ;
+  double SUM_PDF_TRUE=0.0, SUM_PDF_BBC=0.0 ;
 
   int IZ = MUZMAP->IZ3D[I3D];  // covnert flattened 3D index to 1D redshift index  
   int IC = MUZMAP->IC3D[I3D];  // get 1D color index
@@ -17989,8 +17998,14 @@ void  dump_DMUPDF_CCprior(int IDSAMPLE, int I3D, MUZMAP_DEF *MUZMAP) {
     PDF_BBC  = prob_CCprior_sim(IDSAMPLE, MUZMAP, I3D, z, DMU, 0, fnam );
 
     fprintf(FP_STDOUT, "\t  %3d  %6.3f  %6.3f   %5d      %.3f    %.3f\n",
-	    imu, DMU_LO, DMU_HI, NCC, PDF_TRUE, PDF_BBC );
+	    imu, DMU_LO, DMU_HI, NCC, PDF_TRUE, PDF_BBC );   fflush(FP_STDOUT);
+
+    SUM_PDF_TRUE += PDF_TRUE;
+    SUM_PDF_BBC  += PDF_BBC ;
   }  
+
+  fprintf(FP_STDOUT,"  SUM[PDF_TRUE, PDF_BBC] = %f  %f \n",
+	  SUM_PDF_TRUE, SUM_PDF_BBC );
   fflush(FP_STDOUT);
 
   return ;
@@ -18790,6 +18805,8 @@ void set_CUTMASK(int isn, TABLEVAR_DEF *TABLEVAR ) {
   // Dec 16 2022: use select_FIELD(field) to apply fieldlist cut
   // Feb 24 2025: always parse field (do not require INPUTS.NFIELD>0)
   // Nov 07 2025: replace x1 with generic 's' (stretch) to work for SALT3 and BAYESN
+  // Dec 14 2026: apply default BCOR cut removing wrong host (see SIM_ZFLAG) unless:
+  //              user opt_biascor & 8196, or if user CUTWIN is applied for SIM_ZFLAG
 
   int  event_type = TABLEVAR->EVENT_TYPE;
   bool IS_DATA    = ( event_type == EVENT_TYPE_DATA );
@@ -18799,7 +18816,10 @@ void set_CUTMASK(int isn, TABLEVAR_DEF *TABLEVAR ) {
   bool ISMODEL_LCFIT_SALT2  = INPUTS.ISMODEL_LCFIT_SALT2;
   bool ISMODEL_LCFIT_BAYESN = INPUTS.ISMODEL_LCFIT_BAYESN;
 
-  bool ALLOW_BIASCOR_WRONGHOST = (INPUTS.opt_biasCor & MASK_BIASCOR_WRONGHOST)>0 ;
+  bool ALLOW_BIASCOR_WRONGHOST = 
+    (INPUTS.opt_biasCor & MASK_BIASCOR_WRONGHOST)>0 ||   // user flag
+    TABLEVAR->ICUTWIN_SIM_ZFLAG >= 0 ;                  // cut on SIM_ZFLAG
+
   bool IS_WRONGHOST;
 
   int  DOFLAG_CUTWIN[MXSELECT_VAR], icut, outside ;
@@ -18999,6 +19019,7 @@ void set_CUTMASK(int isn, TABLEVAR_DEF *TABLEVAR ) {
     if ( prescale_reject_biasCor(isn,TABLEVAR) ) 
       { setbit_CUTMASK(isn, CUTBIT_SIMPS, TABLEVAR); }
 
+    
     if ( !ALLOW_BIASCOR_WRONGHOST && IS_WRONGHOST ) 
       { setbit_CUTMASK(isn, CUTBIT_BCOR_HOST, TABLEVAR); } // Dec 14 2026
     
@@ -21162,11 +21183,14 @@ void parseLine_SELECT_VAR(char *line, char *KEYNAME_SELECT, int NARG,
       nread = sscanf ( item, "%s", SELECT_VAR->NAME_LIST[ICUT] ); 
       if ( nread != 1 ) { abort_bad_input(KEY, ptrtok, i, fnam); }
 
-      if ( strcmp(SELECT_VAR->NAME_LIST[ICUT],"SIM_ZFLAG") == 0  && INPUTS.debug_flag != 1214) {
+      /* xxxxxxxxxxxxxx mark delete Dec 14 2026 xxxxxx
+      if ( strcmp(SELECT_VAR->NAME_LIST[ICUT],VARNAME_SIM_ZFLAG) == 0  && INPUTS.debug_flag != 1214) {
 	sprintf(c1err,"Cannot cut on SIM_ZFLAG until a code fix is made to handle");
 	sprintf(c2err,"conflictings casts: S for SIM_ZFLAG, but F for CUTWIN");
 	errlog(FP_STDOUT, SEV_FATAL, fnam, c1err, c2err); 	
       } 
+      xxxxxxxx end mark xxxxxx */
+
     } 
 
     

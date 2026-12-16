@@ -67,12 +67,12 @@ void genmag_salt2__(int *OPTMASK, int *ifilt,
 		    double *parList_SN, double *parList_HOST, double *mwebv,
 		    double *z, double *z_forErr, double *peakMJD, int *nobs, double *Tobs_list,
 		    double *wavecor_list,
-		    double *prop_detcor_list, 
+		    double *prop_detcor_list, int *detnum_detcor_list,
 		    double *magobs_list, double *magerr_list ) {
 
   genmag_SALT2(*OPTMASK, *ifilt, parList_SN, parList_HOST, *mwebv,
-	       *z, *z_forErr, *peakMJD, *nobs, Tobs_list, wavecor_list, prop_detcor_list, 
-	       magobs_list, magerr_list );
+	       *z, *z_forErr, *peakMJD, *nobs, Tobs_list, wavecor_list, prop_detcor_list,
+	       detnum_detcor_list, magobs_list, magerr_list );
 }
 
 
@@ -2061,6 +2061,7 @@ void genmag_SALT2(
 		  ,double *Tobs_list   // (I) list of Tobs (w.r.t peakMJD)
 		  ,double *wavecor_list    // (I) filter wavecor, A (Aug 2026)
 		  ,double *prop_detcor_list // (I) (e.g time dependent ice in roman)
+		  ,int    *detnum_detcor_list // (I) detector of each epoch (Dec 2026; -9 = none)
 		  ,double *magobs_list  // (O) observed mag values
 		  ,double *magerr_list  // (O) model mag errors
 		  ) {
@@ -2120,6 +2121,7 @@ void genmag_SALT2(
     
 
   double fluxmin = 1.0E-30,  epsT = 1.0E-5, wavecor=0.0 , prop_detcor= -9.0 ;
+  int    detnum_detcor = -9 ; // Dec 2026: detector of this epoch, for per-detector DETCOR maps
 
 
   char *cfilt;
@@ -2186,16 +2188,15 @@ void genmag_SALT2(
     if (DO_DETCOR_SALT2) {
       // Dec 1 2026: DETCOR property (e.g. ice thickness) for this epoch,
       // computed by caller from MJD (GET_PROP_DETCOR); -9 = no ice (peak-mag epoch)
-      prop_detcor = prop_detcor_list[epobs];
+      prop_detcor   = prop_detcor_list[epobs];
+      detnum_detcor = detnum_detcor_list[epobs]; // Dec 2026
 
       if ( prop_detcor > -8.0 )
-        { get_ZP_MODEL_DETCOR_SEDMODEL(ifilt, prop_detcor, &ZP_MODEL); } // per-epoch ZP_MODEL
+        { get_ZP_MODEL_DETCOR_SEDMODEL(detnum_detcor, ifilt, prop_detcor, &ZP_MODEL); } // per-epoch ZP_MODEL
       else
         { ZP_MODEL = FILTER_SEDMODEL[ifilt].ZP_MODEL ; } // no ice: nominal ZP
 
-      // next: pass prop_detcor to INTEG_zSED_SALT2 -> get_LAMTRANS_SEDMODEL,
-      // where TRANS *= interp_detcor_ratio(prop_detcor, LAM)
-      // xyz
+      // INTEG_zSED_SALT2 then applies TRANS *= interp_detcor_ratio(detnum, prop, LAM)
     }
 
 
@@ -2226,7 +2227,7 @@ void genmag_SALT2(
 
     // brute force integration
     Tobs_interp = Trest_interp * z1 ;
-    INTEG_zSED_SALT2(0, ifilt_obs, z, Tobs_interp, wavecor, prop_detcor, 
+    INTEG_zSED_SALT2(0, ifilt_obs, z, Tobs_interp, wavecor, prop_detcor, detnum_detcor,
 		     parList_SN, parList_HOST, LDMP_DEBUG,
 		     &Finteg, &Finteg_errPar, FspecDum); // returned
     flux_interp = Finteg ;
@@ -2249,7 +2250,7 @@ void genmag_SALT2(
       Trest_tmp  = Trest_edge - nday_slope ;
       flux_edge  = flux_interp ;
       Tobs_tmp   = Trest_tmp * z1 ;
-      INTEG_zSED_SALT2(0,ifilt_obs, z, Tobs_tmp, wavecor, prop_detcor, 
+      INTEG_zSED_SALT2(0,ifilt_obs, z, Tobs_tmp, wavecor, prop_detcor, detnum_detcor,
 		       parList_SN, parList_HOST,LDMP_DEBUG,
 		       &Finteg, &Finteg_errPar, FspecDum); // return
       flux_tmp = Finteg;
@@ -2553,7 +2554,7 @@ double magerrFudge_SALT2(double magerr_model,
 
 // **********************************************
 void INTEG_zSED_SALT2(int OPT_SPEC, int ifilt_obs, double z, double Tobs,
-		      double wavecor, double prop_detcor,
+		      double wavecor, double prop_detcor, int detnum_detcor,
 		      double *parList_SN, double *parList_HOST, int DUMPFLAG,
 		      double *Finteg, double *Finteg_errPar,
 		      double *Fspec ) {
@@ -2755,7 +2756,7 @@ void INTEG_zSED_SALT2(int OPT_SPEC, int ifilt_obs, double z, double Tobs,
     // fetch LAM and TRANS with utility to account for spectrograph
     get_LAMTRANS_SEDMODEL(ifilt, ilamobs, wavecor, &LAMOBS, &TRANS);     // INTEG_zSED
     if ( prop_detcor > -8.0 )
-      { TRANS *= interp_detcor_ratio(prop_detcor, LAMOBS); } // Dec 7 2026 RP: ice on SN flux 
+      { TRANS *= interp_detcor_ratio(detnum_detcor, prop_detcor, LAMOBS); } // Dec 7 2026 RP: ice on SN flux 
 
     if ( TRANS < 1.0E-12 && OPT_SPEC==0) 
       { continue ; } // Jul 2013 - skip zeros for leakage
@@ -3267,7 +3268,7 @@ int gencovar_SALT2(int MATSIZE, int *ifiltobsList, double *epobsList,
 	Trest = Trest_tmp ;
 	Tobs  = Trest * z1 ;
 
-	INTEG_zSED_SALT2(0,ifilt_row,z,Tobs, wavecor, -9.0, parList_SN, parList_HOST, DUMPFLAG, // (I)
+	INTEG_zSED_SALT2(0,ifilt_row,z,Tobs, wavecor, -9.0, -9, parList_SN, parList_HOST, DUMPFLAG, // (I)
 			 &Finteg, &Finteg_errPar, FspecDum); // returned
 
 	magerr = SALT2magerr(Trest, meanlam_rest, z, xx1, x2, 
@@ -3628,7 +3629,7 @@ void genSpec_SALT2(double *parList_SN, double *parList_HOST, double mwebv,
   
   // - - - - -  
       
-  INTEG_zSED_SALT2(1, JFILT_SPECTROGRAPH, z, Tobs_SED, wavecor, -9.0,
+  INTEG_zSED_SALT2(1, JFILT_SPECTROGRAPH, z, Tobs_SED, wavecor, -9.0, -9,
 		   parList_SN, parList_HOST, DUMPFLAG,
 		   &Finteg, &Finteg_errPar,  GENFLUX_LIST ) ;
 
@@ -3735,7 +3736,7 @@ int getSpec_band_SALT2(int ifilt_obs, float Tobs_f, float wavecor_f, float z_f,
   if ( Trest <= SALT2_TABLE.DAYMIN ) { return(0); }
   if ( Trest >= SALT2_TABLE.DAYMAX ) { return(0); }
 
-  INTEG_zSED_SALT2(1, ifilt_obs, z, Tobs, wavecor, -9.0,   // (I)
+  INTEG_zSED_SALT2(1, ifilt_obs, z, Tobs, wavecor, -9.0, -9,   // (I)
 		   parList_SN, parList_HOST, DUMPFLAG,           // (I)
 		   &Finteg, &Finteg_errPar, FLUXLIST ) ; // (O)
   

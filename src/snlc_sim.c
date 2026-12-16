@@ -7748,17 +7748,33 @@ void init_detcor_genmodel(void) {
 
   // warn if the MJD file has property values outside the map's grid;
   // those get clamped to the map edge by interp_detcor_ratio.
-  int    imjd, NOUT = 0 ;
-  double PMIN = DETCOR_SEDMODEL.PROP[0] ;
-  double PMAX = DETCOR_SEDMODEL.PROP[DETCOR_SEDMODEL.NPROP-1] ;
-  for(imjd=0; imjd < DETCOR_MJD_TABLE.NMJD; imjd++ ) {
-    double p = DETCOR_MJD_TABLE.PROP[imjd];
-    if ( p < PMIN || p > PMAX ) { NOUT++ ; }
+  // Dec 2026: per detector. A per-detector MJD file needs a map for each of
+  // its detectors (IDET_DETCOR_MAP aborts otherwise); a detector-independent
+  // MJD file is checked against every map.
+  int    imjd, idet_tab, idet_map, NOUT = 0, NTOT = 0 ;
+  for(idet_tab=0; idet_tab < DETCOR_MJD_INDEX.NDET; idet_tab++ ) {
+    DETCOR_MJD_DEF *tab = &DETCOR_MJD_TABLE[idet_tab] ;
+    for(idet_map=0; idet_map < DETCOR_SEDMODEL_INDEX.NDET; idet_map++ ) {
+      DETCOR_MAP_DEF *map = &DETCOR_SEDMODEL[idet_map] ;
+      if ( DETCOR_MJD_INDEX.USE_DETNUM && 
+	   idet_map != IDET_DETCOR_MAP(tab->DETNUM) ) { continue; }
+      double PMIN = map->PROP[0] ;
+      double PMAX = map->PROP[map->NPROP-1] ;
+      for(imjd=0; imjd < tab->NMJD; imjd++ ) {
+	double p = tab->PROP[imjd];
+	NTOT++ ;
+	if ( p < PMIN || p > PMAX ) { NOUT++ ; }
+      }
+    }
   }
   if ( NOUT > 0 ) {
-    printf("\t WARNING: %d of %d %s values in MJD file are outside "
-	   "map range %g-%g -> clamped\n",
-	   NOUT, DETCOR_MJD_TABLE.NMJD, COLUMN_NAME, PMIN, PMAX);
+    printf("\t WARNING: %d of %d (detector, MJD) %s values in MJD file are outside "
+	   "their map's range -> clamped\n",
+	   NOUT, NTOT, COLUMN_NAME);
+    fflush(stdout);
+  }
+  if ( DETCOR_SEDMODEL_INDEX.USE_DETNUM || DETCOR_MJD_INDEX.USE_DETNUM ) {
+    printf("\t DETCOR is per detector: every SIMLIB obs needs IDEXPT(DETNUM)\n");
     fflush(stdout);
   }
 
@@ -7770,7 +7786,7 @@ void init_detcor_genmodel(void) {
 } // end init_detcor_genmodel
 
 
-void dump_detcor_genmodel(int ifilt_obs, int NEP, double *detcor_list) {
+void dump_detcor_genmodel(int ifilt_obs, int NEP, double *detcor_list, int *detnum_list) {
 
   // Created Nov 2026
   // Diagnostic: for the first NEVT_DUMP events, print each epoch's MJD and
@@ -7781,7 +7797,7 @@ void dump_detcor_genmodel(int ifilt_obs, int NEP, double *detcor_list) {
 
   int  NEVT_DUMP = 2 ;
   static int  NEVT_DONE = 0, CID_LAST = -9 ;
-  int  ep ;
+  int  ep, detnum ;
   double Tobs, MJD, prop, prop_check ;
   char  *COLUMN_NAME = INPUTS.DETCOR_MJD[0] ;
   char   cfilt[2] ;
@@ -7797,15 +7813,16 @@ void dump_detcor_genmodel(int ifilt_obs, int NEP, double *detcor_list) {
     Tobs       = GENFILT.Tobs[ifilt_obs][ep+1] ;
     MJD        = GENLC.PEAKMJD + Tobs ;
     prop       = detcor_list[ep] ;
+    detnum     = detnum_list[ep] ;
     if ( prop < -8.0 ) {
       // peak-mag or template epoch: no DETCOR applied
       printf(" xxx %s: CID=%d band=%s ep=%2d MJD=%.4f  %s=  none   (peak/template epoch)\n",
 	     fnam, GENLC.CID, cfilt, ep, MJD, COLUMN_NAME);
       continue ;
     }
-    GET_PROP_DETCOR(1, &MJD, &prop_check) ; // Dec 2 2026: N=1
-    printf(" xxx %s: CID=%d band=%s ep=%2d MJD=%.4f  %s=%7.2f  (check=%7.2f)%s\n",
-	   fnam, GENLC.CID, cfilt, ep, MJD, COLUMN_NAME, prop, prop_check,
+    GET_PROP_DETCOR(1, &detnum, &MJD, &prop_check) ; // Dec 2 2026: N=1
+    printf(" xxx %s: CID=%d band=%s ep=%2d MJD=%.4f DETNUM=%d  %s=%7.2f  (check=%7.2f)%s\n",
+	   fnam, GENLC.CID, cfilt, ep, MJD, detnum, COLUMN_NAME, prop, prop_check,
 	   (fabs(prop-prop_check) > 0.01 ? "  <== MISMATCH" : "") );
   }
   fflush(stdout);
@@ -20972,8 +20989,9 @@ void  SIMLIB_prepCadence(int REPEAT_CADENCE) {
 
     // Nov 2026: DETCOR property (e.g. ice thickness) at this MJD;
     // aborts if MJD is outside the DETCOR MJD-file range.
-    if ( DETCOR_MJD_TABLE.NMJD > 0 ) 
-      { GET_PROP_DETCOR(1, &MJD, &GENLC.DETCOR_PROP[NEP]); } // Dec 2 2026: N=1
+    // Dec 2026: per-detector MJD file -> DETNUM from SIMLIB IDEXPT(DETNUM)
+    if ( DETCOR_MJD_INDEX.NDET > 0 ) 
+      { GET_PROP_DETCOR(1, &DETNUM, &MJD, &GENLC.DETCOR_PROP[NEP]); } // Dec 2 2026: N=1
 
     // store min/max TREST (Apr 2021) for efficiency studies.
     // If event is accepted, TRESTMIN/MAX are overwritten in gen_cutwin(),
@@ -26822,6 +26840,7 @@ int NEPFILT_GENLC(
 	GENFILT.Trest[ifilt_obs][NEP]   = GENLC.epoch_rest[epoch];
 	GENFILT.Tobs[ifilt_obs][NEP]    = GENLC.epoch_obs[epoch];
 	GENFILT.detcor_prop[ifilt_obs][NEP] = GENLC.DETCOR_PROP[epoch]; // Nov 2026
+	GENFILT.detcor_detnum[ifilt_obs][NEP] = GENLC.DETNUM[epoch];    // Dec 2026
 
 	GENFILT.genmag_obs[ifilt_obs][NEP]    = GENLC.genmag_obs[epoch];
 	GENFILT.genmag_smear[ifilt_obs][NEP]  = GENLC.magsmear8[epoch];
@@ -27228,6 +27247,7 @@ void malloc_GENFILT(void) {
     GENFILT.Trest[ifilt_obs] = (double*)malloc(MEMD);
     GENFILT.Tobs[ifilt_obs]  = (double*)malloc(MEMD);
     GENFILT.detcor_prop[ifilt_obs] = (double*)malloc(MEMD); // Nov 2026
+    GENFILT.detcor_detnum[ifilt_obs] = (int*)malloc(MXEPSIM_PERFILT*sizeof(int)); // Dec 2026
 
     GENFILT.genmag_obs[ifilt_obs]  = (double*)malloc(MEMD);
     GENFILT.generr_obs[ifilt_obs]  = (double*)malloc(MEMD);
@@ -29578,8 +29598,9 @@ void genmodel(
   // filter, in the same order as ptr_epoch. Not yet passed to genmag_xxx;
   // waiting on decision for genmag_SALT2 argument. 
   double *ptr_detcor = &GENFILT.detcor_prop[ifilt_obs][1] ;
-  if ( DETCOR_MJD_TABLE.NMJD > 0  && INPUTS.DEBUG_FLAG == 4) 
-    { dump_detcor_genmodel(ifilt_obs, NEPFILT, ptr_detcor); }
+  int    *ptr_detnum = &GENFILT.detcor_detnum[ifilt_obs][1] ; // Dec 2026
+  if ( DETCOR_MJD_INDEX.NDET > 0  && INPUTS.DEBUG_FLAG == 4) 
+    { dump_detcor_genmodel(ifilt_obs, NEPFILT, ptr_detcor, ptr_detnum); }
 
   ptr_template = &GENLC.genmag_obs_template[ifilt_obs];
 
@@ -29737,6 +29758,7 @@ void genmodel(
 		  ,ptr_epoch         // (I) obs-frame time (days)
 		  ,ptr_wavecor_list      // (I) dummy arg not used for sim (Sep 1 2026)
 		  ,ptr_prop_detcor_list  // (I) 
+		  ,ptr_detnum            // (I) detector per epoch (Dec 2026)
 		  ,ptr_genmag        // (O) mag vs. Tobs
 		  ,ptr_generr        // (O) mag-errs
 		  ) ;    

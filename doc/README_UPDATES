@@ -24573,7 +24573,7 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
               ==> REF:  ZPHOT-72 = 0.65544 +/- 0.6641E-02(P)
               ==> TEST: ZPHOT-72 = 0.65796 +/- 0.4530E-02(P)
 
-   
+    genmag_SALT2.c: padd DETNUM arg
 
 END:
 

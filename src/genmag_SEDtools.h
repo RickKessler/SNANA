@@ -111,11 +111,13 @@ struct CALIB_WAVECOR_GRID {
 
 // Nov 2026: primary mag and ZP_MODEL for each filter on the DETCOR map's
 // property grid (e.g. ice thickness), with transmission T(lam)*R(lam;prop).
+// Dec 2026: one grid per detector map (index idet = IDET_DETCOR_MAP(DETNUM)).
 struct CALIB_DETCOR_GRID {
-  int     NGRID;            // = DETCOR_SEDMODEL.NPROP
-  double *PROP_GRID;        // points to DETCOR_SEDMODEL.PROP (ascending)
-  double **MAG_GRID;        // primary mag  [ifilt][iprop]
-  double **ZP_MODEL_GRID;   // ZP_MODEL     [ifilt][iprop]
+  int     NDET;                          // = DETCOR_SEDMODEL_INDEX.NDET
+  int     NGRID[MXDET_DETCOR];           // = DETCOR_SEDMODEL[idet].NPROP
+  double *PROP_GRID[MXDET_DETCOR];       // points to DETCOR_SEDMODEL[idet].PROP (ascending)
+  double **MAG_GRID[MXDET_DETCOR];       // primary mag  [idet][ifilt][iprop]
+  double **ZP_MODEL_GRID[MXDET_DETCOR];  // ZP_MODEL     [idet][ifilt][iprop]
 } DETCOR_GRID_SEDMODEL ;
 
 
@@ -407,9 +409,9 @@ void   fetch_wavecor_SEDMODEL(double wavecor, double *primary_mag, double *zp_mo
 
 void   PREP_DETCOR_SEDMODEL(char *DETCOR_FILE, char *COLUMN_NAME, char *RATIO_NAME);
 void   prep_detcor_sedmodel__(char *DETCOR_FILE, char *COLUMN_NAME, char *RATIO_NAME);
-void   compute_detcor_info_SEDMODEL(int IFILT, double PROP,
+void   compute_detcor_info_SEDMODEL(int DETNUM, int IFILT, double PROP,
 				    double *PRIMARY_MAG, double *ZP_MODEL) ;
-void   get_ZP_MODEL_DETCOR_SEDMODEL(int ifilt, double prop, double *zp_model);
+void   get_ZP_MODEL_DETCOR_SEDMODEL(int detnum, int ifilt, double prop, double *zp_model);
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // SPECTROGRAPH functions

@@ -3638,12 +3638,13 @@ void PREP_DETCOR_SEDMODEL(char *DETCOR_FILE, char *COLUMN_NAME, char *RATIO_NAME
   // and ZP_MODEL on the map's property grid using transmission T*R.
   // Analogous to PREP_WAVECOR_SEDMODEL, but the grid is the map's own
   // property grid (e.g. ice thickness 0,10,...,300 nm) rather than a new one.
+  // Dec 2026: per-detector maps (DETNUM column) -> one grid per detector.
   //
   // Must be called after filters and primary are initialized
   // (init_genSEDMODEL + model init), since it integrates over
   // FILTER_SEDMODEL and PRIMARY_SEDMODEL.
 
-  int    NGRID, ifilt, ip, iw ;
+  int    NGRID, NDET, idet, detnum, ifilt, ip, iw ;
   double prop, primary_mag, zp_model ;
   float  FMEMTOT = 0.0 ;
   char  *NAME ;
@@ -3661,84 +3662,85 @@ void PREP_DETCOR_SEDMODEL(char *DETCOR_FILE, char *COLUMN_NAME, char *RATIO_NAME
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err);
   }
 
-  NGRID = DETCOR_SEDMODEL.NPROP ;
-  DETCOR_GRID_SEDMODEL.NGRID     = NGRID ;
-  DETCOR_GRID_SEDMODEL.PROP_GRID = DETCOR_SEDMODEL.PROP ;
+  NDET = DETCOR_SEDMODEL_INDEX.NDET ;
+  DETCOR_GRID_SEDMODEL.NDET = NDET ;
 
-  FMEMTOT += malloc_double2D(+1, NFILT_SEDMODEL+1, NGRID, &DETCOR_GRID_SEDMODEL.MAG_GRID );
-  FMEMTOT += malloc_double2D(+1, NFILT_SEDMODEL+1, NGRID, &DETCOR_GRID_SEDMODEL.ZP_MODEL_GRID );
-  printf("\t Allocated %.2f kB memory to store DETCOR MAG_GRID and ZP_MODEL_GRID\n",
-	 FMEMTOT*1.0e3); // malloc_double2D returns MB
-  printf("\t %s grid: NGRID=%d (%g to %g), NFILT=%d \n",
-	 COLUMN_NAME, NGRID, DETCOR_SEDMODEL.PROP[0],
-	 DETCOR_SEDMODEL.PROP[NGRID-1], NFILT_SEDMODEL);
-  fflush(stdout);
+  for(idet=0; idet < NDET; idet++ ) {
 
-  for(ip=0; ip < NGRID; ip++ ) {
-    prop = DETCOR_SEDMODEL.PROP[ip];
-    for(ifilt=1; ifilt <= NFILT_SEDMODEL; ifilt++ ) { // skip ifilt=0 for spectrograph
-      compute_detcor_info_SEDMODEL(ifilt, prop, &primary_mag, &zp_model);
-      DETCOR_GRID_SEDMODEL.MAG_GRID[ifilt][ip]      = primary_mag ;
-      DETCOR_GRID_SEDMODEL.ZP_MODEL_GRID[ifilt][ip] = zp_model ;
+    DETCOR_MAP_DEF *map = &DETCOR_SEDMODEL[idet] ;
+    detnum = map->DETNUM ;
+    NGRID  = map->NPROP ;
+    DETCOR_GRID_SEDMODEL.NGRID[idet]     = NGRID ;
+    DETCOR_GRID_SEDMODEL.PROP_GRID[idet] = map->PROP ;
 
-      // print diagnostics for first and last grid point
-      if ( ip == 0 || ip == NGRID-1 ) {
-	NAME = FILTER_SEDMODEL[ifilt].name ;
-	printf("\t    %s %s = %6.1f -> mag_prim = %8.4f  zp_model = %8.4f \n",
-	       NAME, COLUMN_NAME, prop, primary_mag, zp_model); fflush(stdout);
+    FMEMTOT += malloc_double2D(+1, NFILT_SEDMODEL+1, NGRID, &DETCOR_GRID_SEDMODEL.MAG_GRID[idet] );
+    FMEMTOT += malloc_double2D(+1, NFILT_SEDMODEL+1, NGRID, &DETCOR_GRID_SEDMODEL.ZP_MODEL_GRID[idet] );
+
+    for(ip=0; ip < NGRID; ip++ ) {
+      prop = map->PROP[ip];
+      for(ifilt=1; ifilt <= NFILT_SEDMODEL; ifilt++ ) { // skip ifilt=0 for spectrograph
+	compute_detcor_info_SEDMODEL(detnum, ifilt, prop, &primary_mag, &zp_model);
+	DETCOR_GRID_SEDMODEL.MAG_GRID[idet][ifilt][ip]      = primary_mag ;
+	DETCOR_GRID_SEDMODEL.ZP_MODEL_GRID[idet][ifilt][ip] = zp_model ;
+
+	// print diagnostics for first and last grid point of first/last detector
+	if ( (ip == 0 || ip == NGRID-1) && (idet == 0 || idet == NDET-1) ) {
+	  NAME = FILTER_SEDMODEL[ifilt].name ;
+	  printf("\t    DETNUM=%3d %s %s = %6.1f -> mag_prim = %8.4f  zp_model = %8.4f \n",
+		 detnum, NAME, COLUMN_NAME, prop, primary_mag, zp_model); fflush(stdout);
+	}
       }
     }
-  }
 
-  // - - - - - - - - - - - - - - - - - - - - - -
-  // Sanity check: at a grid point where R=1 at every wavelength (no
-  // detector effect, e.g. ice thickness = 0), the re-computed primary mag
-  // must match the stored CALIB value (same check as for WAVECOR;
-  // BEWARE that this check works only for AB).
-  int    ip_ref = -9 ;
-  double dR, dRmax ;
-  for(ip=0; ip < NGRID && ip_ref < 0; ip++ ) {
-    dRmax = 0.0 ;
-    for(iw=0; iw < DETCOR_SEDMODEL.NWAVE; iw++ ) {
-      dR = fabs(DETCOR_SEDMODEL.RATIO[ip][iw] - 1.0) ;
-      if ( dR > dRmax ) { dRmax = dR; }
+    // - - - - - - - - - - - - - - - - - - - - - -
+    // Sanity check: at a grid point where R=1 at every wavelength (no
+    // detector effect, e.g. ice thickness = 0), the re-computed primary mag
+    // must match the stored CALIB value (same check as for WAVECOR;
+    // BEWARE that this check works only for AB).
+    int    ip_ref = -9 ;
+    double dR, dRmax ;
+    for(ip=0; ip < NGRID && ip_ref < 0; ip++ ) {
+      dRmax = 0.0 ;
+      for(iw=0; iw < map->NWAVE; iw++ ) {
+	dR = fabs(map->RATIO[ip][iw] - 1.0) ;
+	if ( dR > dRmax ) { dRmax = dR; }
+      }
+      if ( dRmax < 1.0e-6 ) { ip_ref = ip; }
     }
-    if ( dRmax < 1.0e-6 ) { ip_ref = ip; }
-  }
 
-  if ( ip_ref < 0 ) {
-    printf("\t WARNING: no %s grid value has R=1; skip primary-mag check.\n",
-	   COLUMN_NAME);
-  }
-  else {
-    double mag_rdkcor, mag_compute, dm ;
-    double dm_tol = 2.0e-5 ;  // abort if any magdiff exceeds this
-    int    ntol_fail = 0 ;
-    for(ifilt=1; ifilt <= NFILT_SEDMODEL; ifilt++ ) {
-      NAME        = FILTER_SEDMODEL[ifilt].name ;
-      mag_rdkcor  = FILTER_SEDMODEL[ifilt].magprimary ;
-      mag_compute = DETCOR_GRID_SEDMODEL.MAG_GRID[ifilt][ip_ref];
-      dm          = mag_rdkcor - mag_compute;
-      if ( fabs(dm) > dm_tol ) {
-	printf("\t WARNING: mag(COMPUTE) - mag(RDCAL) = %.2le  for %s=%g and band = %s\n",
-	       dm, COLUMN_NAME, DETCOR_SEDMODEL.PROP[ip_ref], NAME) ;
-	ntol_fail++ ;
+    if ( ip_ref < 0 ) {
+      printf("\t WARNING: DETNUM=%d: no %s grid value has R=1; skip primary-mag check.\n",
+	     detnum, COLUMN_NAME);
+    }
+    else {
+      double mag_rdkcor, mag_compute, dm ;
+      double dm_tol = 2.0e-5 ;  // abort if any magdiff exceeds this
+      int    ntol_fail = 0 ;
+      for(ifilt=1; ifilt <= NFILT_SEDMODEL; ifilt++ ) {
+	NAME        = FILTER_SEDMODEL[ifilt].name ;
+	mag_rdkcor  = FILTER_SEDMODEL[ifilt].magprimary ;
+	mag_compute = DETCOR_GRID_SEDMODEL.MAG_GRID[idet][ifilt][ip_ref];
+	dm          = mag_rdkcor - mag_compute;
+	if ( fabs(dm) > dm_tol ) {
+	  printf("\t WARNING: mag(COMPUTE) - mag(RDCAL) = %.2le  for DETNUM=%d %s=%g and band = %s\n",
+		 dm, detnum, COLUMN_NAME, map->PROP[ip_ref], NAME) ;
+	  ntol_fail++ ;
+	}
+      }
+      if ( ntol_fail > 0 ) {
+	sprintf(c1err,"%d bands fail magDif tolerance for DETNUM=%d %s=%g (R=1)",
+		ntol_fail, detnum, COLUMN_NAME, map->PROP[ip_ref]);
+	sprintf(c2err,"See magDif = mag(COMPUTE) - mag(RDKCOR) values printed above");
+	errmsg(SEV_FATAL, 0, fnam, c1err, c2err);
       }
     }
-    if ( ntol_fail > 0 ) {
-      sprintf(c1err,"%d bands fail magDif tolerance for %s=%g (R=1)",
-	      ntol_fail, COLUMN_NAME, DETCOR_SEDMODEL.PROP[ip_ref]);
-      sprintf(c2err,"See magDif = mag(COMPUTE) - mag(RDKCOR) values printed above");
-      errmsg(SEV_FATAL, 0, fnam, c1err, c2err);
-    }
-    printf("\t Primary-mag check passed at %s=%g (R=1) for %d bands.\n",
-	   COLUMN_NAME, DETCOR_SEDMODEL.PROP[ip_ref], NFILT_SEDMODEL);
-  }
+  } // end idet loop
 
+  printf("\t Allocated %.2f kB memory to store DETCOR MAG_GRID and ZP_MODEL_GRID "
+	 "(%d detector maps, NFILT=%d)\n",
+	 FMEMTOT*1.0e3, NDET, NFILT_SEDMODEL); // malloc_double2D returns MB
+  printf("\t Primary-mag check done for every detector map with an R=1 grid value.\n");
   fflush(stdout);
-
-  //debugexit(fnam); // xxx REMOVE when per-epoch DETCOR is applied in genmag
-  //.xyz
 
   return;
 
@@ -3749,7 +3751,7 @@ void prep_detcor_sedmodel__(char *DETCOR_FILE, char *COLUMN_NAME, char *RATIO_NA
 
 
 // ===========================================================
-void  compute_detcor_info_SEDMODEL(int ifilt, double PROP,
+void  compute_detcor_info_SEDMODEL(int DETNUM, int ifilt, double PROP,
 				   double *PRIMARY_MAG, double *ZP_MODEL) {
 
   // Created Nov 2026
@@ -3757,6 +3759,7 @@ void  compute_detcor_info_SEDMODEL(int ifilt, double PROP,
   // filter wavelength, multiply transmission by the DETCOR ratio
   //   T(lam) -> T(lam) * R(lam; PROP)
   // and return primary mag and ZP_MODEL for this filter.
+  // Dec 2026: DETNUM selects the detector's map (ignored for a global map).
 
   int    NLAM_FILT     = FILTER_SEDMODEL[ifilt].NLAM;
   double *LAM_FILT     = FILTER_SEDMODEL[ifilt].lam;
@@ -3779,7 +3782,7 @@ void  compute_detcor_info_SEDMODEL(int ifilt, double PROP,
     lam_filt     = LAM_FILT[ilam] ;
     trans        = TRANS_FILT[ilam];
     if ( trans < 1.0e-12 ) { continue ; }
-    trans       *= interp_detcor_ratio(PROP, lam_filt);
+    trans       *= interp_detcor_ratio(DETNUM, PROP, lam_filt);
     wgt_flux     = lam_filt;
     wgt_filt     = 1.0/lam_filt;
 
@@ -3804,16 +3807,18 @@ void  compute_detcor_info_SEDMODEL(int ifilt, double PROP,
 
 
 // ===========================================================
-void get_ZP_MODEL_DETCOR_SEDMODEL(int ifilt, double prop, double *zp_model) {
+void get_ZP_MODEL_DETCOR_SEDMODEL(int detnum, int ifilt, double prop, double *zp_model) {
 
   // Linear interpolation of ZP_MODEL vs. DETCOR property (e.g. ice
   // thickness) for this filter. prop is clamped to the grid range, the
   // same convention as interp_detcor_ratio.
-  // Not called yet: for per-epoch DETCOR in genmag_SALT2.
+  // Called per epoch by genmag_SALT2.
+  // Dec 2026: detnum selects the detector's grid (ignored for a global map).
 
-  int     N    = DETCOR_GRID_SEDMODEL.NGRID ;
-  double *P    = DETCOR_GRID_SEDMODEL.PROP_GRID ;
-  double *ZP   = DETCOR_GRID_SEDMODEL.ZP_MODEL_GRID[ifilt] ;
+  int     idet = IDET_DETCOR_MAP(detnum) ;
+  int     N    = DETCOR_GRID_SEDMODEL.NGRID[idet] ;
+  double *P    = DETCOR_GRID_SEDMODEL.PROP_GRID[idet] ;
+  double *ZP   = DETCOR_GRID_SEDMODEL.ZP_MODEL_GRID[idet][ifilt] ;
   int     lo, hi, mid ;
   double  w ;
 

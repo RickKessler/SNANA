@@ -1490,6 +1490,7 @@ struct GENFILT {
   double *generr_rest3[MXFILTINDX];
 
   double *detcor_prop[MXFILTINDX]; // DETCOR property per epoch (Nov 2026)
+  int    *detcor_detnum[MXFILTINDX]; // detector (DETNUM) per epoch, for DETCOR (Dec 2026)
 } GENFILT ;
 
 
@@ -2057,7 +2058,7 @@ void   prep_user_murewgt(MUREWGT_DEF *MUREWGT);
 void   prep_user_CUTWIN(void);
 void   prep_user_SIMSED(void);
 void   init_detcor_genmodel(void);
-void   dump_detcor_genmodel(int ifilt_obs, int NEP, double *detcor_list);
+void   dump_detcor_genmodel(int ifilt_obs, int NEP, double *detcor_list, int *detnum_list);
 void   prep_dustFlags(void);
 void   prep_GENPDF_FLAT(void);
 

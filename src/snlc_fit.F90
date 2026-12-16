@@ -5228,6 +5228,7 @@
         ,MUTMP, MWEBV_MODEL, RVMW, PARDUM(10)
 
     DOUBLE PRECISION  TMP_prop_detcor, TMP_peakMJD ! these should be passed as args
+    INTEGER           TMP_detnum_detcor            ! Dec 2026: detector (dummy; -9 = none)
 
     INTEGER  & 
          istat  & 
@@ -5448,6 +5449,7 @@
     ! need dummy args here for compilation)
     ! These values have no impact on the fitting code
     TMP_prop_detcor = 0.0
+    TMP_detnum_detcor = -9
     TMP_peakMJD = -9.0
 
 
@@ -5598,6 +5600,7 @@
                 , Nepoch, Tobs                            &  !
                 , WAVECOR                                 &  ! Aug 30 2026
                 , TMP_prop_detcor                         &  ! dummy arg
+                , TMP_detnum_detcor                       &  ! dummy arg (Dec 2026)
                 , MAG_OBS_TMP(ifilt2_obs)                 &  ! return arg
                 , MAGERR_OBS_TMP(ifilt2_obs)  )              ! return arg
               
@@ -16925,6 +16928,7 @@
     LOGICAL LDMP
 
     REAL*8 TMP_prop_detcor, TMP_peakMJD
+    INTEGER TMP_detnum_detcor  ! Dec 2026: dummy detector arg
 
 ! ----------------- BEGIN -----------------
 ! 
@@ -16932,6 +16936,7 @@
 ! Note that the rest-frame filter is defined as an obs-filter.
 
     LDMP = .FALSE.
+    TMP_detnum_detcor = -9   ! Dec 2026
 
     Z1      = 1.0 + REDSHIFT_FIT
     LAMREST = FILTOBS_LAMAVG(ifiltrest)
@@ -16995,6 +17000,7 @@
               PARLIST_SN, PARLIST_HOST, MWEBV, ZSN, ZSN, TMP_peakMJD, NEP, Tobs,  & 
               WAVECOR,               &  ! dummy arg, Sep 1 2026
               TMP_prop_detcor,       & ! dummy arg
+              TMP_detnum_detcor,     & ! dummy arg (Dec 2026)
               MAGOBS_MODEL, MAGERR )     ! return arg
 
 ! now the rest-frame
@@ -17003,6 +17009,7 @@
               PARLIST_SN, PARLIST_HOST, MWEBV, ZSN, ZSN, TMP_peakMJD, NEP, Trest,  & 
               WAVECOR,             &     ! dummy arg, Sep 1 2026
               TMP_prop_detcor,            & ! dummy arg
+              TMP_detnum_detcor,          & ! dummy arg (Dec 2026)
               MAGREST_MODEL, MAGERR )     ! return arg
 
        KCOR    = MAGREST_MODEL - MAGOBS_MODEL

@@ -316,7 +316,7 @@ namespace npzrd {
 
   // parse JSON {"key": "value", "SECTION_X": {"key": "value", ...}, ...}
   // from zip comment -> "# KEY: value" lines. A nested object is written as
-  // "# SECTION_X:" ... "# END_SECTION_X:" (same as the TEXT header).
+  // "# SECTION_X:" (END_SECTION_X is a flag only; not written to the TEXT header).
   void json_to_comments(std::vector<std::string> &lines) {
     const std::string &j = R.header_json;
     size_t i = 0, n = j.size();

@@ -6,9 +6,7 @@
 # and catenate them after accounting for possible column differences
 # among input files. See manual Sec 10.1 for explanations.
 #
-# This python script is just a wrapper that calls SALT2mu.exe
-# with 'cat_only' argument that turns SALT2mu.exe into a utility 
-# instead of a fitting program.
+# Pure python+pandas utility; SALT2mu.exe is not used.
 #
 # See input arguments with
 #    sntable_cat.py -h
@@ -19,7 +17,7 @@
 # Nov 24 2026: default is now pure python+pandas (no SALT2mu.exe).
 #              Inputs may be plain text, text.gz (.gz) or NPZ (.npz/.NPZ).
 #              Output format is set by the -o extension (.npz/.NPZ, .gz, or text).
-#              Use --legacy to run the old SALT2mu.exe catenation.
+# Dec 14 2026: remove --legacy and -j options (SALT2mu.exe cat_only no longer exists).
 # ------------------------------------------
 
 import os, sys, argparse, gzip, glob, fnmatch, json, zipfile
@@ -52,21 +50,13 @@ def parse_args():
     parser.add_argument('-p',help=msg, type=int,
                         dest='prescale', default=1)
 
-    # - - - - - 
-    msg = 'legacy option using SALT2mu.exe (C code)'
-    parser.add_argument('--legacy', help=msg, action="store_true")
-
-    msg = 'LEGACY ONLY: SALT2mu jobname'
-    parser.add_argument('-j', help=msg, type=str,
-                        dest='jobname', default='SALT2mu.exe')
-
     INPUTS  = parser.parse_args()
 
 # abort on missing arguments
     if not INPUTS.inpfile_list:
         parser.error('Missing required arg: -i <inpfile_list>')
 
-    # 6/20/2025: convert list to comma-sep string for C code input
+    # 6/20/2025: convert list to comma-sep string
     if len(INPUTS.inpfile_list) == 1:
         INPUTS.inpfile_list = INPUTS.inpfile_list[0] # convert list to string
     else:
@@ -78,33 +68,6 @@ def parse_args():
     return INPUTS
 
 
-# ===================================
-def exec_salt2mu(INPUTS):
-
-    inpfile_list   = INPUTS.inpfile_list
-    outfile_cat    = INPUTS.outfile_cat
-    append_varname = INPUTS.append_varname_missing
-    arg_cat        = "cat_only"
-    jobname        = INPUTS.jobname
-
-    if INPUTS.prescale > 1: 
-        arg_cat += f"/{INPUTS.prescale}"
-
-    arg_list = f"{arg_cat} " \
-               f"datafile={inpfile_list} "   \
-               f"catfile_out={outfile_cat} " \
-               f"append_varname_missing={append_varname} "
-
-#                % (arg_cat, inpfile_list, outfile_cat, append_varname) )
-
-    command = f"{jobname} {arg_list}"
-    print(f" {sys.argv[0]}: executes os.system command = \n  '{command}' \n")
-    sys.stdout.flush()
-
-    os.system(command)
-
-    print(f"\n Done.")
-
 def is_npz(fname):
     return fname.lower().endswith('.npz')
 
@@ -112,7 +75,7 @@ def is_gz(fname):
     return fname.lower().endswith('.gz')
 
 # keys written by this program (re-created on output, so never inherited);
-# the legacy names are the keys written by SALT2mu.exe cat_only.
+# the legacy names are the keys written by the old SALT2mu.exe cat_only.
 KEYS_NEW = ['PROGRAM_TABLE_CAT', 'CATENATED_TABLE_FILES', 'APPENDED_COLUMNS', 'DROPPED_COLUMNS', 'PRESCALE']
 KEYS_SKIP = KEYS_NEW + ['CATENATED DATA FILES', 'APPENDED COLUMNS',
                         'DROPPED COLUMNS', 'DOCUMENTATION']
@@ -311,10 +274,6 @@ if __name__ == "__main__":
 
     INPUTS = parse_args()
 
-    if INPUTS.legacy:
-        # execute SALT2mu.exe program to do the catenate
-        exec_salt2mu(INPUTS)
-    else:
-        # Nov 24 2026: switch it all over to python, and work with gz or npz
-        exec_table_cat(INPUTS)
+    # Nov 24 2026: all python, works with gz or npz
+    exec_table_cat(INPUTS)
 

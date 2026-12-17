@@ -1691,6 +1691,7 @@
         ,ROOTFILE_OUT      &  ! I: output filename for root for tables
         ,TEXTFILE_PREFIX   &  ! I: prefix for text file tables
         ,NPZFILE_PREFIX    &  ! I: prefix for NPZ file tables (Oct 19 2026)
+        ,TBFILE_PREFIX     &  ! I: internal: set prefix = NPZFILT_PREFIX or TEXTFILE_PREFIX
         ,SNTABLE_LIST      &  ! I: list of SNTABLEs to create; e.g., 'SNANA FITRES'
         ,SNTABLE_APPEND_VARNAME   &  ! I: add this varname to output tables
         ,SNTABLE_FILTER_REMAP  &  ! I: remap filters in tables
@@ -6574,8 +6575,9 @@
     CHARACTER  FNAM*24, COPT*20, CFILE*(MXCHAR_FILENAME) 
 
     ! function
-    INTEGER  IGNOREFILE, TABLEFILE_OPEN
-    EXTERNAL IGNOREFILE, TABLEFILE_OPEN
+    INTEGER  TABLEFILE_OPEN
+    LOGICAL  IGNOREFILE_fortran
+    EXTERNAL TABLEFILE_OPEN
 
     ! --------------- BEGIN -------------
 
@@ -6592,7 +6594,7 @@
 
     LENFILE   = INDEX(ROOTFILE_OUT,' ') - 1
     CFILE     = ROOTFILE_OUT(1:LENFILE) // char(0)
-    IF ( IGNOREFILE(cFILE,LENFILE) == 0 ) THEN
+    IF ( (.NOT. IGNOREFILE_fortran(ROOTFILE_OUT)) ) THEN
        COPT          = "new root" // char(0)
        USE_TABLEFILE_ROOT = .TRUE.
        USE_TABLEFILE      = .TRUE.
@@ -6608,7 +6610,7 @@
     ! - - - - -
     LENFILE   = INDEX(TEXTFILE_PREFIX,' ') - 1
     CFILE     = TEXTFILE_PREFIX(1:LENFILE) // char(0)
-    IF ( IGNOREFILE(cFILE,LENFILE) == 0 ) THEN
+    IF ( (.NOT. IGNOREFILE_fortran(TEXTFILE_PREFIX)) ) THEN
        CALL ENVreplace(TEXTFILE_PREFIX)
        COPT          = "new text" // char(0)
        USE_TABLEFILE_TEXT = .TRUE.
@@ -6626,7 +6628,7 @@
     ! - - - - -  Oct 19 2026: add NPZ option - - - - - - - -
     LENFILE   = INDEX(NPZFILE_PREFIX,' ') - 1
     CFILE     = NPZFILE_PREFIX(1:LENFILE) // char(0)
-    IF ( IGNOREFILE(cFILE,LENFILE) == 0 ) THEN
+    IF ( (.NOT. IGNOREFILE_fortran(NPZFILE_PREFIX)) ) THEN
        CALL ENVreplace(NPZFILE_PREFIX)
        COPT          = "new npz" // char(0)
        USE_TABLEFILE_NPZ  = .TRUE.
@@ -9309,20 +9311,23 @@
 
 ! ------------- BEGIN -------------
 
+    CALL SET_TBFILE_PREFIX()
+
 ! if user does NOT request YAML file, then check default
 ! to create YAML file only if this is a batch job.
 
     IF ( OPT_YAML <= 0 ) THEN
       IF ( .NOT. ISJOB_BATCH       ) RETURN
-      IF ( TEXTFILE_PREFIX .EQ. '' ) RETURN
+      IF ( TBFILE_PREFIX .EQ. ' ' ) RETURN
     ENDIF
 
 ! write [REPFIX].YAML file...
+! Dec 2026: use TBFILE_PREFIX (NPZFILE_PREFIX or TEXTFILE_PREFIX)
 
-    LEN     = INDEX(TEXTFILE_PREFIX,' ' ) - 1
-    OUTFILE = TEXTFILE_PREFIX(1:LEN) // '.YAML'
+    LEN     = INDEX(TBFILE_PREFIX,' ' ) - 1
+    OUTFILE = TBFILE_PREFIX(1:LEN) // '.YAML'
 
-! if TEXTFILE_PREFIX is not defined, then use VERSION_PHOTOMETRY
+! if TBFILE_PREFIX is not defined, then use VERSION_PHOTOMETRY
     if ( LEN == 0 ) then
        LEN = INDEX(VERSION_PHOTOMETRY(1),' ') - 1
        OUTFILE = VERSION_PHOTOMETRY(1)(1:LEN) // '.YAML'
@@ -9808,7 +9813,8 @@
     ENDIF
 
     IF ( USE_TABLEFILE_NPZ ) THEN
-       ! protect empty file like text above ???
+       ! Dec 2026: if no events were processed, create empty NPZ tables
+       IF ( N_SNLC_PROC == 0 ) CALL SNTABLE_CREATE_NPZ_EMPTY()
        CALL TABLEFILE_CLOSE("NPZ"//char(0),10)
     ENDIF
 
@@ -9836,6 +9842,93 @@
 
 
 ! ======================================
+    SUBROUTINE SET_TBFILE_PREFIX()
+! 
+! Created Dec 2026
+! Set internal TBFILE_PREFIX = NPZFILE_PREFIX if it is defined,
+! else TEXTFILE_PREFIX if it is defined, else blank.
+! A prefix is "not defined" if IGNOREFILE returns 1
+! (blank, NONE, NULL, ...). Example: NPZFILE_PREFIX='NONE' and
+! TEXTFILE_PREFIX='MA_SORTIE' gives TBFILE_PREFIX = 'MA_SORTIE'.
+! --------
+
+    USE SNLCINP_NML
+
+    IMPLICIT NONE
+
+    LOGICAL  IGNOREFILE_fortran
+
+
+! --------- BEGIN ----------
+
+    TBFILE_PREFIX = ' '
+
+    IF ( .NOT. IGNOREFILE_fortran(NPZFILE_PREFIX) ) THEN
+       TBFILE_PREFIX = NPZFILE_PREFIX
+       RETURN
+    ENDIF
+
+    IF ( .NOT. IGNOREFILE_fortran(TEXTFILE_PREFIX) ) THEN
+       TBFILE_PREFIX = TEXTFILE_PREFIX
+    ENDIF
+
+    RETURN
+  END SUBROUTINE SET_TBFILE_PREFIX
+
+
+! ===========================================
+    SUBROUTINE SNTABLE_CREATE_NPZ_EMPTY()
+! 
+! Created Dec 2026
+! NPZ analog of SNTABLE_CREATE_TEXT_EMPTY: called at end of job if
+! no events were read, so that empty NPZ table files exist for batch.
+! --------
+
+    USE SNDATCOM
+    USE SNLCINP_NML
+    USE SNANAFIT
+
+    IMPLICIT NONE
+
+    INTEGER, PARAMETER :: NTABLE_CHECK = 2
+    INTEGER  ITABLE_LIST(NTABLE_CHECK), IDTABLE_LIST(NTABLE_CHECK)
+    INTEGER  itab, ITABLE, IDTABLE, LENNAM
+    CHARACTER TBNAME_LIST(NTABLE_CHECK)*40, TBNAME*40
+    CHARACTER cTBNAME*40, cPGNAME*40
+    EXTERNAL  SNTABLE_CREATE_NPZ_ONLY
+
+! --------- BEGIN ----------
+
+    write(6,20)
+20    format(/,T3,'No events read -> create empty NPZ-table file:')
+    call flush(6)
+
+    ITABLE_LIST(1)  = ITABLE_SNANA
+    ITABLE_LIST(2)  = ITABLE_FITRES
+    IDTABLE_LIST(1) = IDTABLE_SNANA
+    IDTABLE_LIST(2) = IDTABLE_FITRES
+    TBNAME_LIST(1)  = 'SNANA'
+    TBNAME_LIST(2)  = 'FITRES'
+
+    LENNAM  = INDEX(PROGRAM_NAME//' ',' ') - 1
+    cPGNAME = PROGRAM_NAME(1:LENNAM) // char(0)
+
+    DO 100 itab = 1, NTABLE_CHECK
+      ITABLE  = ITABLE_LIST(itab)
+      IDTABLE = IDTABLE_LIST(itab)
+      TBNAME  = TBNAME_LIST(itab)
+      IF ( OPT_TABLE(ITABLE) > 0 ) THEN
+        LENNAM  = INDEX(TBNAME,' ') - 1
+        cTBNAME = TBNAME(1:LENNAM) // char(0)
+        CALL SNTABLE_CREATE_NPZ_ONLY(IDTABLE, cTBNAME, cPGNAME)
+      ENDIF
+100   CONTINUE
+
+    RETURN
+  END SUBROUTINE SNTABLE_CREATE_NPZ_EMPTY
+
+
+! ===========================================
     SUBROUTINE SNTABLE_CREATE_TEXT_EMPTY()
 ! 
 ! Created Apr 18 2022 by R.Kessler
@@ -12416,8 +12509,12 @@
     CALL INIT_FILTER_REPLACE()
 
 ! Apr 2021: check option to use survey name for TEXTFILE_PREFIX
-    if ( TEXTFILE_PREFIX(1:6) == 'SURVEY' ) then
-        TEXTFILE_PREFIX = SURVEY_NAME
+! Dec 2026: logic based on TBFILE_PREFIX; also apply to NPZFILE_PREFIX
+    CALL SET_TBFILE_PREFIX()
+    if ( TBFILE_PREFIX(1:6) == 'SURVEY' ) then
+        if ( TEXTFILE_PREFIX(1:6) == 'SURVEY' ) TEXTFILE_PREFIX = SURVEY_NAME
+        if ( NPZFILE_PREFIX(1:6)  == 'SURVEY' ) NPZFILE_PREFIX  = SURVEY_NAME
+        CALL SET_TBFILE_PREFIX()
     endif
 
     RETURN
@@ -12462,8 +12559,9 @@
     LOGICAL ISBLANK, ISCHAR
     ! functions
     INTEGER  FILTINDX
-    INTEGER  STORE_PARSE_WORDS, IGNOREFILE
-    EXTERNAL STORE_PARSE_WORDS, IGNOREFILE
+    INTEGER  STORE_PARSE_WORDS
+    LOGICAL  IGNOREFILE_fortran
+    EXTERNAL STORE_PARSE_WORDS
 
 ! ------------- BEGIN ------------
 
@@ -12475,7 +12573,7 @@
     if ( FILTER_REPLACE .EQ. '' ) RETURN
 
     LF = INDEX(FILTER_REPLACE,' ')-1
-    if ( IGNOREFILE(FILTER_REPLACE(1:LF)//char(0),LF) .NE. 0 ) RETURN
+    if ( IGNOREFILE_fortran(FILTER_REPLACE) ) RETURN
 
     ! - - - - -
     FNAM = 'INIT_FILTER_REPLACE'
@@ -16610,7 +16708,8 @@
 ! functions
     INTEGER  SNTABLE_AUTOSTORE_INIT, EXIST_VARNAME_AUTOSTORE
     EXTERNAL SNTABLE_AUTOSTORE_INIT, EXIST_VARNAME_AUTOSTORE, GET_MINMAX_VARNAME_AUTOSTORE
-    INTEGER ISTAT_MAGCOR_ADD,  IGNOREFILE
+    INTEGER ISTAT_MAGCOR_ADD
+    LOGICAL IGNOREFILE_fortran
 
 ! ------------ BEGIN -------------
 
@@ -16627,7 +16726,7 @@
     LEN1   = INDEX(MAGCOR_INFILE,' ') - 1
     cFILE  = MAGCOR_INFILE(1:LEN1) // char(0)
 
-    if ( IGNOREFILE(cFILE,LEN1) > 0 ) RETURN
+    if ( IGNOREFILE_fortran(MAGCOR_INFILE) ) RETURN
 
     VARNAME_MAGCOR_CHECK(IVAR_MAGCOR)    = VARNAME_MAGCOR
     VARNAME_MAGCOR_CHECK(IVAR_WAVECOR)   = VARNAME_WAVECOR
@@ -18517,7 +18616,7 @@
     LOGICAL ALLOW_FLUXERRCOR, ALLOW_FLUXCOR, ISDATA
 
 ! function in sntools.c
-    INTEGER IGNOREFILE
+    LOGICAL IGNOREFILE_fortran
 ! --------------- BEGIN ----------------
 
     IERR = 0
@@ -18551,7 +18650,7 @@
     CALL ENVreplace(NONLINEARITY_FILE);
     LL    = INDEX(NONLINEARITY_FILE,' ')-1
     cFILE = NONLINEARITY_FILE(1:LL) // char(0)
-    if ( IGNOREFILE(cFILE,LL) == 0 ) then
+    if ( (.NOT. IGNOREFILE_fortran(NONLINEARITY_FILE)) ) then
        DOFUDGE_NONLIN       = .TRUE.
        CALL INIT_NONLIN(cFile,LL)
     endif
@@ -18569,7 +18668,7 @@
     CALL ENVreplace(FLUXERRMODEL_FILE);
     LL    = INDEX(FLUXERRMODEL_FILE,' ')-1
     cFILE = FLUXERRMODEL_FILE(1:LL) // char(0)
-    VALID_FILE = (IGNOREFILE(cFILE,LL) == 0)
+    VALID_FILE = (.NOT. IGNOREFILE_fortran(FLUXERRMODEL_FILE))
     if ( VALID_FILE ) then
       CALL PRINTMSG_FLUXCOR(MASK_FLUXERRCOR_SNANA,"FLUXERRMODEL_FILE")
     endif
@@ -18583,7 +18682,7 @@
     CALL ENVreplace(SIM_FLUXERRMODEL_FILE);
     LL    = INDEX(SIM_FLUXERRMODEL_FILE,' ')-1
     cFILE = SIM_FLUXERRMODEL_FILE(1:LL) // char(0)
-    IF ( IGNOREFILE(cFILE,LL) == 0  .and. LSIM_SNANA ) THEN
+    IF ( (.NOT. IGNOREFILE_fortran(SIM_FLUXERRMODEL_FILE))  .and. LSIM_SNANA ) THEN
        cNONE = 'NONE' // char(0)
        DOFUDGE_FLUXERRMODEL = .TRUE.
        CALL INIT_FLUXERRMODEL(OPTMASK,cFile,cNONE,cNONE,LL,4,4)
@@ -18596,7 +18695,7 @@
     CALL ENVreplace(MAGCOR_FILE);
     LL    = INDEX(MAGCOR_FILE,' ')-1
     cFILE = MAGCOR_FILE(1:LL) // char(0)
-    VALID_FILE = (IGNOREFILE(cFILE,LL) == 0)
+    VALID_FILE = (.NOT. IGNOREFILE_fortran(MAGCOR_FILE))
     if ( VALID_FILE ) then
       CALL PRINTMSG_FLUXCOR(MASK_FLUXCOR_SNANA,"MAGCOR_FILE")
     endif
@@ -18609,7 +18708,7 @@
     CALL ENVreplace(SIM_MAGCOR_FILE);
     LL    = INDEX(SIM_MAGCOR_FILE,' ')-1
     cFILE = SIM_MAGCOR_FILE(1:LL) // char(0)
-    IF ( IGNOREFILE(cFILE,LL) == 0  .and. LSIM_SNANA ) THEN
+    IF ( (.NOT. IGNOREFILE_fortran(SIM_MAGCOR_FILE))  .and. LSIM_SNANA ) THEN
        CALL INIT_MAGCOR(SIM_MAGCOR_FILE);
     ENDIF
 
@@ -23075,7 +23174,10 @@
 
     call count_outliers(3,0)
 
-    PREPEND_TEXTFILE = ( TEXTFILE_PREFIX .NE. ' ' )
+! Dec 2026: summary can be prepended only to a TEXT file (not NPZ),
+!   so require a defined table prefix AND TEXT tables in use.
+    CALL SET_TBFILE_PREFIX()
+    PREPEND_TEXTFILE = ( TBFILE_PREFIX .NE. ' ' .AND. USE_TABLEFILE_TEXT )
     IF ( PREPEND_TEXTFILE ) THEN
 ! construct name of TEXT file to prepend outlier summary.
 ! Beware that TEXTFILE is fragile.

@@ -675,6 +675,34 @@ void sntable_create__(int *ID, char *TBNAME, char *PGNAME, char *TEXT_FORMAT) {
   SNTABLE_CREATE(*ID, TBNAME, PGNAME, TEXT_FORMAT)  ;
 }
 
+// ======================================
+void sntable_create_npz_only__(int *ID, char *TBNAME, char *PGNAME) {
+
+  // Created Dec 2026
+  // Create table for NPZ output only (ROOT and TEXT are temporarily disabled),
+  // so that an empty [PREFIX].[TBNAME].NPZ file is written at the end of a job
+  // that read no events. Analog of SNTABLE_CREATE_TEXT_EMPTY in snana.F90.
+  // Does nothing if table is already registered.
+
+  int  IDTABLE = *ID;
+  int  save_root, save_text ;
+  char fnam[] = "sntable_create_npz_empty" ;
+  char TEXT_FORMAT[] = "key" ;
+
+  if ( get_ITABLE_SPARSE(IDTABLE, fnam, 0) >= 0 ) { return; }
+
+  save_root = USE_TABLEFILE[OPENFLAG_NEW][IFILETYPE_ROOT] ;
+  save_text = USE_TABLEFILE[OPENFLAG_NEW][IFILETYPE_TEXT] ;
+  USE_TABLEFILE[OPENFLAG_NEW][IFILETYPE_ROOT] = 0 ;
+  USE_TABLEFILE[OPENFLAG_NEW][IFILETYPE_TEXT] = 0 ;
+
+  SNTABLE_CREATE(IDTABLE, TBNAME, PGNAME, TEXT_FORMAT);
+
+  USE_TABLEFILE[OPENFLAG_NEW][IFILETYPE_ROOT] = save_root ;
+  USE_TABLEFILE[OPENFLAG_NEW][IFILETYPE_TEXT] = save_text ;
+  return;
+}
+
 
 // ======================================
 void SNTABLE_FILL(int IDTABLE ) {

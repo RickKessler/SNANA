@@ -3058,15 +3058,20 @@ void WR_SNFITSIO_END(int OPTMASK) {
 
   // Close FITS files
   // Dec 20 2021: pass OPTMASK and check for GZIP flag.
+  // Dec 17 2026: suppress gzip for true SEDs in SPEC.FITS 
+  //              (to avoid >2GB files that must be unzipped to read)
+
+  bool DO_GZIP   = ( (OPTMASK & OPTMASK_SNFITSIO_END_GZIP) > 0 ) ;
+  bool SED_TRUE  = ( SNFITSIO_WRITE_MASK_SPEC & WRITE_MASK_SED_TRUE ) > 0 ;
 
   int istat, extver, ifile, itype, NTYPE, isys ;
-  bool DO_GZIP = ( (OPTMASK & OPTMASK_SNFITSIO_END_GZIP) > 0 ) ;
   fitsfile *fp ;
   char cmd[MXPATHLEN*2];    
   char fnam[] = "WR_SNFITSIO_END";
 
   // ------------ BEGIN -------------
 
+  printf("\n");
   printf(" %s: wrote %d events and %d spectra to FITS format\n",
 	 fnam, NSNLC_WR_SNFITSIO_TOT, NSPEC_WR_SNFITSIO_TOT);
   fflush(stdout);
@@ -3106,8 +3111,33 @@ void WR_SNFITSIO_END(int OPTMASK) {
 
   // Dec 2021:check option to gzip FITS files
   if ( DO_GZIP ) {  
-    sprintf(cmd,"cd %s ; gzip *.FITS",    SNFITSIO_DATA_PATH);
-    printf("\t gzip FITS files in %s.\n", SNFITSIO_DATA_PATH); 
+    char ctmp_gzip[60];
+    int ITYPE_FLAG[MXTYPE_SNFITSIO] ; // 0=does not exist;  1=exist; 2=gzip it
+    for(itype=0; itype < MXTYPE_SNFITSIO; itype++ ) { ITYPE_FLAG[itype] = 0 ; }
+
+    ITYPE_FLAG[ITYPE_SNFITSIO_HEAD] = 2; // HEAD always exists, and gets gzipped
+    ITYPE_FLAG[ITYPE_SNFITSIO_PHOT] = 2; // PHOT always exists, and gets gzipped
+    if ( SNFITSIO_SPECTRA_FLAG ) {
+      ITYPE_FLAG[ITYPE_SNFITSIO_SPEC] = 2;                     // SPEC is optional and is gzipped ...
+      if ( SED_TRUE ) { ITYPE_FLAG[ITYPE_SNFITSIO_SPEC] = 1; } // unless it is for true SEDs
+    }
+    
+    // - - - - 
+    // xxx mark     printf("   Prepare to gzip FITS files in %s.\n", SNFITSIO_DATA_PATH); 
+    sprintf(cmd,"cd %s ",  SNFITSIO_DATA_PATH);
+
+    for(itype=0; itype < MXTYPE_SNFITSIO; itype++ ) { 
+      
+      if ( ITYPE_FLAG[itype] == 1 ) {
+	printf("\t leave *%s.FITS files unzipped.\n", snfitsType[itype] );  fflush(stdout);
+      }
+      else if ( ITYPE_FLAG[itype] == 2 ) {
+	printf("\t gzip *%s.FITS files. \n", snfitsType[itype] );  fflush(stdout);
+	sprintf(ctmp_gzip,"; gzip *%s.FITS", snfitsType[itype] );
+	strcat(cmd, ctmp_gzip);
+      }
+    }
+
     fflush(stdout);
     isys = system( cmd );
   }

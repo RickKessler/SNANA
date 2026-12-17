@@ -2242,12 +2242,12 @@ class Simulation(Program):
 
         ls_LIST    = f"{ls_SNIa};  {ls_NONIa}"
 
-        #remove .gz extensions in LIST file
+        # remove .gz extensions in LIST file
         rm_gz      = f"sed -i 's/FITS.gz/FITS/g' {list_file}"
 
-        cmd     = f"{cd_dir}; {mv_FITS}; {ls_LIST}; {rm_gz} "
+        cmd        = f"{cd_dir}; {mv_FITS}; {ls_LIST}; {rm_gz} "
 
-        # gzip FITS files if not already gzipped.
+        # get list of FITS files to gzip (if not already gzipped)
         if GZIP_DATA_FILES: 
             fits_list = glob.glob1(target_dir,"*.FITS")
             if len(fits_list) > 0 :  cmd += "; gzip *.FITS"

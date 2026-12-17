@@ -56,6 +56,16 @@
 #
 # Nov 17 2026: new command line inputs to select subset(s) of tasks:
 #              --exclude_tasks and --select_tasks
+#
+# Dec 16 2026: new optional list-file key HOSTNAME_LIST (yaml list of site
+#              names, e.g. midway2, midway3). If present, the site whose name
+#              is contained in $HOSTNAME is determined on the login node
+#              (ABORT if no unique match). The site is
+#                + appended to logdir name: REF_<tstamp>_<user>_<site>
+#                + used for sed substitution XXX -> <SITE>_REF or <SITE>_TEST
+#                + used to select REF logdir (only REF of same site)
+#              and is passed to the batch/ssh jobs via SITE_FILE in logdir.
+#              Without HOSTNAME_LIST, behavior is unchanged.
 # ===================================
 
 import os, sys, datetime, shutil, time, glob
@@ -79,6 +89,7 @@ CPU_FILE_DEFAULT        = 'CPU_ASSIGN.DAT'
 RESULT_TASKS_FILE       = 'RESULTS_TASKS.DAT'
 RESULT_DIFF_FILE        = 'RESULTS_DIFF.DAT'
 SNANA_INFO_FILE         = 'SNANA.INFO'
+SITE_FILE               = 'SITE.INFO'   # site name, passed to batch jobs
 STOP_FILE               = f"{LOG_TOPDIR}/STOP"
 MEMORY                  = "4GB"  
 WALLTIME_MAX            = "02:00:00"    # 2 hr to allow queue delay
@@ -120,6 +131,7 @@ TASKKEY_SPLIT_DICT = {
 # - - - - -
 
 LISTKEY_FILE             = 'LIST_FILE'
+LISTKEY_HOSTNAME_LIST    = 'HOSTNAME_LIST'
 LISTKEY_REFTEST          = 'REFTEST'
 LISTKEY_REF_SNANA_SETUP  = 'REF_SNANA_SETUP'
 LISTKEY_TEST_SNANA_SETUP = 'TEST_SNANA_SETUP'
@@ -135,6 +147,7 @@ LISTKEY_TASKNUM_LIST     = 'TASKNUM_LIST'
 LISTKEY_TASKNUM_ORDER_LIST  = 'TASKNUM_ORDER_LIST'
 
 LISTKEY_DEFAULT_DICT = {    # default values if not specified
+    LISTKEY_HOSTNAME_LIST    : None ,
     LISTKEY_REF_SNANA_SETUP  : '' ,
     LISTKEY_TEST_SNANA_SETUP : '' ,
     LISTKEY_SNANA_SETUP      : '' ,
@@ -216,6 +229,7 @@ def parse_args():
         args.snana_dir = SNANA_DIR
 
     args.SCRIPTNAME = sys.argv[0]
+    args.SITE       = ''    # set later from HOSTNAME_LIST key (optional)
 
     # - - - - -
 
@@ -239,9 +253,54 @@ def parse_args():
     return args
 
 # ====================================
-def get_LOGDIR_REF():
+def get_SITE(INPUTS):
+
+    # Optional list-file key HOSTNAME_LIST: yaml list of site names.
+    # Return the site name that is contained in $HOSTNAME,
+    # or '' if the key is not in the list file (-> legacy behavior).
+    # ABORT if there is not exactly one match.
+    # Must be called on the login node (where the script is launched).
+
+    LIST_FILE = INPUTS.list_file
+    if not os.path.isfile(LIST_FILE) :
+        sys.exit(f"ERROR: Cannot find list file of tests: \n  {LIST_FILE}")
+
+    with open(LIST_FILE, 'rt') as f:
+        CONTENTS = yaml.load(f, Loader=yaml.FullLoader)
+
+    HOSTNAME_LIST = CONTENTS.get(LISTKEY_HOSTNAME_LIST, None)
+    if not HOSTNAME_LIST :
+        return ''
+
+    if isinstance(HOSTNAME_LIST, str):
+        HOSTNAME_LIST = HOSTNAME_LIST.split()
+
+    match_list = [ str(h) for h in HOSTNAME_LIST if str(h) in HOSTNAME ]
+    if len(match_list) != 1 :
+        msg = f"\n ABORT: found {len(match_list)} matches of " \
+              f"{LISTKEY_HOSTNAME_LIST} in HOSTNAME = {HOSTNAME}" \
+              f"\n   {LISTKEY_HOSTNAME_LIST} = {HOSTNAME_LIST}" \
+              f"\n   (need exactly one match; list file = {LIST_FILE})"
+        sys.exit(msg)
+
+    SITE = match_list[0]
+    print(f"   SITE          =  {SITE}   (from HOSTNAME={HOSTNAME})")
+    return SITE
+    # end get_SITE
+
+def get_REFTEST_SITE(INPUTS):
+    # return REF or TEST, or SITE_REF or SITE_TEST if SITE is defined.
+    # Used for XXX substitution in input files. 
+    # Note that INPUTS.REFTEST is always the bare REF or TEST.
+    if INPUTS.SITE :
+        return f"{INPUTS.SITE.upper()}_{INPUTS.REFTEST}"
+    return INPUTS.REFTEST
+
+# ====================================
+def get_LOGDIR_REF(SITE=''):
     # assume most recent REF_* directory is the reference;
     # read list of completed tasks and their results.
+    # If SITE is set, only consider REF_*_[SITE] directories.
 
     sdirlist = os.listdir(LOG_TOPDIR)
     LOGDIR_REF = None
@@ -249,11 +308,15 @@ def get_LOGDIR_REF():
     # loop over subdirs; use last one in alphabetical list
     for sdir in sorted(sdirlist):
         dir_name = f"{LOG_TOPDIR}/{sdir}"
+        if SITE and not sdir.endswith(f"_{SITE}") : continue
         if sdir[0:3] == 'REF' and os.path.isdir(dir_name) is True : 
             LOGDIR_REF = dir_name
 
     if LOGDIR_REF is None :
         msg = '\n ABORT: Could not find REF directory.'
+        if SITE:
+            msg += f"\n   for site '{SITE}' (look for REF_*_{SITE})." \
+                   f"\n   Run with --ref to create it."
         sys.exit(msg)
 
     return LOGDIR_REF
@@ -719,7 +782,7 @@ def copy_input_files(INPUTS, PREFIX, *TESTINPUT):
         print (' No TESTINPUT --> no input files to copy. ')
         return
 
-    REFTEST     = INPUTS.REFTEST
+    REFTEST     = get_REFTEST_SITE(INPUTS)  # [SITE_]REF or [SITE_]TEST
     LOGDIR      = INPUTS.logdir 
     infile_orig = TESTINPUT[0]
     infile_copy = f"{PREFIX}_{infile_orig}"
@@ -732,7 +795,7 @@ def copy_input_files(INPUTS, PREFIX, *TESTINPUT):
         # regular copy
         CMD_COPY = f"cp {INFILE_ORIG} {INFILE_COPY}"
     else:
-        # sed with substitution of XXX -> REF or TEST
+        # sed with substitution of XXX -> [SITE_]REF or [SITE_]TEST
         CMD_COPY = f"sed -e \'s/XXX/{REFTEST}/g\'  {INFILE_ORIG} " \
                    f" > {INFILE_COPY}" 
     os.system(CMD_COPY)
@@ -872,6 +935,13 @@ def runTasks_driver(INPUTS):
     # process all tasks for one CPU (CPUNUM_REQ)
 
     CPUNUM_REQ      = INPUTS.cpunum
+
+    # get SITE from file written by launch job (blank if no HOSTNAME_LIST)
+    site_file   = f"{INPUTS.logdir}/{SITE_FILE}"
+    INPUTS.SITE = ''
+    if os.path.isfile(site_file) :
+        INPUTS.SITE = open(site_file,'rt').read().strip()
+
     CPU_TASKLIST    = parse_cpufile(INPUTS,CPUNUM_REQ)
 
     NTASK_TOT     = CPU_TASKLIST["NTASK_TOT"]  # total number of tasks
@@ -911,6 +981,8 @@ def make_logdir(INPUTS):
         TSTAMP = 'DEBUG' 
 
     logDir = f"{REFTEST}_{TSTAMP}_{USERNAME_TAG}"
+    if INPUTS.SITE :
+        logDir += f"_{INPUTS.SITE}"
     LOGDIR = f"{LOG_TOPDIR}/{logDir}"
 
     if DOCOMPARE_ONLY is True :
@@ -1122,6 +1194,10 @@ def submitTasks_driver(INPUTS, LIST_FILE_INFO):
     # below we actually do stuff.
     make_cpufile(CPU_FILE,LIST_FILE_INFO)
 
+    # pass SITE to batch/ssh jobs (they cannot rely on their own HOSTNAME)
+    with open(f"{LOGDIR}/{SITE_FILE}", 'wt') as f:
+        f.write(f"{INPUTS.SITE}\n")
+
     if RUN_SSH :
         submitTasks_SSH(INPUTS, LIST_FILE_INFO, SUBMIT_INFO)
 
@@ -1170,6 +1246,8 @@ def compare_results(INPUTS, RESULTS_INFO_REF, RESULTS_INFO_TEST):
 
     # write header info before comparison infox
     f.write(f"LIST_FILE: {INPUTS.list_file} \n")
+    if INPUTS.SITE :
+        f.write(f"SITE     : {INPUTS.SITE} \n")
     f.write(f"REF  LOGDIR    : {logdir_ref} \n")
     f.write(f"TEST LOGDIR    : {logdir_test} \n")
     f.write(f"REF  SNANA_DIR : {SNANA_DIR_REF} ({SNANA_VER_REF})\n")
@@ -1389,10 +1467,13 @@ if __name__ == "__main__":
     if INPUTS.cpunum >= 0 :
         runTasks_driver(INPUTS)  # run jobs for this CPUNUM
     else:
+        # optional SITE from HOSTNAME_LIST (login node only)
+        INPUTS.SITE = get_SITE(INPUTS)
+
         # for TEST, need to read REF_RESULTS now to make sure
         # that each TEST has a corresponding REF entry.
         if INPUTS.test  :
-            LOGDIR_REF        = get_LOGDIR_REF()
+            LOGDIR_REF        = get_LOGDIR_REF(INPUTS.SITE)
             RESULTS_INFO_REF  = get_RESULTS_TASKS(LOGDIR_REF)
         else:
             RESULTS_INFO_REF = []

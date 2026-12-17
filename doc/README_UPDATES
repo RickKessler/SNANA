@@ -24510,6 +24510,14 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
    SALT2mu.c: undo false-alarm fixes from #1839 (Dec 15 2026).   
         debug_flag=-1215 restores the incorrect PROB *= dmubin to reduce PROBCC by 2.
 
+   SNANA_code_tests.py
+      in anticipation of using both Midway2 and Midway3, the Midway3 regression test 
+      results have 8 tiny differences, likely due to using a different compiler
+      compared to Midway2. To avoid confusion on each cluster, SNANA_code_tests.py
+      has been modified to identify which cluster, and to perform the regression test
+      for that cluster. This allows users to use the same commands as before,
+      without worrying about which cluster they are on.
+      
          *****  USEFUL(v12_02h) *****
          
    Finally fix sim to read gzipped SIMLIB_FILE #1852 ... but not yet tested.
@@ -24575,6 +24583,7 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
 
     genmag_SALT2.c: padd DETNUM arg
 
+    
 END:
 
 

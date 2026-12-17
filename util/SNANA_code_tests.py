@@ -66,6 +66,13 @@
 #                + used to select REF logdir (only REF of same site)
 #              and is passed to the batch/ssh jobs via SITE_FILE in logdir.
 #              Without HOSTNAME_LIST, behavior is unchanged.
+#
+# Dec 16 2026: refactor to combine CPU_ASSIGN.DAT, HOST_MONITOR.INFO,
+#              SITE.INFO and SNANA.INFO into a single yaml file SUBMIT.INFO
+#              that is written once by the launch job (login node).
+#              Keys: HOSTNAME, KEYMATCH_HOSTNAME, SNANA_VERSION, SNANA_DIR,
+#              PYTHON_VERSION, SCONE_DIR, TASKNUM_LIST.
+#              (read_SNANA_INFO still reads old SNANA.INFO of old REF dirs.)
 # ===================================
 
 import os, sys, datetime, shutil, time, glob
@@ -85,11 +92,11 @@ LOG_TOPDIR       = f"{SNANA_TESTS_DIR}/logs"
 USERNAME         = os.environ['USER']
 USERNAME_TAG     = USERNAME[0:4]       # suffix for logdir name
 LIST_TESTS_FILE_DEFAULT = f"{SNANA_TESTS_DIR}/SNANA_tasks_all.LIST"
-CPU_FILE_DEFAULT        = 'CPU_ASSIGN.DAT'  
+SUBMIT_INFO_FILE        = 'SUBMIT.INFO'   # yaml: host, versions, CPU assignments
+CPU_FILE_DEFAULT        = SUBMIT_INFO_FILE
 RESULT_TASKS_FILE       = 'RESULTS_TASKS.DAT'
 RESULT_DIFF_FILE        = 'RESULTS_DIFF.DAT'
-SNANA_INFO_FILE         = 'SNANA.INFO'
-SITE_FILE               = 'SITE.INFO'   # site name, passed to batch jobs
+SNANA_INFO_FILE_OLD     = 'SNANA.INFO'  # used before Dec 2026 (old REF dirs)
 STOP_FILE               = f"{LOG_TOPDIR}/STOP"
 MEMORY                  = "4GB"  
 WALLTIME_MAX            = "02:00:00"    # 2 hr to allow queue delay
@@ -324,7 +331,15 @@ def get_LOGDIR_REF(SITE=''):
 # ========================================
 def read_SNANA_INFO(LOGDIR):
 
-    snana_file = f"{LOGDIR}/{SNANA_INFO_FILE}"
+    # Dec 2026: read SUBMIT.INFO; if not there (old REF dir), read SNANA.INFO
+
+    submit_file = f"{LOGDIR}/{SUBMIT_INFO_FILE}"
+    if os.path.isfile(submit_file) :
+        snana_file = submit_file
+    else:
+        snana_file = f"{LOGDIR}/{SNANA_INFO_FILE_OLD}"
+
+    SNANA_VERSION = SNANA_DIR = None
     with open(snana_file, 'rt') as f:
         lineList = f.readlines()    
 
@@ -936,11 +951,10 @@ def runTasks_driver(INPUTS):
 
     CPUNUM_REQ      = INPUTS.cpunum
 
-    # get SITE from file written by launch job (blank if no HOSTNAME_LIST)
-    site_file   = f"{INPUTS.logdir}/{SITE_FILE}"
-    INPUTS.SITE = ''
-    if os.path.isfile(site_file) :
-        INPUTS.SITE = open(site_file,'rt').read().strip()
+    # get SITE from SUBMIT.INFO written by launch job (blank if no HOSTNAME_LIST)
+    with open(f"{INPUTS.logdir}/{SUBMIT_INFO_FILE}", 'rt') as f:
+        SUBMIT_CONTENTS = yaml.load(f, Loader=yaml.FullLoader)
+    INPUTS.SITE = str(SUBMIT_CONTENTS.get('KEYMATCH_HOSTNAME', '') or '')
 
     CPU_TASKLIST    = parse_cpufile(INPUTS,CPUNUM_REQ)
 
@@ -1001,11 +1015,54 @@ def make_logdir(INPUTS):
     # end make_logdir
 
 # ===================================
+def make_submit_header(SUBMIT_FILE, INPUTS, LIST_FILE_INFO):
+
+    # Dec 2026: write host and version info to top of SUBMIT.INFO (yaml).
+    # Runs on the login node, once, before jobs are launched.
+    # make_cpufile then appends the CPU assignments to the same file.
+
+    # run snana.exe and python in the same env as the batch jobs
+    snana_dir   = os.path.expandvars(INPUTS.snana_dir)
+    SNANA_SETUP = LIST_FILE_INFO[LISTKEY_SNANA_SETUP]
+    if snana_dir != SNANA_DIR :
+        setup = f"export SNANA_DIR={snana_dir} ; " \
+                f"export PATH={snana_dir}/bin:{snana_dir}/util:$PATH ; "
+    elif len(SNANA_SETUP) > 0 :
+        setup = f"{SNANA_SETUP} ; "
+    else:
+        setup = ""
+
+    cmd  = f"{setup} snana.exe --snana_version ; "
+    cmd += f"echo PYTHON_VERSION: $(python --version 2>&1 | awk '{{print $2}}') ; "
+    cmd += f"echo SCONE_DIR: $SCONE_DIR"
+    try:
+        out = subprocess.run(cmd, shell=True, executable='/bin/bash',
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             universal_newlines=True).stdout
+    except OSError:
+        out = ''
+
+    info = {}
+    for line in out.split('\n'):
+        words = line.split(None,1)   # KEY: value
+        if len(words) == 2 and words[0].endswith(':') :
+            info[words[0][:-1]] = words[1].strip()
+
+    with open(SUBMIT_FILE, 'wt') as f:
+        f.write(f"HOSTNAME:           {HOSTNAME}   # launch/monitor job runs here\n")
+        f.write(f"KEYMATCH_HOSTNAME:  {INPUTS.SITE}\n")
+        for key in [ 'SNANA_VERSION', 'SNANA_DIR', 'PYTHON_VERSION', 'SCONE_DIR']:
+            f.write(f"{key+':':19s} {info.get(key,'')}\n")
+        f.write("\n")
+    # end make_submit_header
+
+# =========================================
 def  make_cpufile(CPU_FILE,LIST_FILE_INFO):
 
     # Dec 2025: refactor to write proper YAML file
+    # Dec 2026: append to SUBMIT.INFO (header written by make_submit_header)
 
-    f = open(CPU_FILE, 'wt')
+    f = open(CPU_FILE, 'at')
     f.write('#    CPUNUM TASKNUM  TASK \n')
     f.write('TASKNUM_LIST: \n')
     
@@ -1053,16 +1110,6 @@ def submitTasks_SSH(INPUTS,LIST_FILE_INFO,SUBMIT_INFO) :
         cmd_job   = f"{SCRIPTNAME} {reftest} --cpunum {cpunum}  {arg_ignore_testenv}  " \
                     f"--logdir {LOGDIR} > {logfile_cpu}"
  
-        # on first job, run snana.exe to leave version info
-        if cpunum == 0 :
-            cmd_snana_version  = f"snana.exe --snana_version > " \
-                                 f"{SNANA_INFO_FILE}"
-
-            cmd_python_version = f"python    --version       >> " \
-                                 f"{SNANA_INFO_FILE}"
-
-            cmd_job = f"{cmd_snana_version} ; {cmd_python_version} ; {cmd_job}"
-
         # - - - - 
         if INPUTS.nosubmit is False :
             cmd = f"{cmd_ssh}  \"{SNANA_SETUP}; {cmd_cd} ; {cmd_job}\" & "
@@ -1112,15 +1159,6 @@ def submitTasks_BATCH(INPUTS,LIST_FILE_INFO,SUBMIT_INFO) :
         cmd_job  = f"{SCRIPTNAME} {reftest} --cpunum {cpunum}  {arg_ignore_testenv} " \
                    f"--logdir {LOGDIR}"
         cmd_job  = cmd_job.replace(r'/',r'\/')
-
-        # on first job, run snana.exe to leave version info
-        if cpunum == 0 :
-            cmd_snana_version = f"snana.exe --snana_version " \
-                                f"> {SNANA_INFO_FILE}"
-            cmd_python_version = f"python --version          " \
-                                 f">> {SNANA_INFO_FILE}"
-            cmd_job = f"{cmd_snana_version} ; {cmd_python_version} ; " \
-                      f"{cmd_job}"
 
         # construct sed command to replace strings in batch-template
         cmd_sed  = 'sed  '
@@ -1192,11 +1230,10 @@ def submitTasks_driver(INPUTS, LIST_FILE_INFO):
 
     # - - - - - - - - - - - - - - - - - - - 
     # below we actually do stuff.
+    # SUBMIT.INFO: host, site (passed to batch/ssh jobs, which cannot rely
+    # on their own HOSTNAME), versions, and CPU assignments.
+    make_submit_header(CPU_FILE, INPUTS, LIST_FILE_INFO)
     make_cpufile(CPU_FILE,LIST_FILE_INFO)
-
-    # pass SITE to batch/ssh jobs (they cannot rely on their own HOSTNAME)
-    with open(f"{LOGDIR}/{SITE_FILE}", 'wt') as f:
-        f.write(f"{INPUTS.SITE}\n")
 
     if RUN_SSH :
         submitTasks_SSH(INPUTS, LIST_FILE_INFO, SUBMIT_INFO)
@@ -1358,11 +1395,6 @@ def monitorTasks_driver(INPUTS,SUBMIT_INFO,RESULTS_INFO_REF):
     REFTEST = INPUTS.REFTEST
     NTASK   = SUBMIT_INFO["NTASK"]
     LOGDIR  = SUBMIT_INFO["LOGDIR"]
-
-    # July 2021: write login HOST in case we forget later
-    host_info_file = f"{LOGDIR}/HOST_MONITOR.INFO"
-    with open(host_info_file,"wt") as f:
-        f.write(f"HOST: {HOSTNAME}    # monitor task runs here\n")
 
     print(f"\n Begin monitor of {NTASK} {REFTEST} tasks")
     sys.stdout.flush()

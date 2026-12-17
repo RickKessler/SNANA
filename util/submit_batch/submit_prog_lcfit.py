@@ -340,7 +340,6 @@ class LightCurveFit(Program):
 
         NTABLE_FORMAT     = len(TABLE_FORMAT_LIST) 
         
-        #util.print_loud_banner(f"ALERT: APPEND_TABLE_TEXT_SUFFIX = {APPEND_TABLE_TEXT_SUFFIX}")
         util.print_loud_banner(f"ALERT: FORCE_TEXTFILE_PREFIX = {FORCE_TEXTFILE_PREFIX}")
 
         # load input key(s) TABLE_INPKEY_LIST for each format
@@ -926,7 +925,7 @@ class LightCurveFit(Program):
 
                 if key_nodash in snlcinp :
                     use = True  # check for other defined format
-                    if fmt in FORMAT_REQUIRE_LIST: found_required_fmt = True  # .xyz
+                    if fmt in FORMAT_REQUIRE_LIST: found_required_fmt = True 
 
             use_table_format.append(use)
             logging.info(f"  Write {fmt:6s} output table : {use}   ({LCFIT_SUBCLASS} key = {key})")

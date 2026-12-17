@@ -1035,7 +1035,12 @@ class LightCurveFit(Program):
             }  
             n_job_local += 1
 
-            if opt_same_events == 0 and self.is_sym_link(fitopt_arg_list[iopt]) : 
+            # Dec 16 2026: always skip sym links, even for opt_same_events > 0.
+            #   Running a real job for a sym-link FITOPT passes the bare
+            #   arg 'FITOPT000' to snlc_fit (ABORT on un-used command-line arg),
+            #   and the job writes its LOG through the symlink to the FITOPT000 LOG.
+            #   The sym-link .DONE files already count as done for the merge.
+            if self.is_sym_link(fitopt_arg_list[iopt]) : 
                 continue
 
             n_job_real += 1  # use this to skip links
@@ -1084,8 +1089,12 @@ class LightCurveFit(Program):
         n_core_per_version = max(int(n_core/n_version),1)
         n_core_use         = n_core_per_version * n_version
 
+        # Dec 2026: sym links are not real jobs (see write_command_file),
+        # so exclude them from n_job_tot but include them in n_done_tot
+        n_fitopt_link       = self.config_prep['n_fitopt_link']
         n_job_split         = n_core_per_version
-        n_job_tot           = n_job_split * n_version * n_fitopt
+        n_job_tot           = n_job_split * n_version * (n_fitopt - n_fitopt_link)
+        n_done_tot          = n_job_split * n_version * n_fitopt
         iver_list_reorder   = [] 
         iopt_list_reorder   = []
         isplit_list_reorder = []
@@ -1119,8 +1128,9 @@ class LightCurveFit(Program):
 
         self.config_prep['n_core']        = n_core_use
         self.config_prep['n_job_tot']     = n_job_tot 
-        self.config_prep['n_done_tot']    = n_job_tot
+        self.config_prep['n_done_tot']    = n_done_tot
         self.config_prep['n_job_split']   = n_job_split
+        self.config_prep['n_job_link']    = n_version * n_fitopt_link * n_job_split
 
         #sys.exit(f"\n xxx DEBUG BYE BYE xxx ")
 

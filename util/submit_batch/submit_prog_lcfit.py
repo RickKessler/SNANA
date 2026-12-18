@@ -105,11 +105,13 @@ from   submit_prog_base import Program
 # matches FITOPTnnn.FITRES.NPZ naming structure.
 # Defaut is False; for development, set to true with --devel_flag 1120
 # All pipeline codes must be tested with this flag before switching default to true.
-APPEND_TABLE_TEXT_SUFFIX = False  
+APPEND_TABLE_TEXT_SUFFIX = False   # False --> text table has XXX.FITRES.tz, not XXX.FITRES.TEXT.gz
 
 # set flag to force TEXTFILE_PREFIX even if user input is missing this key (legacy = True)
 # With addition of NPZ table option, this flag should be set false
 FORCE_TEXTFILE_PREFIX    = False
+
+REFAC_MERGE_TEXT = True # gzip after each text table move instead of waiting until the end
 
 LCFIT_SNANA  = 'SNANA'    # default uses SNANA's snlc_fit.exe
 LCFIT_BAYESN = 'BAYESN'   # begin integratoin, Oct 2023
@@ -127,6 +129,12 @@ TABLE_FORMAT_DICT = {
     FORMAT_ROOT: ITABFMT_ROOT,
     FORMAT_NPZ : ITABFMT_NPZ
 }
+
+TABLE_EXTENSION_DICT = {
+    FORMAT_TEXT:  '.gz' ,
+    FORMAT_NPZ:   '.NPZ' 
+}
+
 FORMAT_REQUIRE_LIST  = [ FORMAT_TEXT, FORMAT_NPZ ]    # require at least one of these formats
 
 TABLE_NAME_LIST    = [ SUFFIX_FITRES, SUFFIX_SNANA, SUFFIX_LCPLOT, SUFFIX_PDF, SUFFIX_SYST ] # for TEXT format only
@@ -381,9 +389,13 @@ class LightCurveFit(Program):
         KEY_FILE = 'SNCID_LIST_FILE'       # key for snlc_fit
         argdict_same_sncid = {}
 
-        sncid_base_file = f"FITOPT000.{SUFFIX_FITRES}"
-        if primary_table_format == FORMAT_NPZ : sncid_base_file += f".{FORMAT_NPZ }"
-            
+        sncid_base_file = f"FITOPT000.{SUFFIX_FITRES}" + TABLE_EXTENSION_DICT[primary_table_format]
+
+        # xxx mark delete 12.18 2026 xxxxxxx
+        if not REFAC_MERGE_TEXT and primary_table_format == FORMAT_TEXT:  # legacy
+            sncid_base_file = f"FITOPT000.{SUFFIX_FITRES}"                # legacy
+        # xxxxxxxx end mark xxxxxxxxxxx
+
         if opt_same_events > 0 :         
             # make list of reference FITOPT000.FITRES file for each 
             # data version
@@ -394,7 +406,6 @@ class LightCurveFit(Program):
             output_dir    = self.config_prep['output_dir']
             version_list  = self.config_prep['version_list']   
             for version in version_list :
-                # xxx mark delete Dec 17 2026 sncid_file = f"../{version}/FITOPT000.FITRES" 
                 sncid_file = f"../{version}/{sncid_base_file}"  
                 arg_file_list.append(f"{KEY_FILE} {sncid_file}")
 
@@ -1804,17 +1815,16 @@ class LightCurveFit(Program):
             if use_table_format[ITABFMT_NPZ] :
                 self.merge_table_NPZ(table_name, version_fitopt_dict) # separate TEXT file per table 
 
-
         # - - - - -
         # move MERGE files, and remove 'MERGE_' prefix
         self.move_merge_table_files(version_fitopt_dict)
 
         # Nov 15 2022
-        # compress this version_fitopt here to reduce file count for big jobs.
-        
+        # compress this version_fitopt (inside SPLIT_JOBS) now
+        # to reduce file count for big jobs such as 50 sims, each with 20 systematics.
         n_job_split  = submit_info_yaml['N_JOB_SPLIT']
         n_job_link   = submit_info_yaml['N_JOB_LINK']
-        do_compress = n_job_split > 3  and n_job_link == 0
+        do_compress = n_job_split > 2  and n_job_link == 0
 
         if do_compress :
             suffix_tar_list = self.get_suffix_tar_list_lcfit()
@@ -1826,8 +1836,8 @@ class LightCurveFit(Program):
  
         logging.info("")
 
-        if irow == 33333:
-            sys.exit(f"\n\t xxxxx DEBUG DIE from fit wrapup ... xxxx ")
+        if irow == 11111111:
+            sys.exit(f"\n\t xxxxx DEBUG EXIT from fit wrapup ... xxxx ")
 
         return
 
@@ -2024,7 +2034,7 @@ class LightCurveFit(Program):
         version_fitopt   = version_fitopt_dict['version_fitopt']
 
         ifmt             = ITABFMT_TEXT
-        suffix           = TABLE_FORMAT_LIST[ifmt]
+        suffix           = TABLE_FORMAT_LIST[ifmt]  # 'TEXT'
         prefix           = PREFIX_MERGE  
         table_wildcard  = f"{version_fitopt}*{table_name}.TEXT"
 
@@ -2049,10 +2059,12 @@ class LightCurveFit(Program):
         # Note that output extension is table name, not TEXT
         cddir           = f"cd {script_dir}"
 
-        if APPEND_TABLE_TEXT_SUFFIX:
-            out_table_file  = f"{prefix}_{version_fitopt}.{table_name}.{suffix}"  
-        else:
-            out_table_file  = f"{prefix}_{version_fitopt}.{table_name}"   # legacy has no .TEXT
+        out_table_file  = f"{prefix}_{version_fitopt}.{table_name}.{suffix}"  
+
+        #if APPEND_TABLE_TEXT_SUFFIX:
+        #    out_table_file  = f"{prefix}_{version_fitopt}.{table_name}.{suffix}"  
+        #else:
+        #    out_table_file  = f"{prefix}_{version_fitopt}.{table_name}"   # legacy has no .TEXT
 
         out_table_file2 = f"{prefix}2_{version_fitopt}.{table_name}.{suffix}" # for awk
 
@@ -2096,7 +2108,7 @@ class LightCurveFit(Program):
             # 2. APPEND_TABLE_TEXTFILE -> append vars from external file.
             self.append_table_varlist(version_fitopt_dict, table_name)   # optional
             self.append_table_textfile(version_fitopt_dict, table_name)  # optional
-
+        
         return
         # end merge_table_TEXT
 
@@ -2541,16 +2553,27 @@ class LightCurveFit(Program):
         table_wildcard   = f"{PREFIX_MERGE}_*"
         table_list       = util.glob_wrapper(table_wildcard,script_dir)
 
+        # beware aware of asymmetry between TEXT and NPZ formats.
+        # NPZ keeps its '.NPZ' extension in the moved file, but TEXT does not
+        # its '.TEXT' extension. However, TEXT format inherits '.gz' extension after gzip.
+
         cmd = f"cd {script_dir} ; "
         for tfile in table_list :
             jdot   = tfile.index('.')
             suffix = tfile[jdot+1:]
+            suffix_out = suffix
+            if FORMAT_TEXT in suffix_out: 
+                suffix_out = suffix.split('.')[0] # e.g, FITRES.TEXT -> FITRES
+                
+            # xxx mark print(f" xxx {tfile} | suffix = {suffix} -> {suffix_out}")
             if suffix == 'LOG' :
                 cmd += f"rm {tfile} ; "
             else:
-                move_file = f"../{version}/{fitopt}.{suffix}"
+                move_file = f"../{version}/{fitopt}.{suffix_out}"
+                if REFAC_MERGE_TEXT and FORMAT_TEXT in suffix : move_file += f" && gzip {move_file}" 
                 cmd      += f"mv {tfile} {move_file} ; "
 
+        #sys.exit(f"\n xxx STOP xxx")
         os.system(cmd)
 
         # end move_merge_table_files
@@ -2606,7 +2629,8 @@ class LightCurveFit(Program):
             for ifmt in range(0,NTABLE_FORMAT):
                 if not use_table_format[ifmt]: continue
                 suffix     = self.get_table_file_suffix(SUFFIX_FITRES, ifmt)
-                table_file = f"{version}/{fitopt}.{suffix}"
+                table_file = f"{version}/{fitopt}.{suffix}" 
+                if REFAC_MERGE_TEXT and ifmt == ITABFMT_TEXT: table_file += '.gz'
                 TABLE_FILE = f"{output_dir}/{table_file}"
                 if not os.path.isfile(TABLE_FILE):
                     nerr += 1
@@ -2638,12 +2662,14 @@ class LightCurveFit(Program):
         suffix_exclude_list = [ '.NPZ', '.gz' ]
         fitopt_list = [ f for f in fitopt_list if 
                         not any(item in f for item in suffix_exclude_list) ]
-        fitopt_string = ' '.join(fitopt_list)
+        n_gzip = len(fitopt_list)
 
-        # xxx mark cmd_gzip = f"cd {output_dir}/../ ; gzip {fitopt_string} 2>/dev/null"
-        cmd_gzip = f"gzip {fitopt_string} 2>/dev/null"
-    
-        os.system(cmd_gzip)  
+        logging.info(f"\t Found {n_gzip} unzipped TEXT tables to gzip")
+
+        if n_gzip > 0 :
+            fitopt_string = ' '.join(fitopt_list)
+            cmd_gzip = f"gzip {fitopt_string} 2>/dev/null"
+            os.system(cmd_gzip)  
 
         self.merge_cleanup_script_dir() 
 
@@ -2815,9 +2841,13 @@ class LightCurveFit(Program):
         for row in FITOPT_LIST:
             num   = row[0]  # e.g., FITOPT001
             label = row[1]  
-            fitres_file = f"{num}.{SUFFIX_FITRES}"   # TEXT format not yet gzipped
-            if PRIMARY_TABLE_FORMAT == FORMAT_NPZ: fitres_file += f".{FORMAT_NPZ}"
+            fitres_file = f"{num}.{SUFFIX_FITRES}" + TABLE_EXTENSION_DICT[PRIMARY_TABLE_FORMAT]
             
+            # xxx mark delete 12.18 2026 xxxxxxx
+            if not REFAC_MERGE_TEXT and PRIMARY_TABLE_FORMAT == FORMAT_TEXT:  # legacy
+                fitres_file = f"{num}.{SUFFIX_FITRES}"                        # legacy
+            # xxxxxxxx end mark xxxxxxx
+
             FITRES_FILE = f"{fitres_dir}/{fitres_file}"
 
             # Feb 2025: if it's a symbolic link with .gz, resolve it to get realpath

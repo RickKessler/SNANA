@@ -24587,6 +24587,14 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
 
     genmag_SALT2.c: add DETNUM arg for DETCOR feature.
 
+    submit_prog_lcfit.py:
+      subtle refactor under the hood so that each merged text-formmated
+      FITRES file is gzipped during its move to final location.
+      The goal is that both merged NPZ and TEXT formats are compressed
+      when they are moved to final location, which simplifies other
+      parts of code, and avoids a potentially long gzip on a single
+      core at the end.
+
 END:
 
 

@@ -367,17 +367,27 @@ class LightCurveFit(Program):
 
         # Created Jan 8 2021
         # if user sets OPT_SNCID_LIST in CONFIG, then use FITOPT000.FITRES
-        # as event mask for all successive FITOPTs so that all 
-        # re-analyses use the same events. However, if NOREJECT
+        # (.gz or .NPZ) as event mask for all successive FITOPTs so that
+        # all re-analyses use the same events. However, if NOREJECT
         # is part of FITOPT label, ignore OPT_SNCID_LIST.
-
-        CONFIG         = self.config_yaml['CONFIG']
-        opt_same_events = self.config_prep['opt_same_events']  
-        key_same_events = self.config_prep['key_same_events']  
-
+        #
+        # Dec 17 2026: fix to work with NPZ or TEXT format
+        
+        CONFIG           = self.config_yaml['CONFIG']
+        opt_same_events  = self.config_prep['opt_same_events']  
+        key_same_events  = self.config_prep['key_same_events']  
+        use_table_format = self.config_prep['use_table_format']
+                
         KEY_FILE = 'SNCID_LIST_FILE'       # key for snlc_fit
         argdict_same_sncid = {}
 
+        if use_table_format[ITABFMT_NPZ] :
+            sncid_base_file = f"FITOPT000.{SUFFIX_FITRES}.{FORMAT_NPZ}"  # .xyz
+        elif use_table_format[ITABFMT_TEXT]:
+            sncid_base_file = f"FITOPT000.{SUFFIX_FITRES}"
+        else:
+            sys.exit(f"\n ERROR: must produce FITRES tables in NPZ and/or TEXT format.")
+            
         if opt_same_events > 0 :         
             # make list of reference FITOPT000.FITRES file for each 
             # data version
@@ -388,8 +398,8 @@ class LightCurveFit(Program):
             output_dir    = self.config_prep['output_dir']
             version_list  = self.config_prep['version_list']   
             for version in version_list :
-                #sncid_file = f"{output_dir}/{version}/FITOPT000.FITRES"
-                sncid_file = f"../{version}/FITOPT000.FITRES"
+                # xxx mark delete Dec 17 2026 sncid_file = f"../{version}/FITOPT000.FITRES" 
+                sncid_file = f"../{version}/{sncid_base_file}"  
                 arg_file_list.append(f"{KEY_FILE} {sncid_file}")
 
             argdict_same_sncid['arg_opt']        = arg_opt
@@ -944,7 +954,7 @@ class LightCurveFit(Program):
             sntable_string = snlcinp['sntable_list'] 
         else:
             # only one kind of table for non-SNANA fitters?
-            sntable_string = 'FITRES'  # .xyz what about SYST ?
+            sntable_string = SUFFIX_FITRES  # .xyz what about SYST ?
 
         sntable_list = sntable_string.split()
 

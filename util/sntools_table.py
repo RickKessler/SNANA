@@ -47,10 +47,12 @@ def write_table_file(df, header, table_file, verbose=True):
             arr = df[col].to_numpy()
             if arr.dtype.kind == 'O':  arr = arr.astype(str)  # avoid pickle
             col_dict[str(col)] = arr
-        np.savez_compressed(table_file, **col_dict)
+        # Dec 18 2026: write to an open file object. If a file NAME is passed,
+        # np.savez appends '.npz' when the name does not end with lower-case '.npz',
+        # so a name ending in '.NPZ' was written as 'xxx.NPZ.npz'.
+        with open(table_file, 'wb') as fnpz:
+            np.savez_compressed(fnpz, **col_dict)
 
-        # np.savez appends '.npz' if missing; suffix check above is
-        # case-insensitive, so np may have written a different name.
         if not os.path.isfile(table_file):
             sys.exit(f"ERROR: could not write {table_file}")
 

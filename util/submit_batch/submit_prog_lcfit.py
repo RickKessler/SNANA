@@ -2292,8 +2292,8 @@ class LightCurveFit(Program):
                      f"-v '{varlist_append}' " \
                      f"-a {temp_table_file} > {append_log_file} 2>/dev/null"
 
-        if table_format == FORMAT_TEXT:
-            sys.exit(f"\n xxx merge_table_file_list = {merge_table_file_list}\n xxx cmd_append = \n{cmd_append}")
+        #if table_format == FORMAT_TEXT:
+        #    sys.exit(f"\n xxx merge_table_file_list = {merge_table_file_list}\n xxx cmd_append = \n{cmd_append}")
 
         # abort if required C program exe is not found within 10 minutes        
         Cprogram_path  = util.get_SNANA_program_path(snana_dir, SNANA_SUBDIR_BIN, Cprogram_SNTABLE_DUMP)

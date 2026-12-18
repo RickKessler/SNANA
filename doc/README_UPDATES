@@ -24587,7 +24587,6 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
 
     genmag_SALT2.c: add DETNUM arg for DETCOR feature.
 
-    
 END:
 
 

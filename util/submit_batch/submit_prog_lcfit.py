@@ -128,7 +128,6 @@ TABLE_FORMAT_DICT = {
     FORMAT_NPZ : ITABFMT_NPZ
 }
 FORMAT_REQUIRE_LIST  = [ FORMAT_TEXT, FORMAT_NPZ ]    # require at least one of these formats
-#xxx mark ITABFMT_REQUIRE_LIST = [ ITABFMT_TEXT, ITABFMT_NPZ ]  # require at least one of these table formats
 
 TABLE_NAME_LIST    = [ SUFFIX_FITRES, SUFFIX_SNANA, SUFFIX_LCPLOT, SUFFIX_PDF, SUFFIX_SYST ] # for TEXT format only
 
@@ -377,16 +376,13 @@ class LightCurveFit(Program):
         opt_same_events  = self.config_prep['opt_same_events']  
         key_same_events  = self.config_prep['key_same_events']  
         use_table_format = self.config_prep['use_table_format']
-                
+        primary_table_format = self.config_prep['primary_table_format']
+        
         KEY_FILE = 'SNCID_LIST_FILE'       # key for snlc_fit
         argdict_same_sncid = {}
 
-        if use_table_format[ITABFMT_NPZ] :
-            sncid_base_file = f"FITOPT000.{SUFFIX_FITRES}.{FORMAT_NPZ}"  # .xyz
-        elif use_table_format[ITABFMT_TEXT]:
-            sncid_base_file = f"FITOPT000.{SUFFIX_FITRES}"
-        else:
-            sys.exit(f"\n ERROR: must produce FITRES tables in NPZ and/or TEXT format.")
+        sncid_base_file = f"FITOPT000.{SUFFIX_FITRES}"
+        if primary_table_format == FORMAT_NPZ : sncid_base_file += f".{FORMAT_NPZ }"
             
         if opt_same_events > 0 :         
             # make list of reference FITOPT000.FITRES file for each 
@@ -945,8 +941,17 @@ class LightCurveFit(Program):
             sys.exit(f"\n ERROR: did not find a required output table format among {FORMAT_REQUIRE_LIST} \n" \
                      f"\t Add appropriate {LCFIT_SUBCLASS} key(s) (see few lines above) to {args.input_file}")
         # - - - - - - 
-        self.config_prep['use_table_format'] = use_table_format
 
+        # set primary table format in case both NPZ and TEXT are requested
+        if use_table_format[ITABFMT_NPZ]:
+            primary_table_format = FORMAT_NPZ  # NPZ has priority over TEXT
+        elif use_table_format[ITABFMT_TEXT]:
+            primary_table_format = FORMAT_TEXT
+
+        # - - - - -
+        self.config_prep['use_table_format']     = use_table_format
+        self.config_prep['primary_table_format'] = primary_table_format
+        
         # get list of tables in SNTABLE_LIST
 
         if LCFIT_SUBCLASS == LCFIT_SNANA:
@@ -1362,30 +1367,32 @@ class LightCurveFit(Program):
         # Create SUBMIT.INFO file for merge task and also for
         # downstream scripts.
 
-        CONFIG            = self.config_yaml['CONFIG']
-        n_job_link        = self.config_prep['n_job_link']
-        output_dir        = self.config_prep['output_dir']
-        n_fitopt          = self.config_prep['n_fitopt']
-        version_list      = self.config_prep['version_list']
-        fitopt_arg_list   = self.config_prep['fitopt_arg_list']
-        fitopt_num_list   = self.config_prep['fitopt_num_list']
-        fitopt_label_list = self.config_prep['fitopt_label_list']
-        link_FITOPT000_list = self.config_prep['link_FITOPT000_list']
-        use_table_format  = self.config_prep['use_table_format']
-        ignore_fitopt     = self.config_yaml['args'].ignore_fitopt
-        private_data_path = self.config_prep['private_data_path']
-        opt_same_events   = self.config_prep['opt_same_events']
-        key_same_events   = self.config_prep['key_same_events']
-
+        CONFIG               = self.config_yaml['CONFIG']
+        n_job_link           = self.config_prep['n_job_link']
+        output_dir           = self.config_prep['output_dir']
+        n_fitopt             = self.config_prep['n_fitopt']
+        version_list         = self.config_prep['version_list']
+        fitopt_arg_list      = self.config_prep['fitopt_arg_list']
+        fitopt_num_list      = self.config_prep['fitopt_num_list']
+        fitopt_label_list    = self.config_prep['fitopt_label_list']
+        link_FITOPT000_list  = self.config_prep['link_FITOPT000_list']
+        use_table_format     = self.config_prep['use_table_format']
+        ignore_fitopt        = self.config_yaml['args'].ignore_fitopt
+        private_data_path    = self.config_prep['private_data_path']
+        opt_same_events      = self.config_prep['opt_same_events']
+        key_same_events      = self.config_prep['key_same_events']
+        primary_table_format = self.config_prep['primary_table_format']
+        
         f.write(f"\n# Fit info\n")
-        f.write(f"N_JOB_LINK:          {n_job_link}   " \
+        f.write(f"N_JOB_LINK:            {n_job_link}   " \
                 f"# Njob with link to FITOPT000\n")
         f.write(f"JOBFILE_WILDCARD:    '*SPLIT*' \n")
-        f.write(f"TABLE_FORMAT_LIST:   {TABLE_FORMAT_LIST} \n")
-        f.write(f"USE_TABLE_FORMAT:    {use_table_format} \n")
-        f.write(f"IGNORE_FITOPT:       {ignore_fitopt}\n")
-        f.write(f"PRIVATE_DATA_PATH:   {private_data_path} \n")
-        f.write(f"{key_same_events}:   {opt_same_events}   " \
+        f.write(f"TABLE_FORMAT_LIST:     {TABLE_FORMAT_LIST} \n")
+        f.write(f"USE_TABLE_FORMAT:      {use_table_format} \n")
+        f.write(f"PRIMARY_TABLE_FORMAT:  {primary_table_format} \n")
+        f.write(f"IGNORE_FITOPT:         {ignore_fitopt}\n")
+        f.write(f"PRIVATE_DATA_PATH:     {private_data_path} \n")
+        f.write(f"{key_same_events}:     {opt_same_events}   " \
                 "# >0 -> FITOPT>0 uses events from FITOPT000\n")
 
         key_misc_list = [ KEY_APPEND_TABLE_VARLIST, KEY_APPEND_TABLE_TEXTFILE]
@@ -1892,57 +1899,6 @@ class LightCurveFit(Program):
         return create_links
         # end create_sym_link_tables
 
-    def merge_table_SYST(self, version_fitopt_dict):
-
-        # @@@@@@@@@@ Flagged OBSOLETE Nov 25 2206 @@@@@@@@@@@@@@@
-        #
-        # Created Oct 7 2026 by R.Kessler and M.Grayling
-        # Merge SYST files produced by BayeSN.
-        #
-        # Beware that NPZ format is applied only for the SYST tables,
-        # and is not generic across all tables (i.e., there is no
-        # NPZ format for SNANA, FITRES, LCPLOT tables). 
-        # Thus NPZ is not treated the same as more generic TEXT or ROOT format.
-
-        # @@@@@@@@@@ Flagged OBSOLETE Nov 25 2206 @@@@@@@@@@@@@@@
-
-        submit_info_yaml = self.config_prep['submit_info_yaml']
-        program          = os.path.expandvars(self.config_prep['program'])
-        script_dir       = submit_info_yaml['SCRIPT_DIR']
-        n_job_split      = submit_info_yaml['N_JOB_SPLIT']
-        version          = version_fitopt_dict['version']
-        fitopt           = version_fitopt_dict['fitopt']
-        version_fitopt   = version_fitopt_dict['version_fitopt']
-        prefix           = PREFIX_MERGE
-
-        FORMAT_LIST = [ FORMAT_NPZ, FORMAT_TEXT ]
-        FORMAT_LIST[1] = 'TXT'  # <=== temp hack until output is fixed
-
-        # @@@@@@@@@@ Flagged OBSOLETE Nov 25 2206 @@@@@@@@@@@@@@@
-        
-        # check all possible formats to merge  
-        for fmt_suffix in FORMAT_LIST:
-            table_wildcard  = f"{version_fitopt}*{SUFFIX_SYST}.{fmt_suffix}"
-
-            table_list = sorted(util.glob_wrapper(table_wildcard,script_dir))
-            n_split    = len(table_list)
-            if n_split > 0:
-                out_table_file  = f"{prefix}_{version_fitopt}.{fmt_suffix}" 
-                logging.info(f"   merge {n_split} {SUFFIX_SYST}.{fmt_suffix} table files " \
-                             f"-> {out_table_file}")
-                cddir = f"cd {script_dir}"
-
-                # RK place-holder is to copy first split file to merged file;
-                # Matt can put in correct code later
-                cmd_merge = f"{program} --merge_systematics {' '.join(table_list)} --output {prefix}_{version_fitopt}"
-                
-                os.system(f"{cddir} ; {cmd_merge}")   
-        
-        # @@@@@@@@@@ Flagged OBSOLETE Nov 25 2206 @@@@@@@@@@@@@@@
-        
-        #sys.exit("\n xxx DEBUG STOP to see what goin on ... ")
-        return
-        # end merge_table_SYST
 
     def merge_table_NPZ(self, table_name, version_fitopt_dict):
 
@@ -1962,13 +1918,6 @@ class LightCurveFit(Program):
 
         import zipfile
         import numpy as np
-
-        # xxxxxxxx mark delete Nov 25 2026 xxxxxxx
-        # only BAYESN produces SYST files
-        #if table_name == SUFFIX_SYST and LCFIT_SUBCLASS == LCFIT_BAYESN:
-        #    self.merge_table_SYST(version_fitopt_dict)
-        #    return
-        # xxxxxxxxxxxxx
 
         submit_info_yaml = self.config_prep['submit_info_yaml']
         script_dir       = submit_info_yaml['SCRIPT_DIR']
@@ -2852,17 +2801,23 @@ class LightCurveFit(Program):
         return COLNUM_LCFIT_MERGE_CPU
 
     def get_nevt_common(self,version):
-        output_dir       = self.config_prep['output_dir']
-        submit_info_yaml = self.config_prep['submit_info_yaml']
-        FITOPT_LIST      = submit_info_yaml['FITOPT_LIST']
-        
+        output_dir           = self.config_prep['output_dir']
+        submit_info_yaml     = self.config_prep['submit_info_yaml']
+        FITOPT_LIST          = submit_info_yaml['FITOPT_LIST']
+        PRIMARY_TABLE_FORMAT = submit_info_yaml['PRIMARY_TABLE_FORMAT']
         fitres_dir = f"{output_dir}/{version}"
         combined   = None
+
+        PATH_SNANA_UTIL = os.path.expandvars("$SNANA_DIR/util")
+        sys.path.append(PATH_SNANA_UTIL)
+        import sntools_table as tb
 
         for row in FITOPT_LIST:
             num   = row[0]  # e.g., FITOPT001
             label = row[1]  
-            fitres_file = f"{num}.{SUFFIX_FITRES}"
+            fitres_file = f"{num}.{SUFFIX_FITRES}"   # TEXT format not yet gzipped
+            if PRIMARY_TABLE_FORMAT == FORMAT_NPZ: fitres_file += f".{FORMAT_NPZ}"
+            
             FITRES_FILE = f"{fitres_dir}/{fitres_file}"
 
             # Feb 2025: if it's a symbolic link with .gz, resolve it to get realpath
@@ -2873,15 +2828,16 @@ class LightCurveFit(Program):
             NOREJECT    = FITOPT_STRING_NOREJECT in label
             if NOREJECT : continue
 
-            df = pd.read_csv(FITRES_FILE, comment="#", sep=r'\s+' )
+            # xxx mark del Dec 17 2026  df = pd.read_csv(FITRES_FILE, comment="#", sep=r'\s+' )
+            df, header = tb.read_table_file(FITRES_FILE)
             if combined is None:
                 combined = df.index
             else:
                 combined = combined.intersection(df.index)
 
+        # - - - 
         nevt_common = combined.shape[0]
-        
-        #sys.exit('\n xxx DEBUG DIE xxxx ')
+    
         return nevt_common
         # end get_nevt_common
 

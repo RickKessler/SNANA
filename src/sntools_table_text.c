@@ -38,6 +38,7 @@ char FILEPREFIX_TEXT[MXPATHLEN];
 #define MXCHAR_LINE  4000 
 
 #define OPT_FORMAT_KEY   1
+#define WIDTH_KEY_SECTION  6   // width of key (with colon) for items in header sections
 #define OPT_FORMAT_CSV   2
 #define OPT_FORMAT_COL   3
 #define OPT_FORMAT_NONE  4  // no ascii output
@@ -104,6 +105,7 @@ extern"C" {
 
   void OPEN_TEXTFILE(char *FILENAME, char *mode) ;
   void CLOSE_TEXTFILE(void);
+  void update_header_text(int IDTABLE);  // Dec 2026
 
   void get_sepchar(int OPT_FORMAT, char *comment, char *sep) ;
   int  get_OPT_FORMAT(char *FORMAT, char *comment) ;
@@ -628,6 +630,12 @@ void SNTABLE_WRITE_HEADER_TEXT(int ITAB) {
   if ( REFAC ) {
     char COLON[] = ":" ;
     TABLE_HEADER_DICT_DEF *HEADER_DICT = &SNTABLE_CREATE_INFO.HEADER_DICT[ITAB];
+
+    // Dec 2026: same convention as NPZ header (see npz_build_header_json):
+    // item with blank VAL starts a sub-dictionary, and the next blank-VAL item ends it.
+    // Section items are indented so that read_table_header_text finds them.
+    bool IN_SECTION = false ;
+
     for(j_item=0; j_item < HEADER_DICT->N_ITEM; j_item++ ) {
 
       snprintf(KEY, sizeof(KEY), "%s", HEADER_DICT->KEY_STRING[j_item]);
@@ -637,11 +645,24 @@ void SNTABLE_WRITE_HEADER_TEXT(int ITAB) {
 
       VAL = HEADER_DICT->VAL_STRING[j_item] ;
       if ( VAL == NULL ) { VAL = (char*)"" ; }
-      if (strlen(KEY) > 1 ) 
-	{ fprintf(FP,"# %-20s  %s \n", KEY, VAL); }  // was %-20.20s: truncated long keys (lost the colon)
+
+      bool BLANK_VAL = ( strlen(VAL) == 0 ) ;
+      bool BLANK_KEY = ( strlen(KEY) <= 1 ) ;
+
+      if ( BLANK_KEY ) { fprintf(FP,"# \n"); continue; }
+
+      if ( BLANK_VAL ) {
+	if ( IN_SECTION ) { fprintf(FP,"#\n");  IN_SECTION = false; }   // end section
+	else              { fprintf(FP,"#\n# %s\n", KEY); IN_SECTION = true; }  // start
+	continue ;
+      }
+
+      if ( IN_SECTION )
+	{ fprintf(FP,"#   %-*s %s \n", WIDTH_KEY_SECTION, KEY, VAL); }
       else
-	{ fprintf(FP,"# \n"); }
+	{ fprintf(FP,"# %-20s  %s \n", KEY, VAL); }  // was %-20.20s: truncated long keys (lost the colon)
     }
+    if ( IN_SECTION ) { fprintf(FP,"#\n"); }
     fprintf(FP,"\n"); fflush(FP);
   } // end REFAC
 
@@ -740,10 +761,122 @@ void CLOSE_TEXTFILE(void) {
 
   for(itab=0; itab < SNTABLE_CREATE_INFO.NTABLE; itab++ ) {
       FP   = TABLEINFO_TEXT.FP[itab] ;
-      if ( FP != NULL ) {  fclose(FP); }
+      if ( FP != NULL ) {  
+	fclose(FP);  TABLEINFO_TEXT.FP[itab] = NULL ;
+	// Dec 2026: header values updated after the header was written
+	update_header_text(SNTABLE_CREATE_INFO.IDTABLE[itab]);
+      }
   }
 
 } // end of CLOSE_TEXTFILE
+
+
+void update_header_text(int IDTABLE) {
+
+  // Created Dec 2026
+  // Rewrite header lines of a closed TEXT table for keys whose value was changed
+  // with UPDATE_TABLEFILE_HEADER (the header is written at the first FILL,
+  // before such values are known). The table is copied to a temporary file
+  // and then moved onto the original; only header lines before VARNAMES change.
+  // Section items keep their indentation.
+  //
+  // Input: IDTABLE = table ID. File name and updated values are taken from
+  //        TABLEINFO_TEXT and SNTABLE_CREATE_INFO.HEADER_DICT.
+  // Call only after the TEXT file is closed (see CLOSE_TEXTFILE).
+
+  int  ITAB, j, n, nbytes, NMATCH=0 ;
+  size_t nbuf = 0 ;
+  char *line = NULL, *FILENAME, TMPFILE[MXCHAR_FILENAME+20], KEYC[MXCHAR_VARNAME+4] ;
+  char fnam[] = "update_header_text" ;
+  FILE *finp, *fout ;
+  TABLE_HEADER_DICT_DEF *HEADER_DICT ;
+  int  MATCHED[MXKEY_TABLE_HEADER] ;
+  char buf[65536];
+
+  // ------------- BEGIN --------------
+  ITAB        = get_ITABLE_SPARSE(IDTABLE, fnam, 1 );
+  HEADER_DICT = &SNTABLE_CREATE_INFO.HEADER_DICT[ITAB];
+  if ( HEADER_DICT->N_UPDATED == 0 ) { return; }
+  if ( TABLEINFO_TEXT.OPT_FORMAT[ITAB] != OPT_FORMAT_KEY ) { return; }  // no header
+
+  FILENAME = TABLEINFO_TEXT.FILENAME[ITAB] ;
+  n        = strlen(FILENAME);
+  if ( n > 3 && strcmp(&FILENAME[n-3],".gz") == 0 ) {
+    printf(" WARNING: cannot update header of gzipped file %s\n", FILENAME);
+    return ;
+  }
+
+  finp = fopen(FILENAME,"rt");
+  if ( finp == NULL ) {
+    sprintf(MSGERR1, "Could not open %.150s", FILENAME);
+    sprintf(MSGERR2, "to update header values.");
+    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2);
+  }
+  snprintf(TMPFILE, sizeof(TMPFILE), "%s.TMP_UPDATE_HEADER", FILENAME);
+  fout = fopen(TMPFILE,"wt");
+  if ( fout == NULL ) {
+    sprintf(MSGERR1, "Could not open temp file %.150s", TMPFILE);
+    sprintf(MSGERR2, "to update header values.");
+    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2);
+  }
+
+  for(j=0; j < MXKEY_TABLE_HEADER; j++ ) { MATCHED[j] = 0; }
+
+  // header: all lines up to (not including) VARNAMES
+  while ( getline(&line, &nbuf, finp) > 0 ) {
+    if ( strncmp(line,"VARNAMES:",9) == 0 ) { 
+      fputs(line, fout);  break ; 
+    }
+
+    // find '# KEY:' lines and replace the value if the key was updated
+    bool DONE = false ;
+    if ( line[0] == '#' ) {
+      char *p = line + 1 ;
+      int   nsp = 0 ;
+      while ( *p == ' ' ) { p++; nsp++; }
+      char *colon = strchr(p,':');
+      if ( colon != NULL && colon > p && (colon-p) < (int)sizeof(KEYC) ) {
+	int lenkey = colon - p ;
+	for(j=0; j < HEADER_DICT->N_ITEM; j++ ) {
+	  if ( !HEADER_DICT->UPDATED[j] || MATCHED[j] ) { continue; }
+	  char *kd  = HEADER_DICT->KEY_STRING[j] ;
+	  int   lkd = strlen(kd);
+	  if ( lkd > 0 && kd[lkd-1] == ':' ) { lkd--; }
+	  if ( lkd != lenkey || strncmp(kd,p,lenkey) != 0 ) { continue; }
+	  snprintf(KEYC,sizeof(KEYC),"%.*s:", lenkey, p);
+	  if ( nsp > 1 ) { fprintf(fout,"#%*s%-*s %s \n", nsp, "", WIDTH_KEY_SECTION, KEYC, HEADER_DICT->VAL_STRING[j]); }  // section item
+	  else           { fprintf(fout,"# %-20s  %s \n", KEYC, HEADER_DICT->VAL_STRING[j]); }
+	  MATCHED[j] = 1;  NMATCH++ ;  DONE = true;
+	  break ;
+	}
+      }
+    }
+    if ( !DONE ) { fputs(line, fout); }
+  }
+
+  // copy the rest of the file (table rows) unchanged
+  while ( (nbytes = fread(buf,1,sizeof(buf),finp)) > 0 ) { fwrite(buf,1,nbytes,fout); }
+
+  free(line);  fclose(finp);  fclose(fout);
+
+  if ( NMATCH != HEADER_DICT->N_UPDATED ) {
+    sprintf(MSGERR1, "Updated %d header values, but found %d in %.100s",
+	    HEADER_DICT->N_UPDATED, NMATCH, FILENAME);
+    sprintf(MSGERR2, "Original file is unchanged; see %.150s", TMPFILE);
+    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2);
+  }
+
+  if ( rename(TMPFILE, FILENAME) != 0 ) {
+    sprintf(MSGERR1, "Could not rename %.150s", TMPFILE);
+    sprintf(MSGERR2, "to %.150s", FILENAME);
+    errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2);
+  }
+
+  HEADER_DICT->N_UPDATED = 0 ;  // all done
+  return ;
+
+} // end update_header_text
+
 
 
 

@@ -43,6 +43,7 @@ extern"C" {
   void npz_table_endrow (int h);     // call once per row; triggers flush every NFLUSH rows
   void npz_table_close  (int h);
   void npz_table_set_header(int h, const char *json); // JSON string -> zip archive comment
+  void update_header_npz(int IDTABLE);   // Dec 2026
 
   void  errmsg ( int isev, int iprompt, char *fnam, char *msg1, char *msg2 );
   void  print_banner ( const char *banner ) ;
@@ -881,6 +882,23 @@ void CLOSE_NPZFILE(void) {
   return;
 
 } // end CLOSE_NPZFILE
+
+void update_header_npz(int IDTABLE) {
+
+  // Created Dec 2026
+  // Refresh the header (zip comment) of an open NPZ table from its current
+  // header dictionary; call after UPDATE_TABLEFILE_HEADER.
+  // CLOSE_NPZFILE also stores the dictionary, so this is a safe early update.
+  // Does nothing if IDTABLE is not an open NPZ table.
+
+  for(int ITAB=0; ITAB < TABLEINFO_NPZ.NTABLE; ITAB++ ) {
+    if ( TABLEINFO_NPZ.IDTABLE[ITAB] != IDTABLE ) { continue; }
+    std::string json = get_npz_header_json(IDTABLE);
+    npz_table_set_header(TABLEINFO_NPZ.HANDLE[ITAB], json.c_str());
+    return ;
+  }
+} // end update_header_npz
+
 // ==============================================
 int get_npz_filetype(char *npz_file) {
 

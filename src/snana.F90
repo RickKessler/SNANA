@@ -9797,6 +9797,11 @@
 #endif
 
 
+    ! Dec 2026: load outlier fractions into table header before closing tables
+    IF ( OPT_TABLE(ITABLE_OUTLIER) > 0 .AND. N_SNLC_PROC > 0 ) THEN
+       CALL OUTLIER_TABLE_HEADER(IDTABLE_OUTLIER, 1)
+    ENDIF
+
     IF ( USE_TABLEFILE_ROOT ) THEN
        LENF = index(ROOTFILE_OUT,' ') - 1
        CALL TABLEFILE_CLOSE(ROOTFILE_OUT(1:LENF)//char(0), LENF)
@@ -22393,6 +22398,36 @@
     RETURN
   END SUBROUTINE APPEND_TBFILE_HEAD_FORTRAN
 
+  SUBROUTINE UPDATE_TBFILE_HEAD_FORTRAN(IDTABLE, KEY_STRING, VAL_STRING, CALLFUN)
+
+    ! Created Dec 2026
+    ! Wrapper to call C function UPDATE_TABLEFILE_HEADER: change value of a
+    ! key that was already stored by APPEND_TBFILE_HEAD_FORTRAN.
+    ! Call before TABLEFILE_CLOSE.
+
+    IMPLICIT NONE
+
+    INTEGER IDTABLE
+    CHARACTER KEY_STRING*(*), VAL_STRING*(*), CALLFUN*(*)
+
+    INTEGER   LENKEY, LENVAL, LENFUN
+    CHARACTER KEY_forC*40, VAL_forC*200, FUN_forC*60
+    EXTERNAL UPDATE_TABLEFILE_HEADER
+    ! ---------- BEGIN ---------
+    LENKEY = INDEX(KEY_STRING//' ',' ') - 1
+    LENVAL = LEN_TRIM(VAL_STRING)
+    LENFUN = INDEX(CALLFUN//' ',' ') - 1
+
+    KEY_forC = KEY_STRING(1:LENKEY) // char(0)
+    VAL_forC = VAL_STRING(1:LENVAL) // char(0)
+    FUN_forC = CALLFUN(1:LENFUN)    // char(0)
+
+    CALL UPDATE_TABLEFILE_HEADER(IDTABLE, KEY_forC, VAL_forC, FUN_forC, &
+         LENKEY, LENVAL, LENFUN)
+
+    RETURN
+  END SUBROUTINE UPDATE_TBFILE_HEAD_FORTRAN
+
 #if defined(SNANA)
 ! ===========================================
   SUBROUTINE TABLE_LCPLOT(IDTABLE,IFLAG)
@@ -22651,6 +22686,8 @@
        CALL INIT_TABLE_OUTLIERVAR(IDTABLE, 'OUTLIER')
 
        CALL COUNT_OUTLIERS(0,0)
+
+       CALL OUTLIER_TABLE_HEADER(IDTABLE, 0)  ! Dec 2026: placeholder header
 
        RETURN
     ENDIF
@@ -23146,12 +23183,11 @@
 ! ==================================
   SUBROUTINE PRINT_OUTLIER_SUMMARY()
 
-! Created Mar 17 2021
-! print OUTLIER fraction per band to stdout.
-! If TEXTFILE_PREFIX is set, prepend top of file with summary
-! using clumsy method of writing a separate header file and
-! then using system cat command.
-
+    ! Created Mar 17 2021
+    ! print OUTLIER fraction per band to stdout.
+    ! Dec 2026: summary is no longer prepended to the TEXT file;
+    !   see OUTLIER_TABLE_HEADER, which loads it into the header dictionary
+    !   of both TEXT and NPZ tables.
 
     USE SNDATCOM
     USE SNANAFIT
@@ -23162,33 +23198,12 @@
     IMPLICIT NONE
 
     INTEGER IFILT, IFILTOBS, N0, N1, LEN_WHAT
-    INTEGER LEN1, LEN2, LEN3, LEN_HEAD
     REAL FRAC
-    CHARACTER cfilt*2, TEXT_WHAT*40, CMD_CAT*200, CMD_MOVE*200
-    CHARACTER TEXTFILE*200, TMP_HEADER_FILE*200, LINE*60, LINE2*60
-    LOGICAL   PREPEND_TEXTFILE
+    CHARACTER cfilt*2, TEXT_WHAT*40, LINE*60, LINE2*60
 
-! ---------- BEGIN -----------
+    ! ---------- BEGIN -----------
 
     call count_outliers(3,0)
-
-! Dec 2026: summary can be prepended only to a TEXT file (not NPZ),
-!   so require a defined table prefix AND TEXT tables in use.
-    CALL SET_TBFILE_PREFIX()
-    PREPEND_TEXTFILE = ( TBFILE_PREFIX .NE. ' ' .AND. USE_TABLEFILE_TEXT )
-    IF ( PREPEND_TEXTFILE ) THEN
-! construct name of TEXT file to prepend outlier summary.
-! Beware that TEXTFILE is fragile.
-       LEN1 = INDEX(TEXTFILE_PREFIX,   ' ' ) - 1
-       LEN2 = INDEX(OUTLIER_TABLE_NAME,' ' ) - 1
-       TEXTFILE = TEXTFILE_PREFIX(1:LEN1) // '.' //  & 
-             OUTLIER_TABLE_NAME(1:LEN2) // '.TEXT'
-       LEN3 = INDEX(TEXTFILE,' ') - 1
-       TMP_HEADER_FILE =  & 
-             'TMP_HEAD_' // TEXTFILE_PREFIX(1:LEN1) // '.TEXT'
-       LEN_HEAD = INDEX(TMP_HEADER_FILE,' ') - 1
-       OPEN(UNIT=LUNTMP, FILE=TMP_HEADER_FILE, STATUS='UNKNOWN')
-    ENDIF
 
 ! - - - - - - -
 
@@ -23201,20 +23216,13 @@
 
     LINE = '    FLUX-OUTLIER SUMMARY per BAND for '
     write(LINE2,10) TEXT_WHAT(1:LEN_WHAT), NSIGCUT_OUTLIER
- 10   format(T5, A, ' > ', F5.2, ' : ' )
+10  format(T5, A, ' > ', F5.2, ' : ' )
 
     print*, ' '
     print*, LINE
     print*, LINE2
     call flush(6)
 
-    if (PREPEND_TEXTFILE) then
-       WRITE(LUNTMP,70) '=========================================='
-       WRITE(LUNTMP,70) LINE
-       WRITE(LUNTMP,70) LINE2
-    endif
-
- 70   format('# ', A)
 ! - - - - - -
 
     DO ifilt  = 1, NFILTDEF_SURVEY
@@ -23234,25 +23242,85 @@
             '(', I6, '/', I6, ')'  )
 
        print*, LINE
-       if (PREPEND_TEXTFILE) WRITE(LUNTMP,70) LINE
 
     ENDDO
-
-    if(PREPEND_TEXTFILE) then
-       WRITE(LUNTMP,70) ' '
-       CLOSE(UNIT = LUNTMP)
-! finally, use cat to glue header comments and table.
-       CMD_CAT = 'cat ' // TEXTFILE(1:LEN3) //  & 
-               ' >> ' // TMP_HEADER_FILE
-       CMD_MOVE = 'mv ' // TMP_HEADER_FILE(1:LEN_HEAD) //  ' ' //  & 
-                 TEXTFILE(1:LEN3)
-       CALL SYSTEM(CMD_CAT // ' ; ' // CMD_MOVE)
-    endif
 
     CALL FLUSH(6)
 
     RETURN
   END SUBROUTINE PRINT_OUTLIER_SUMMARY
+
+! ===========================================
+  SUBROUTINE OUTLIER_TABLE_HEADER(IDTABLE, OPT)
+
+    ! Created Dec 2026
+    ! Put OUTLIER definition and fraction per band into the table header
+    ! dictionary (both TEXT and NPZ tables).
+    !   OPT=0 : table creation. Define keys; fractions are placeholders
+    !           since they are known only after all events are processed.
+    !   OPT=1 : end of job, before TABLEFILE_CLOSE. Fill the fractions.
+    ! Header looks like
+    !   OUTLIER_DEFINITION:  |F_data-F_true(SIM)|/Sigma_F >  3.00
+    !   OUTLIER_FRAC_BY_BAND:
+    !     g:  0.00621   (     1/   161)
+
+    USE SNDATCOM
+    USE SNANAFIT
+    USE SNLCINP_NML
+    USE FILTCOM
+    USE OUTLIERCOM
+
+    IMPLICIT NONE
+
+    INTEGER IDTABLE  ! (I) table ID
+    INTEGER OPT      ! (I) 0=define keys, 1=load fractions
+
+    INTEGER IFILT, IFILTOBS, N0, N1, LEN_WHAT
+    REAL    FRAC
+    CHARACTER TEXT_WHAT*40, VAL*80, CFILT*1, FNAM*20
+    EXTERNAL  APPEND_TBFILE_HEAD_FORTRAN, UPDATE_TBFILE_HEAD_FORTRAN
+
+! ------------ BEGIN ----------
+    FNAM = 'OUTLIER_TABLE_HEADER'
+
+    IF ( OPT == 0 ) THEN
+       IF ( ISJOB_SNANA ) THEN
+          TEXT_WHAT  = '|F_data-F_true(SIM)|/Sigma_F'
+       ELSE
+          TEXT_WHAT  = '|F_data-F_fit|/Sigma_F'
+       ENDIF
+       LEN_WHAT = INDEX(TEXT_WHAT,' ') - 1
+       WRITE(VAL,10) TEXT_WHAT(1:LEN_WHAT), NSIGCUT_OUTLIER
+10     FORMAT(A, ' > ', F5.2)
+       CALL APPEND_TBFILE_HEAD_FORTRAN(IDTABLE,'OUTLIER_DEFINITION',TRIM(VAL),FNAM)
+
+       ! blank value starts a section; next blank value ends it
+       CALL APPEND_TBFILE_HEAD_FORTRAN(IDTABLE,'OUTLIER_FRAC_BY_BAND','',FNAM)
+    ENDIF
+
+    DO ifilt  = 1, NFILTDEF_SURVEY
+       ifiltobs  = IFILTDEF_MAP_SURVEY(ifilt)
+       cfilt     = filtdef_string(ifiltobs:ifiltobs)
+
+       IF ( OPT == 0 ) THEN
+          CALL APPEND_TBFILE_HEAD_FORTRAN(IDTABLE, cfilt, 'TBD', FNAM)
+       ELSE
+          N0 = NEP_OUTLIER_CHECK(ifiltobs)
+          N1 = NEP_OUTLIER_FOUND(ifiltobs)
+          FRAC = 0.0
+          IF ( N0 > 0 ) FRAC = FLOAT(N1) / FLOAT(N0)
+          WRITE(VAL,20) FRAC, N1, N0
+20        FORMAT(F8.5, 3x, '(', I6, '/', I6, ')' )
+          CALL UPDATE_TBFILE_HEAD_FORTRAN(IDTABLE, cfilt, VAL, FNAM)
+       ENDIF
+    ENDDO
+
+    IF ( OPT == 0 ) THEN
+       CALL APPEND_TBFILE_HEAD_FORTRAN(IDTABLE,'END_OUTLIER_FRAC_BY_BAND','',FNAM)
+    ENDIF
+
+    RETURN
+  END SUBROUTINE OUTLIER_TABLE_HEADER
 
 ! ===========================================
   SUBROUTINE TABLE_SNANA(IDTABLE,IFLAG)

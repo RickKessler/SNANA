@@ -306,7 +306,7 @@ def get_table_format(table_file):
         return 'ROOT'
     elif isfile_npz(table_file):
         return 'NPZ'
-    else
+    else:
         return 'TEXT'
 
     return None

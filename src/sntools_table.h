@@ -53,7 +53,7 @@
 
 #define MXVAR_TABLE      800  // max number of variables in 1 table
 #define MXLINE_TABLECOMMENT  50   // max number of user-passed comments
-#define MXKEY_TABLE_HEADER   20   // 10.29.2026
+#define MXKEY_TABLE_HEADER   40   // 10.29.2026; 20->40 Dec 2026 for OUTLIER sections
 
 #define OPENFLAG_NULL   0
 #define OPENFLAG_NEW    1
@@ -119,6 +119,8 @@ typedef struct {
   int N_ITEM;
   char *KEY_STRING[MXKEY_TABLE_HEADER]; // malloc as needed
   char *VAL_STRING[MXKEY_TABLE_HEADER]; // idem
+  int   UPDATED[MXKEY_TABLE_HEADER];    // 1 if VAL changed by UPDATE_TABLEFILE_HEADER
+  int   N_UPDATED;                      // number of updated values
   // xxx ???  int   PREPEND_READ ; 
 } TABLE_HEADER_DICT_DEF ;
 
@@ -381,6 +383,10 @@ extern"C" {
 
   void APPEND_TABLEFILE_HEADER(int IDTABLE, const char *KEY_STRING, char *VAL_STRING, char *callFun);
   void append_tablefile_header__(int *IDTABLE, char *KEY_STRING, char *VAL_STRING, char *callFun);
+
+  // Dec 2026: change value of existing header key, any time before TABLEFILE_CLOSE.
+  void UPDATE_TABLEFILE_HEADER(int IDTABLE, const char *KEY_STRING, char *VAL_STRING, char *callFun);
+  void update_tablefile_header__(int *IDTABLE, char *KEY_STRING, char *VAL_STRING, char *callFun);
 
   void APPEND_READ_TABLECOMMENTS(void); 
   

@@ -105,7 +105,7 @@ void TABLEFILE_INIT(void) {
   NOPEN_TABLEFILE =  NFILE_AUTOSTORE =  NREAD_AUTOSTORE = 0 ;
 
   SNTABLE_CREATE_INFO.NTABLE = 0 ;
-  for(t=0; t < MXTABLE; t++ ) { SNTABLE_CREATE_INFO.HEADER_DICT[t].N_ITEM = 0 ; }
+  for(t=0; t < MXTABLE; t++ ) { SNTABLE_CREATE_INFO.HEADER_DICT[t].N_ITEM = 0 ; SNTABLE_CREATE_INFO.HEADER_DICT[t].N_UPDATED = 0 ; }
   // -------------------------------
 
   // ------ misc inits -------
@@ -573,12 +573,72 @@ void APPEND_TABLEFILE_HEADER(int IDTABLE, const char *KEY_STRING, char *VAL_STRI
   sprintf(HEADER_DICT->KEY_STRING[i_dict], "%s", KEY_STRING);
   sprintf(HEADER_DICT->VAL_STRING[i_dict], "%s", VAL_STRING);
 
+  HEADER_DICT->UPDATED[i_dict] = 0 ;
   HEADER_DICT->N_ITEM++ ;
   return;
 } // end APPEND_TABLEFILE_HEADER
 
 void append_tablefile_header__(int *IDTABLE, char *KEY_STRING, char *VAL_STRING, char *callFun) 
 { APPEND_TABLEFILE_HEADER(*IDTABLE, KEY_STRING,VAL_STRING, callFun); }
+
+
+void UPDATE_TABLEFILE_HEADER(int IDTABLE, const char *KEY_STRING, char *VAL_STRING, char *callFun) {
+
+  // Created Dec 2026
+  // Replace the value of a key already stored with APPEND_TABLEFILE_HEADER.
+  // Intended for values that are known only at the end (e.g., outlier fractions):
+  //   * write a placeholder value when the table is created
+  //   * call this function before TABLEFILE_CLOSE
+  // NPZ: header dictionary is read when the table is closed, so no extra work.
+  // TEXT: header was already written, so CLOSE_TEXTFILE rewrites the
+  //       header lines of the updated keys.
+  // Trailing colon on KEY_STRING is ignored.
+
+  TABLE_HEADER_DICT_DEF *HEADER_DICT ;
+  int  ITAB, i_dict, MEMC_VAL ;
+  char KEY[100], *key_dict ;
+  char fnam[100];
+  char fnam0[] = "UPDATE_TABLEFILE_HEADER" ;
+  concat_callfun_plus_fnam(callFun, fnam0, fnam);
+  // --------- BEGIN -------- 
+
+  if ( KEY_STRING == NULL || VAL_STRING == NULL ) { return; }
+
+  snprintf(KEY, sizeof(KEY), "%s", KEY_STRING);
+  if ( strlen(KEY) > 0 && KEY[strlen(KEY)-1] == ':' ) { KEY[strlen(KEY)-1] = 0; }
+
+  ITAB        = get_ITABLE_SPARSE(IDTABLE, fnam, 1 );
+  HEADER_DICT = &SNTABLE_CREATE_INFO.HEADER_DICT[ITAB];
+
+  for(i_dict = 0; i_dict < HEADER_DICT->N_ITEM; i_dict++ ) {
+    key_dict = HEADER_DICT->KEY_STRING[i_dict] ;
+    int  len = strlen(key_dict);
+    if ( len > 0 && key_dict[len-1] == ':' ) { len-- ; }   // ignore colon
+    if ( (int)strlen(KEY) != len || strncmp(KEY,key_dict,len) != 0 ) { continue; }
+
+    MEMC_VAL = (strlen(VAL_STRING) + 1 ) * sizeof(char);
+    free(HEADER_DICT->VAL_STRING[i_dict]);
+    HEADER_DICT->VAL_STRING[i_dict] = (char*) malloc(MEMC_VAL);
+    sprintf(HEADER_DICT->VAL_STRING[i_dict], "%s", VAL_STRING);
+
+    if ( HEADER_DICT->UPDATED[i_dict] == 0 ) { HEADER_DICT->N_UPDATED++ ; }
+    HEADER_DICT->UPDATED[i_dict] = 1 ;
+
+#ifdef USE_NPZ
+    update_header_npz(IDTABLE);   // no-op unless this is an open NPZ table
+#endif
+    // TEXT: header rewritten by update_header_text() in CLOSE_TEXTFILE
+    return ;
+  }
+
+  sprintf(MSGERR1, "Could not find header KEY='%s' to update", KEY);
+  sprintf(MSGERR2, "for IDTABLE=%d (add it with APPEND_TABLEFILE_HEADER first)", IDTABLE);
+  errmsg(SEV_FATAL, 0, fnam, MSGERR1, MSGERR2);
+
+} // end UPDATE_TABLEFILE_HEADER
+
+void update_tablefile_header__(int *IDTABLE, char *KEY_STRING, char *VAL_STRING, char *callFun) 
+{ UPDATE_TABLEFILE_HEADER(*IDTABLE, KEY_STRING,VAL_STRING, callFun); }
 
 
 void APPEND_READ_TABLECOMMENTS(void) {

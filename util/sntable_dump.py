@@ -39,15 +39,23 @@
 #   replace temp file "sntable_dump.fitres" with more unique name that
 #   includes base name of input table file. See method get_outfile_name().
 #
+# Dec 18 2026
+#   Fix to work for text or npz
+#
 # ===================
 
 import os, sys, argparse, yaml, datetime 
 from   argparse import Namespace
 import time
 
+PATH_SNANA_UTIL = os.path.expandvars("$SNANA_DIR/util")
+sys.path.append(PATH_SNANA_UTIL)
+import sntools_table as tb
+
 VARNAME_CCID = "CCID"
 FORMAT_ROOT  = "ROOT"
-FORMAT_HBOOK = "HBOOK"
+FORMAT_NPZ   = "NPZ"
+FORMAT_TEXT  = "TEXT"
 
 # define maps to correct user mistakes on table names because
 # HBOOK takes table number while root takes tree name.
@@ -170,12 +178,12 @@ def get_file_format(input_table_file):
 
     Format = None
     
-    for suffix in [ 'ROOT', 'root' ]:
-        if suffix in input_table_file: Format = FORMAT_ROOT
-
-    if Format is None :
-        sys.exit(f"\n ERROR: unknown format for " \
-                 f"input_table_file = {input_table_file}\n")
+    if tb.isfile_root(input_table_file):
+        return FORMAT_ROOT
+    elif tb.isfile_npz(input_table_file):
+        return FORMAT_NPZ
+    else:
+        return FORMAT_TEXT
 
     return Format
     # end get_file_format
@@ -183,7 +191,6 @@ def get_file_format(input_table_file):
 def check_table_name(table_name_orig,Format):
 
     table_name_new  = table_name_orig
-
 
     if Format == FORMAT_ROOT:
         if table_name_orig in TABLE_NAME_MAP_ROOT:
@@ -319,20 +326,20 @@ def program_exists(program_name, t_wait_max, abort_not_exists):
 
 
     
-def append_fitres(input_args,config):
+def append_fitres(input_args, config):
 
     # combine args.append file with config.outfile
     # Oct 30 2026: remove combine_arg=R
 
-    input_table_file = input_args.input_table_file
-    append_file      = input_args.append_file
+    input_table_file = input_args.input_table_file  # table with extra vars (e.g., root file)
+    append_file      = input_args.append_file       # table file to append (text or npz)
 
     varlist          = ' '.join(input_args.varlist).replace(',',' ')
 
     outfile_dump     = config.outfile
     table_name       = config.table_name
-    Format           = config.Format
-
+    format_inp       = config.format_input_table
+    # .xyz
     tmp = append_file.split('.')
     outfile_prefix = f"sntable_append_{tmp[0]}"
     outfile        = f"{outfile_prefix}.text"
@@ -409,14 +416,14 @@ if __name__ == "__main__":
     config.varlist = insert_ccid_varlist(input_args)
 
     # check file format: root ...
-    config.Format = get_file_format(input_args.input_table_file)
+    config.format_input_table = get_file_format(input_args.input_table_file)
 
     if input_args.VERBOSE :
-        print(f"  File format is {config.Format}")
+        print(f"  Input file format is {config.format_input_table}")
         print_elapse_time(t0)
 
     # make sure table name is appropriate for file format
-    config.table_name = check_table_name(input_args.table_name,config.Format)
+    config.table_name = check_table_name(input_args.table_name, config.format_input_table)
 
     config.outfile = get_outfile_name(input_args,config)
 

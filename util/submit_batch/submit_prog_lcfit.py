@@ -228,8 +228,8 @@ KEY_APPEND_TABLE_TEXTFILE = "APPEND_TABLE_TEXTFILE"
 PREFIX_TEMP_SNANA = "TEMP_SNANA"
 
 # define script to dump number of events in table (for hbook & root)
-SCRIPT_SNTABLE_DUMP    = f"sntable_dump.py"  
-Cprogram_SNTABLE_DUMP  = f"sntable_dump.exe"  
+SCRIPT_SNTABLE_DUMP    = f"sntable_dump.py"   # use this script ...
+Cprogram_SNTABLE_DUMP  = f"sntable_dump.exe"  # which calls this underlying program
 
 # define program to merge text-fitres files
 PROGRAM_COMBINE_FITRES = f"combine_fitres.exe"
@@ -1813,8 +1813,9 @@ class LightCurveFit(Program):
                 self.merge_table_TEXT(table_name, version_fitopt_dict) # separate TEXT file per table
 
             if use_table_format[ITABFMT_NPZ] :
-                self.merge_table_NPZ(table_name, version_fitopt_dict) # separate TEXT file per table 
+                self.merge_table_NPZ(table_name, version_fitopt_dict) # separate NPZ file per table 
 
+            
         # - - - - -
         # move MERGE files, and remove 'MERGE_' prefix
         self.move_merge_table_files(version_fitopt_dict)
@@ -1950,6 +1951,8 @@ class LightCurveFit(Program):
         out_table_file = f"{prefix}_{version_fitopt}.{table_name}.{fmt_suffix}"
         OUT_TABLE_FILE = f"{script_dir}/{out_table_file}"
 
+        self.config_prep['merge_table_file_list'][ifmt] = out_table_file
+
         logging.info(f"   merge {n_split} {table_name}.{fmt_suffix} " \
                      f"table files -> {out_table_file}")
 
@@ -2005,6 +2008,12 @@ class LightCurveFit(Program):
 
         # - - - - - 
         util.check_file_exists(OUT_TABLE_FILE,["Problem with table-merge"])
+
+        # check options to append FITRES file
+        # 1. APPEND_TABLE_VARLIST  -> append extra vars from ROOT file
+        # 2. APPEND_TABLE_TEXTFILE -> append extra vars from external file.
+        self.append_table_varlist (version_fitopt_dict, table_name, FORMAT_NPZ )
+        self.append_table_textfile(version_fitopt_dict, table_name, FORMAT_NPZ)
 
         # for SNANA & FITRES tables, check that nevt_expect rows are there
         if table_name == SUFFIX_FITRES or table_name == SUFFIX_SNANA :
@@ -2104,10 +2113,10 @@ class LightCurveFit(Program):
             self.config_prep['merge_table_file_list'][ifmt] = out_table_file
 
             # check options to append FITRES file
-            # 1. APPEND_TABLE_VARLIST  -> extract vars from ROOT file
-            # 2. APPEND_TABLE_TEXTFILE -> append vars from external file.
-            self.append_table_varlist(version_fitopt_dict, table_name)   # optional
-            self.append_table_textfile(version_fitopt_dict, table_name)  # optional
+            # 1. APPEND_TABLE_VARLIST  -> append extra vars from ROOT file
+            # 2. APPEND_TABLE_TEXTFILE -> append extra vars from external file.
+            self.append_table_varlist (version_fitopt_dict, table_name, FORMAT_TEXT )
+            self.append_table_textfile(version_fitopt_dict, table_name, FORMAT_TEXT )
         
         return
         # end merge_table_TEXT
@@ -2224,13 +2233,17 @@ class LightCurveFit(Program):
         # end match_varnames_list
 
 
-    def append_table_varlist(self, version_fitopt_dict, table_name) :
+    def append_table_varlist(self, version_fitopt_dict, table_name, table_format) :
 
         # Check option to extract variables from ROOT file,
         # and append TEXT-FITRES file.
         # See CONFIG key APPEND_TABLE_VARLIST
         #
+        # table_name = 'SNANA' or 'FITRES' or 'LCFIT'
+        # table_format = 'TEXT' or 'NPZ'
+        #
         # Jun 27 2026: pass table_name to work for SNANA or FITRES table
+        # Dec 18 206: pass table_format to work for either text or npz
 
         CONFIG                = self.config_yaml['CONFIG']
         snana_dir             = self.config_yaml['args'].snana_dir
@@ -2241,6 +2254,7 @@ class LightCurveFit(Program):
         version_fitopt        = version_fitopt_dict['version_fitopt']
         nevt_expect           = version_fitopt_dict[f'nevt_expect_{table_name}']
         
+
         # use CONFIG from input file (rather than SUBMIT.INFO) in case
         # user updates the APPEND_TABLE_VARLIST after jobs ran.
 
@@ -2252,7 +2266,7 @@ class LightCurveFit(Program):
 
         msgerr = []
 
-        text_table_file = merge_table_file_list[ITABFMT_TEXT]  # file to append
+
         if use_table_format[ITABFMT_ROOT] :
             full_table_file = merge_table_file_list[ITABFMT_ROOT]
         else :
@@ -2260,18 +2274,26 @@ class LightCurveFit(Program):
             msgerr.append("Must define ROOT to append TEXT table")
             self.log_assert(False,msgerr) 
 
+
         append_log_file = f"sntable_append_{PREFIX_MERGE}_{version_fitopt}.log"
         append_out_file = f"sntable_append_{PREFIX_MERGE}_{version_fitopt}.text"
 
+        itab            = TABLE_FORMAT_DICT[table_format]
+        temp_table_file = merge_table_file_list[itab]  # file to append
+        # .xyz
         tref = datetime.datetime.now()
-        logging.info(f"   Append TEXT table from {full_table_file} ")
+        logging.info(f"   Append {table_format} table from {full_table_file} ")
+
 
         cddir   = f"cd {script_dir}"
         script  = util.get_SNANA_program_path(snana_dir, SNANA_SUBDIR_UTIL, SCRIPT_SNTABLE_DUMP)
         cmd_append = f"{script} {full_table_file} {table_name} " \
                      f"--VERBOSE " \
                      f"-v '{varlist_append}' " \
-                     f"-a {text_table_file} > {append_log_file} 2>/dev/null"
+                     f"-a {temp_table_file} > {append_log_file} 2>/dev/null"
+
+        if table_format == FORMAT_TEXT:
+            sys.exit(f"\n xxx merge_table_file_list = {merge_table_file_list}\n xxx cmd_append = \n{cmd_append}")
 
         # abort if required C program exe is not found within 10 minutes        
         Cprogram_path  = util.get_SNANA_program_path(snana_dir, SNANA_SUBDIR_BIN, Cprogram_SNTABLE_DUMP)
@@ -2299,7 +2321,7 @@ class LightCurveFit(Program):
 
         tref = datetime.datetime.now()
         if os.path.isfile(f"{script_dir}/{append_out_file}") :
-            cmd_mv = f"mv {append_out_file} {text_table_file}"
+            cmd_mv = f"mv {append_out_file} {temp_table_file}"
             cmd_rm = f"rm sntable_*"
             cmd    = f"{cddir}; {cmd_mv} ; {cmd_rm}"
             os.system(cmd)
@@ -2312,14 +2334,14 @@ class LightCurveFit(Program):
             self.log_assert(False,msgerr) 
 
         # finally, make sure that the number of rows still matches nevt_expect
-        OUT_TABLE_FILE   = f"{script_dir}/{text_table_file}"
+        OUT_TABLE_FILE   = f"{script_dir}/{temp_table_file}"
         nevt_find, n_nan = util.nrow_table_TEXT(OUT_TABLE_FILE,"SN:")
 
         if n_nan > 0 :
             msgerr = [f"found {n_nan} nan in {OUT_TABLE_FILE}"]
             self.log_assert(False,msgerr) 
 
-        self.nevt_table_check(nevt_expect, nevt_find, text_table_file,
+        self.nevt_table_check(nevt_expect, nevt_find, temp_table_file,
                               cmd_append )
                   
         util.print_elapse_time(tref,"append cleanup & validate")
@@ -2365,7 +2387,7 @@ class LightCurveFit(Program):
 
         return varlist_append
 
-    def append_table_textfile(self,version_fitopt_dict, table_name) :
+    def append_table_textfile(self,version_fitopt_dict, table_name, table_format ) :
 
         # Check option to extract and append variables from 
         # external TEXT file. See CONFIG key APPEND_TABLE_TEXFILE
@@ -2381,6 +2403,8 @@ class LightCurveFit(Program):
         version_fitopt        = version_fitopt_dict['version_fitopt']
         nevt_expect           = version_fitopt_dict[f'nevt_expect_{table_name}']
         
+        if table_format == FORMAT_NPZ : return;  # xxx NEED TO FIX
+
         key  = KEY_APPEND_TABLE_TEXTFILE
         if key in submit_info_yaml :
             external_file_list = submit_info_yaml[key]

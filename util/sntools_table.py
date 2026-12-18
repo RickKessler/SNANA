@@ -297,6 +297,20 @@ def get_skiprows_doc(table_file):
     return 0   # no DOCUMENTATION_END found: don't skip anything
 
 # - - - - -
+def get_table_format(table_file):
+
+    # Created Dec 18 2026 by R.Kessler
+    # Return string indicating format of file.
+
+    if isfile_root(table_file):
+        return 'ROOT'
+    elif isfile_npz(table_file):
+        return 'NPZ'
+    else
+        return 'TEXT'
+
+    return None
+
 def isfile_npz(fname):
     return str(fname).lower().endswith('.npz')
 

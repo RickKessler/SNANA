@@ -1828,7 +1828,6 @@ class LightCurveFit(Program):
             if use_table_format[ITABFMT_NPZ] :
                 self.merge_table_NPZ(table_name, version_fitopt_dict) # separate NPZ file per table 
 
-            
         # - - - - -
         # move MERGE files, and remove 'MERGE_' prefix
         self.move_merge_table_files(version_fitopt_dict)
@@ -2265,9 +2264,8 @@ class LightCurveFit(Program):
         script_dir            = submit_info_yaml['SCRIPT_DIR']
         use_table_format      = submit_info_yaml['USE_TABLE_FORMAT']
         version_fitopt        = version_fitopt_dict['version_fitopt']
-        nevt_expect           = version_fitopt_dict[f'nevt_expect_{table_name}']
+        nevt_expect           = version_fitopt_dict.setdefault(f'nevt_expect_{table_name}',None)
         
-
         # use CONFIG from input file (rather than SUBMIT.INFO) in case
         # user updates the APPEND_TABLE_VARLIST after jobs ran.
 
@@ -2347,17 +2345,18 @@ class LightCurveFit(Program):
             self.log_assert(False,msgerr) 
 
         # finally, make sure that the number of rows still matches nevt_expect
-        OUT_TABLE_FILE   = f"{script_dir}/{temp_table_file}"
-        nevt_find, n_nan = util.nrow_table(OUT_TABLE_FILE,"SN:")
+        if nevt_expect:  # should be None for LCPLOT table
+            OUT_TABLE_FILE   = f"{script_dir}/{temp_table_file}"
+            nevt_find, n_nan = util.nrow_table(OUT_TABLE_FILE,"SN:")
 
-        if n_nan > 0 :
-            msgerr = [f"found {n_nan} nan in {OUT_TABLE_FILE}"]
-            self.log_assert(False,msgerr) 
+            if n_nan > 0 :
+                msgerr = [f"found {n_nan} nan in {OUT_TABLE_FILE}"]
+                self.log_assert(False,msgerr) 
 
-        self.nevt_table_check(nevt_expect, nevt_find, temp_table_file,
-                              cmd_append )
+                self.nevt_table_check(nevt_expect, nevt_find, temp_table_file,
+                                      cmd_append )
                   
-        util.print_elapse_time(tref,"append cleanup & validate")
+            util.print_elapse_time(tref,"append cleanup & validate")
 
         return
 

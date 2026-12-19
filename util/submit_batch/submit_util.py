@@ -7,7 +7,7 @@
 #             hope to avoid running .exe during make.
 #
 # Aug 28 2022: wsig_hi -> wsig_up to match minimized wfit output (bug fix)
-# Sep 26 2022: in nrow_table_TEXT(), check for nan
+# Sep 26 2022: in nrow_table(), check for nan
 # Mar 18 2023: add gzip_list_by_chunks
 # Nov    2024: add diagnostices  in read_merge_file if merge_log cannot be opened.
 # Sep 05 2025: add grep util
@@ -20,6 +20,10 @@ import os, sys, yaml, shutil, glob, math, ntpath, re
 import logging, subprocess, tarfile, pathlib
 #import coloredlogs
 from   submit_params import *
+
+PATH_SNANA_UTIL = os.path.expandvars("$SNANA_DIR/util")
+sys.path.append(PATH_SNANA_UTIL)
+import sntools_table as tb
 
 # =================================================
 
@@ -481,9 +485,9 @@ def print_debug_line(line):
 
 def print_loud_banner(line):
     logging.info(f'')
-    logging.info(f" # @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@")
+    logging.info(f" # @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@")
     logging.info(f"       {line} ")
-    logging.info(f" # @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@ ")
+    logging.info(f" # @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@ ")
     logging.info(f'')
     return
 
@@ -829,23 +833,44 @@ def get_file_lists_wildcard(search_dir, search_wildcard):
     # end get_file_lists_wildcard
 
 
-def nrow_table_TEXT(table_file, row_key):
-    # For input TEXT file, return number rows with 'row_key'
+def nrow_table(table_file, row_key="SN:"):
+    # For input table file in TEXT or NPZ format, return number of rows
     # and number of nan (NaN).
+    #   TEXT: rows are lines containing 'row_key' (e.g., "SN:")
+    #   NPZ : rows are the length of the columns; row_key is ignored.
     #
     # Sep 26 2022: also check for number of nan.
     # Nov 28 2022: add pad spaces to search ' nan ' instead of "nan"
     #              to avoid false nan for words like "snana"
+    # Dec 18 2026: generalize nrow_table_TEXT -> nrow_table to handle NPZ.
 
-    with open(table_file,"rt") as f:
-        lines  = f.read()
-        n_row  = lines.count(row_key)
-        n_nan  = lines.count(" nan ")  
-        n_nan += lines.count(" NaN ")
+    table_format = tb.get_table_format(table_file)
+
+    if table_format == 'NPZ' :
+        import numpy as np
+        n_row = 0
+        n_nan = 0
+        with np.load(table_file, allow_pickle=True) as z:
+            for key in z.files:
+                arr   = z[key]
+                n_row = max(n_row, len(arr))
+                if arr.dtype.kind == 'f' :
+                    n_nan += int(np.isnan(arr).sum())
+
+    elif table_format == 'TEXT' :
+        with open(table_file,"rt") as f:
+            lines  = f.read()
+            n_row  = lines.count(row_key)
+            n_nan  = lines.count(" nan ")
+            n_nan += lines.count(" NaN ")
+    else:
+        msgerr = f"nrow_table does not support {table_format} format " \
+                 f"for {table_file}"
+        raise ValueError(msgerr)
 
     return n_row, n_nan
 
-    # end nrow_table_TEXT   
+    # end nrow_table
 
 def extract_arg(key):
     # If key is of the form  KEY(ARG), function returns ARG.

@@ -35,7 +35,7 @@
 #
 # Output file names (same as the legacy script):
 #   dump  : sntable_dump_<base of input file>.<table>.TEXT    (or -o <outfile>)
-#   append: sntable_append_<base of append file>.text         (TEXT append file)
+#   append: sntable_append_<base of append file>.TEXT         (TEXT append file)
 #           sntable_append_<base of append file>.NPZ          (NPZ append file)
 #   where <base> = file name up to its first '.'
 #
@@ -409,13 +409,13 @@ def append_columns(input_args, config):
         app_ids = [ r[varnames.index(VARNAME_IDSURVEY)] for r in rows ] \
                   if VARNAME_IDSURVEY in varnames else None
         pos, keyname = match_rows(src, app_cid, app_ids, input_args, append_file)
-        outfile = f"{OUTFILE_PREFIX_APPEND}_{base}.text"
+        outfile = f"{OUTFILE_PREFIX_APPEND}_{base}.{FORMAT_TEXT}"
     else:
         df_app, header_app = tb.read_table_file(append_file)
         pos, keyname = match_rows(src, df_app[VARNAME_CID],
                                   df_app[VARNAME_IDSURVEY] if has_idsurvey_app else None,
                                   input_args, append_file)
-        outfile = f"{OUTFILE_PREFIX_APPEND}_{base}.NPZ"
+        outfile = f"{OUTFILE_PREFIX_APPEND}_{base}.{FORMAT_NPZ}"
 
     # new columns aligned with rows of the append file
     matched = pos >= 0

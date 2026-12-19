@@ -111,7 +111,16 @@ APPEND_TABLE_TEXT_SUFFIX = False   # False --> text table has XXX.FITRES.tz, not
 # With addition of NPZ table option, this flag should be set false
 FORCE_TEXTFILE_PREFIX    = False
 
-REFAC_MERGE_TEXT = True # gzip after each text table move instead of waiting until the end
+REFAC_MERGE_TEXT    = True   # gzip after each text table move instead of waiting until the end
+REFAC_SNTABLE_DUMP  = True
+
+# define dictionary of special/temp flags to print in banner
+ALERT_LIST_DICT = {
+    'REFAC_MERGE_TEXT'   : REFAC_MERGE_TEXT,
+    'REFAC_SNTABLE_DUMP' : REFAC_SNTABLE_DUMP
+}
+ALERT_STRING = '  '.join( [ f"{x}={y}" for x,y in ALERT_LIST_DICT.items() ] )
+
 
 LCFIT_SNANA  = 'SNANA'    # default uses SNANA's snlc_fit.exe
 LCFIT_BAYESN = 'BAYESN'   # begin integratoin, Oct 2023
@@ -228,8 +237,11 @@ KEY_APPEND_TABLE_TEXTFILE = "APPEND_TABLE_TEXTFILE"
 PREFIX_TEMP_SNANA = "TEMP_SNANA"
 
 # define script to dump number of events in table (for hbook & root)
-SCRIPT_SNTABLE_DUMP    = f"sntable_dump.py"   # use this script ...
-Cprogram_SNTABLE_DUMP  = f"sntable_dump.exe"  # which calls this underlying program
+if REFAC_SNTABLE_DUMP:
+    SCRIPT_SNTABLE_DUMP = f"sntable_dump_refac.py"
+else:
+    SCRIPT_SNTABLE_DUMP    = f"sntable_dump.py"   # use this script ...
+    Cprogram_SNTABLE_DUMP  = f"sntable_dump.exe"  # which calls this underlying program
 
 # define program to merge text-fitres files
 PROGRAM_COMBINE_FITRES = f"combine_fitres.exe"
@@ -347,7 +359,8 @@ class LightCurveFit(Program):
 
         NTABLE_FORMAT     = len(TABLE_FORMAT_LIST) 
         
-        util.print_loud_banner(f"ALERT: FORCE_TEXTFILE_PREFIX = {FORCE_TEXTFILE_PREFIX}")
+        if len(ALERT_LIST_DICT) > 0:
+            util.print_loud_banner(f"ALERT: {ALERT_STRING}")
 
         # load input key(s) TABLE_INPKEY_LIST for each format
         outfile_key_subclass_dict = {
@@ -2102,7 +2115,7 @@ class LightCurveFit(Program):
         if table_name == SUFFIX_FITRES or table_name == SUFFIX_SNANA :
             nevt_expect      = version_fitopt_dict[f'nevt_expect_{table_name}']
             OUT_TABLE_FILE   = f"{script_dir}/{out_table_file}"
-            nevt_find, n_nan = util.nrow_table_TEXT(OUT_TABLE_FILE,"SN:")
+            nevt_find, n_nan = util.nrow_table(OUT_TABLE_FILE,"SN:")
 
             if n_nan > 0:
                 msgerr = [f"found {n_nan} nan in {OUT_TABLE_FILE}"]
@@ -2276,7 +2289,7 @@ class LightCurveFit(Program):
 
 
         append_log_file = f"sntable_append_{PREFIX_MERGE}_{version_fitopt}.log"
-        append_out_file = f"sntable_append_{PREFIX_MERGE}_{version_fitopt}.text"
+        append_out_file = f"sntable_append_{PREFIX_MERGE}_{version_fitopt}.{table_format}"
 
         itab            = TABLE_FORMAT_DICT[table_format]
         temp_table_file = merge_table_file_list[itab]  # file to append
@@ -2292,12 +2305,12 @@ class LightCurveFit(Program):
                      f"-v '{varlist_append}' " \
                      f"-a {temp_table_file} > {append_log_file} 2>/dev/null"
 
-        #if table_format == FORMAT_TEXT:
-        #    sys.exit(f"\n xxx merge_table_file_list = {merge_table_file_list}\n xxx cmd_append = \n{cmd_append}")
-
-        # abort if required C program exe is not found within 10 minutes        
-        Cprogram_path  = util.get_SNANA_program_path(snana_dir, SNANA_SUBDIR_BIN, Cprogram_SNTABLE_DUMP)
-        found_Cprogram = util.program_exists(Cprogram_path, TMAX_EXE_WAIT_ABORT, True) 
+        # xxxxxxxxx mark delete 12.18.2026 xxxxxxxxxx
+        if not REFAC_SNTABLE_DUMP:
+            # abort if required C program exe is not found within 10 minutes 
+            Cprogram_path  = util.get_SNANA_program_path(snana_dir, SNANA_SUBDIR_BIN, Cprogram_SNTABLE_DUMP)
+            found_Cprogram = util.program_exists(Cprogram_path, TMAX_EXE_WAIT_ABORT, True) 
+        # xxxxxxxxxxx end mark xxxxxxxxxx
 
         istat = os.system(f"{cddir} ; {cmd_append} ")
         util.print_elapse_time(tref,SCRIPT_SNTABLE_DUMP)
@@ -2335,7 +2348,7 @@ class LightCurveFit(Program):
 
         # finally, make sure that the number of rows still matches nevt_expect
         OUT_TABLE_FILE   = f"{script_dir}/{temp_table_file}"
-        nevt_find, n_nan = util.nrow_table_TEXT(OUT_TABLE_FILE,"SN:")
+        nevt_find, n_nan = util.nrow_table(OUT_TABLE_FILE,"SN:")
 
         if n_nan > 0 :
             msgerr = [f"found {n_nan} nan in {OUT_TABLE_FILE}"]
@@ -2430,7 +2443,7 @@ class LightCurveFit(Program):
 
         # finally, make sure that the number of rows still matches nevt_expect
         ORIG_FILE = f"{script_dir}/{orig_file}"
-        nevt_find, n_nan = util.nrow_table_TEXT(ORIG_FILE,"SN:")
+        nevt_find, n_nan = util.nrow_table(ORIG_FILE,"SN:")
         self.nevt_table_check(nevt_expect, nevt_find, orig_file, cmd)
 
         #sys.exit('\n xxx DEBUG DIE xxxx ')
@@ -2545,11 +2558,15 @@ class LightCurveFit(Program):
         script    = util.get_SNANA_program_path(snana_dir, SNANA_SUBDIR_UTIL, SCRIPT_SNTABLE_DUMP)
         arg_NEVT  = "--NEVT"
 
-        # abort if required C program exe is not found within 10 minutes        
-        snana_dir      = self.config_yaml['args'].snana_dir
-        Cprogram_path  = util.get_SNANA_program_path(snana_dir, SNANA_SUBDIR_BIN, Cprogram_SNTABLE_DUMP)
-        found_Cprogram = util.program_exists(Cprogram_path, TMAX_EXE_WAIT_ABORT, True) 
-        
+
+        # xxxxxxxxx mark delete 12.18.2026 xxxxxxxxxx
+        if not REFAC_SNTABLE_DUMP:
+            # abort if required C program exe is not found within 10 minutes        
+            snana_dir      = self.config_yaml['args'].snana_dir
+            Cprogram_path  = util.get_SNANA_program_path(snana_dir, SNANA_SUBDIR_BIN, Cprogram_SNTABLE_DUMP)
+            found_Cprogram = util.program_exists(Cprogram_path, TMAX_EXE_WAIT_ABORT, True) 
+        # xxxxxxxxxxxxxxxxxxxxxx
+
         cmd_nevt = f"{script} {table_file} {table_name} {arg_NEVT} " \
                    f" | grep 'NEVT:' "
         try: 
@@ -2853,12 +2870,14 @@ class LightCurveFit(Program):
     def get_nevt_common(self,version):
         output_dir           = self.config_prep['output_dir']
         submit_info_yaml     = self.config_prep['submit_info_yaml']
+        args                 = self.config_yaml['args']
         FITOPT_LIST          = submit_info_yaml['FITOPT_LIST']
         PRIMARY_TABLE_FORMAT = submit_info_yaml['PRIMARY_TABLE_FORMAT']
         fitres_dir = f"{output_dir}/{version}"
         combined   = None
 
-        PATH_SNANA_UTIL = os.path.expandvars("$SNANA_DIR/util")
+        snana_dir     = args.snana_dir or '$SNANA_DIR'
+        PATH_SNANA_UTIL = os.path.expandvars("{snana_dir}/util")
         sys.path.append(PATH_SNANA_UTIL)
         import sntools_table as tb
 

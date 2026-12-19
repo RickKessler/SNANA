@@ -24599,7 +24599,7 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
       Refactor to no longer use sntable_dump.exe, and to remove several obsolete 
       features. Update to append either TEXT or NPZ table with variables from ROOT file.
 
-      util/sntable_dump.py & src/sntable_dump.c should be obsolete ...
+      util/sntable_dump.py & src/sntable_dump.c should be obsolete ;
       will formally remove these later after a little more testing.
 
 END:

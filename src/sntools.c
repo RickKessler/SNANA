@@ -1028,12 +1028,12 @@ void parse_string_prescales(char *STRING, STRING_DICT_DEF *DICT) {
   for(i=0; i < NLIST; i++ ) {
     tmp_ITEM = ptr_ITEMLIST[i] ; // may include slash
     dval = 1.0;  // default preScale
-    sprintf(ITEM, "%s", tmp_ITEM); // 
+    sprintf(ITEM, "%s", tmp_ITEM); 
     if ( strchr(tmp_ITEM,'/') != NULL ) {
       tmp    = strchr(tmp_ITEM, '/');
       jslash = (int)(tmp - tmp_ITEM);
       sscanf( &tmp_ITEM[jslash+1] , "%le", &dval );
-      strncmp(ITEM, tmp_ITEM, jslash-1);
+      // xxx mark delete 12.19.2026   strncmp(ITEM, tmp_ITEM, jslash-1);
       ITEM[jslash] = '\0' ;
     }
 

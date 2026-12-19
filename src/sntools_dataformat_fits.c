@@ -2931,7 +2931,7 @@ int IPAR_SNFITSIO(int OPT, char *parName, int itype, char *callFun) {
   bool FLAG_WR        = (OPT & OPTMASK_WR_SNFITSIO) > 0;
   bool FLAG_ABORT_ON_NOPAR = (OPT & OPTMASK_ABORT_SNFITSIO) > 0;
   int   ipar, NPAR ;
-  char *ptrTmp;
+  char *ptrTmp = NULL ;
   //  bool LDMP   =  strcmp(SNDATA.CCID,"2118533") == 0 );
   bool LDMP   = 0; // ( strstr(parName,"SALT2") != NULL );
 
@@ -3015,7 +3015,7 @@ int IPARFORM_SNFITSIO(int OPT, int iform, char *parName, int itype) {
   //bool FLAG_WR        = (OPT & OPTMASK_WR_SNFITSIO) > 0;
   bool FLAG_ABORT_ON_NOPAR = (OPT & OPTMASK_ABORT_SNFITSIO) > 0;
   int ipar, NPAR, icol ;
-  char *ptrTmp;
+  char *ptrTmp = NULL;
   char fnam[] = "IPARFORM_SNFITSIO";
 
   // ------------ BEGIN -----------

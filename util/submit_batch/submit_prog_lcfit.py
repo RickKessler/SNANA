@@ -101,6 +101,8 @@ TABLE_FORMAT_DICT = {
     FORMAT_NPZ : ITABFMT_NPZ
 }
 
+FORMAT_GZIP_LIST = [ FORMAT_TEXT, FORMAT_ROOT ] # list of formats to gzip (Dec 20 2026)
+
 TABLE_EXTENSION_DICT = {
     FORMAT_TEXT:  '.gz' ,
     FORMAT_NPZ:   '.NPZ' 
@@ -200,10 +202,11 @@ PREFIX_TEMP_SNANA = "TEMP_SNANA"
 
 # define script to dump number of events in table (for hbook & root)
 if REFAC_SNTABLE_DUMP:
-    SCRIPT_SNTABLE_DUMP = f"sntable_dump_refac.py"
+    SCRIPT_SNTABLE_DUMP = f"sntable_dump.py"
 else:
-    SCRIPT_SNTABLE_DUMP    = f"sntable_dump.py"   # use this script ...
-    Cprogram_SNTABLE_DUMP  = f"sntable_dump.exe"  # which calls this underlying program
+    # Dec 20 2026:  obsolete ... delete this soon
+    SCRIPT_SNTABLE_DUMP    = f"sntable_dump_obsolete.py"   # use this script ...
+    Cprogram_SNTABLE_DUMP  = f"sntable_dump.exe"           # which calls this underlying program
 
 # define program to merge text-fitres files
 PROGRAM_COMBINE_FITRES = f"combine_fitres.exe"
@@ -2253,7 +2256,7 @@ class LightCurveFit(Program):
 
         itab            = TABLE_FORMAT_DICT[table_format]
         temp_table_file = merge_table_file_list[itab]  # file to append
-        # .xyz
+
         tref = datetime.datetime.now()
         logging.info(f"   Append {table_format} table from {full_table_file} ")
 
@@ -2414,7 +2417,8 @@ class LightCurveFit(Program):
     def merge_table_ROOT(self, version_fitopt_dict):
 
         ifmt = ITABFMT_ROOT
-        # call merge program for ROOT .
+        # call merge program for ROOT to create MERGE*.ROOT, but do not move it.
+
         version          = version_fitopt_dict['version']
         fitopt           = version_fitopt_dict['fitopt']
         version_fitopt   = version_fitopt_dict['version_fitopt']
@@ -2559,6 +2563,7 @@ class LightCurveFit(Program):
         # NPZ keeps its '.NPZ' extension in the moved file, but TEXT does not
         # its '.TEXT' extension. However, TEXT format inherits '.gz' extension after gzip.
 
+        logging.info(f"   Move MERGED tables to ../{version}")
         cmd = f"cd {script_dir} ; "
         for tfile in table_list :
             jdot   = tfile.index('.')
@@ -2566,19 +2571,24 @@ class LightCurveFit(Program):
             suffix_out = suffix
             if FORMAT_TEXT in suffix_out: 
                 suffix_out = suffix.split('.')[0] # e.g, FITRES.TEXT -> FITRES
-                
-            # xxx mark print(f" xxx {tfile} | suffix = {suffix} -> {suffix_out}")
+
             if suffix == 'LOG' :
                 cmd += f"rm {tfile} ; "
             else:
-                move_file = f"../{version}/{fitopt}.{suffix_out}"
-                if REFAC_MERGE_TEXT and FORMAT_TEXT in suffix : move_file += f" && gzip {move_file}" 
+                move_file = f"../{version}/{fitopt}.{suffix_out}"  
+                do_gzip = self.do_gzip_format(suffix)
+                if REFAC_MERGE_TEXT and do_gzip : move_file += f" && gzip {move_file}" 
                 cmd      += f"mv {tfile} {move_file} ; "
 
         #sys.exit(f"\n xxx STOP xxx")
         os.system(cmd)
 
         # end move_merge_table_files
+
+    def do_gzip_format(self,suffix):
+        # return True of this format is explicitly gzipped by submit_batch_jobs
+        do_gzip = any( [ x in suffix for x in FORMAT_GZIP_LIST ] ) # gzip TEXT or ROOT, not NPZ
+        return do_gzip
 
     def nevt_table_check(self, nevt_expect, nevt_find, out_file, cmd):
         # abort if nevt_expect != nevt_find
@@ -2630,9 +2640,12 @@ class LightCurveFit(Program):
 
             for ifmt in range(0,NTABLE_FORMAT):
                 if not use_table_format[ifmt]: continue
+
+                do_gzip    = self.do_gzip_format(TABLE_FORMAT_LIST[ifmt])
                 suffix     = self.get_table_file_suffix(SUFFIX_FITRES, ifmt)
                 table_file = f"{version}/{fitopt}.{suffix}" 
-                if REFAC_MERGE_TEXT and ifmt == ITABFMT_TEXT: table_file += '.gz'
+                # xxx mark delete if REFAC_MERGE_TEXT and ifmt == ITABFMT_TEXT: table_file += '.gz'
+                if REFAC_MERGE_TEXT and do_gzip: table_file += '.gz'
                 TABLE_FILE = f"{output_dir}/{table_file}"
                 if not os.path.isfile(TABLE_FILE):
                     nerr += 1
@@ -2655,24 +2668,29 @@ class LightCurveFit(Program):
             logging.info(f"\t tar {wildcard}")
             util.compress_files(+1, script_dir, wildcard,  suffix, "" )    
 
-        logging.info(f" LCFIT cleanup: gzip merged tables.")
+        # xxxxxxxxx mark delete 12.20.2026 xxxxxxxxxx
+        DO_GZIP_OBSOLETE = False   # Dec 20 2026
+        if DO_GZIP_OBSOLETE:
+            logging.info(f" LCFIT cleanup: gzip merged tables.")
+            fitopt_list = sorted(glob.glob(f"{output_dir}/*/FITOPT*"))
 
-        fitopt_list = sorted(glob.glob(f"{output_dir}/*/FITOPT*"))
+            # Remove NPZ from list since these are already compressed.
+            # Also remove .gz files from symbolic link names
+            suffix_exclude_list = [ '.NPZ', '.gz' ]
+            fitopt_list = [ f for f in fitopt_list if 
+                            not any(item in f for item in suffix_exclude_list) ]
+            n_gzip = len(fitopt_list)
 
-        # Remove NPZ from list since these are already compressed.
-        # Also remove .gz files from symbolic link names
-        suffix_exclude_list = [ '.NPZ', '.gz' ]
-        fitopt_list = [ f for f in fitopt_list if 
-                        not any(item in f for item in suffix_exclude_list) ]
-        n_gzip = len(fitopt_list)
+            logging.info(f"\t Found {n_gzip} unzipped TEXT tables to gzip")
 
-        logging.info(f"\t Found {n_gzip} unzipped TEXT tables to gzip")
+            if n_gzip > 0 :
+                fitopt_string = ' '.join(fitopt_list)
+                cmd_gzip = f"gzip {fitopt_string} 2>/dev/null"
+                os.system(cmd_gzip)  
+        # xxxxxxxxxx end mark xxxxxxxxxx
 
-        if n_gzip > 0 :
-            fitopt_string = ' '.join(fitopt_list)
-            cmd_gzip = f"gzip {fitopt_string} 2>/dev/null"
-            os.system(cmd_gzip)  
 
+        # - - - - - -
         self.merge_cleanup_script_dir() 
 
         # end merge_cleanup_final

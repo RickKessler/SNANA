@@ -24595,9 +24595,12 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
       parts of code, and avoids a potentially long gzip on a single
       core at the end.
 
-   sntable_dump.py:
+   sntable_dump_refac.py:
       Refactor to no longer use sntable_dump.exe, and to remove several obsolete 
       features. Update to append either TEXT or NPZ table with variables from ROOT file.
+
+      util/sntable_dump.py & src/sntable_dump.c should be obsolete ...
+      will formally remove these later after a little more testing.
 
 END:
 

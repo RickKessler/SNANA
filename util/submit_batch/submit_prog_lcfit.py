@@ -1,44 +1,6 @@
 # Created July 2020 by R.Kessler & S. Hinton
 #
-# Upgrades w.r.t. split_and_fit.pl:
-#
-#  + NEVT summed from YAML output -> more robust
-#  + each merged table examined to ensure NEVT in merged table.
-#  + error results in FAIL_SUMMARY.LOG and FAIL_REPEAT scripts
-#  + error results in killing all other jobs
-#  + options to force failure ... to check how Pippin reacts
-#  + CPU diagnostics added to MERGE.LOG
-#
-# Jan 8 2021:  
-#  add OPT_SNCID_LIST option to use events from FITOPT000. To ensure
-#  that all of the FITOPT000 are processed first, the iver,fitopt loop
-#  was switched to fitopt,iver.
-#
-# Mar 17 2021: replace sntable_dump.pl with sntable_dump.py (perl->python)
-# Apr 07 2021: better error message when appending TEXT table fails.
-# Apr 17 2021: write PRIVATE_DATA_PATH to SUBMIT.INFO 
-# Apr 25 2021: pass command to nevt_table_check and print command on failure.
-# May 13 2021: fix bug setting NOREJECT and OPT_SNCID_LIST option
-#
-# May 19 2021: if OPT_SNCID_LIST>0 then
-#     + set n_job_split = n_core to quickly process FITOPT000
-#     + write NEVT_COMMON  to MERGE.LOG
-#
-# Apr 04 2022: wait for merge_root.exe/merge_hbook.exe to exist in case
-#              SNANA build is in progress.
-#
-# Aug 31 2022 RK - set abort trap for VARNAMES mis-match among split jobs.
-#
-# Oct 15 2022 RK
-#   +  set varnames_ref to be first non-EMPTY varnames in
-#          case first varnames is empty.
-#   + replace remove_locf_messages.pl with remove_locf_messages.py
-#
-# Nov 15 2022 RK  implement NMAX_STATE_CHANGE = 10 to help distribute
-#                 merge tasks among more cores.
-#
-# Jul 15 2023 RK - add print_elapse_time calls in merge process to help
-#                   identify slow post-process steps.
+# xxx TO-DO : gzip merged ROOT file along with move; not in final wrapup
 #
 # Oct 12 2023 RK - begin refactor/update to allow stand-alone BayeSN-python LCFIT code.
 #                  See dependence on LCFIT_SUBCLASS.

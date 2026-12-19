@@ -3,6 +3,10 @@
 # Created March 2021 by R.Kessler
 #   [re-write of perl script sntable_dump.pl]
 #
+# Re-created again Dec 2026 by Claude 
+#   [allow appending npz or text table, and remove obosolete features]
+#
+#
 # Utility to examine and dump analysis info from any SNTABLE:
 # ROOT (tree), TEXT (plain or gzipped) or NPZ format.
 # The basic functions are
@@ -12,9 +16,8 @@
 #  - dump subset of variables for each event into a text file (-v)
 #  - append subset of variables to an existing TEXT or NPZ table (-a)
 #
-# This utility is aimed for those who prefer NOT to use
-# hbook or root, and prefer to extract analysis variables
-# into text files.
+# This utility is primarily aimed to extract info from a ROOT file
+# and append to a text or npz file.
 #
 # - - - - - - - - - - - - - - - - - - - - - - - - - - -
 # Dec 18 2026: REFACTORED VERSION (sntable_dump_refac.py)
@@ -541,7 +544,7 @@ if __name__ == "__main__":
     # --NEVT
     if input_args.NEVT:
         nevt = get_nevt(inp, fmt, config.table_name)
-        print(f" NEVT:  {nevt} ")      # script-parsable output (submit_batch_jobs)
+        print(f"NEVT:  {nevt} ")      # script-parsable output (submit_batch_jobs)
         sys.stdout.flush()
         sys.exit(0)
 

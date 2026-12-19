@@ -3,6 +3,9 @@
 # Created March 2021 by R.Kessler
 #   [re-write of perl script sntable_dump.pl]
 #
+# Re-created again Dec 2026 by Claude
+#   [allow npz or text, and remove obosolete features]
+#
 # Utility to examine and dump analysis info from any SNTABLE
 # root (tree) format.
 # The basic functions here are

@@ -173,8 +173,7 @@ def  write_out_file(out_file,varname_list,row_list):
 # =========================
 # ======= MAIN ============
 # =========================
-
-if __name__ == "__main__":
+def main():
 
     # read command-line arguments
     args  = get_args()
@@ -193,4 +192,8 @@ if __name__ == "__main__":
     write_out_file(out_file, VARNAME_LIST, row_list)
     print(" Done.\n")
 
-# END
+    return
+    # END
+
+if __name__ == "__main__":
+    main()

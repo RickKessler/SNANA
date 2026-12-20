@@ -269,7 +269,7 @@ def write_item_bydate(item_type, path, dict_item_bydate_list, s):
     # end write_item_bydate
 
 # ===================================================
-if __name__ == "__main__":
+def main():
 
     args   = get_args() 
     
@@ -300,6 +300,10 @@ if __name__ == "__main__":
 
     print(f"\n See summary in {summary_file}")
 
+    return
+
     # == END ===
 
+if __name__ == "__main__":
+    main()
 

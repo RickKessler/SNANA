@@ -184,17 +184,22 @@ def get_args():
 
     # end get_args
 
-def which_program_class(config):
+def which_program_class(config_yaml):
 
     # check YAML/input_file keys to determine which program class
     # (sim,fit,bbc) will run
+    #
+    # Dec 20 2026: 
+    #   minor global-vs-local fix after crach from using main() .
+    #   Method arg is config_yaml, not config. 
 
     program_class = None
-    input_file    = config['args'].input_file
-    merge_flag    = config_yaml['args'].merge_flag
-    CONFIG        = config['CONFIG']
+    # xxx mark del input_file    = config['args'].input_file
+    merge_flag    = config_yaml['args'].merge_flag  # .xyz
+    CONFIG        = config_yaml['CONFIG']
 
-    if "GENVERSION_LIST" in config :
+    # xxx mark del Dec 20 2026   if "GENVERSION_LIST" in config :
+    if "GENVERSION_LIST" in CONFIG :
         from   submit_prog_sim      import Simulation
         program_class = Simulation
 
@@ -386,7 +391,7 @@ def print_cpu_sum():
 
         if len(find_list) == 0 : continue
 
-        # every other elment is file or dir   .xyz
+        # every other elment is file or dir  
         find_list  = find_list.split()[1::2]  
         find_list  = find_list[:-1]
 
@@ -517,8 +522,7 @@ def dumtest():
     sys.exit(f"\n xxx Done with dumtest")
 
 # =============================================
-if __name__ == "__main__":
-    
+def main():
     args  = get_args()
     store = util.setup_logging(args)
     
@@ -617,6 +621,10 @@ if __name__ == "__main__":
     # check for iterative submit (e.g., sync events in BBC)
     program.submit_iter2()
 
-    exit(0)    # bye bye.
+    return
 
-# === END ===
+    # === END ===
+
+if __name__ == "__main__":
+    main()
+    exit(0)    # bye bye.

@@ -232,8 +232,7 @@ def run_submit(infile_list, outdir_list, INPUTS):
 # ===================================
 # ============== MAIN ===============
 # ===================================
-
-if __name__ == "__main__":
+def main():
 
     # parse input arguments
     INPUTS = parse_args()
@@ -279,4 +278,6 @@ if __name__ == "__main__":
 
     # === END ===
 
+if __name__ == "__main__":
+    main()
     

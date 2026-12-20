@@ -493,9 +493,7 @@ DOCUMENTATION_END: \n\n"""
 #      MAIN
 #
 # =====================================
-
-if __name__ == "__main__":
-
+def main():
     config      = Namespace()
     config.args = get_args()
 
@@ -555,4 +553,9 @@ if __name__ == "__main__":
 
     print(f'\n EFF SNR {config.map_file_name} written')
 
+    return
     # END:
+
+
+if __name__ == "__main__":
+    main()

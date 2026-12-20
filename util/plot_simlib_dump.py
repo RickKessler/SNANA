@@ -113,8 +113,7 @@ def make_plots(args):
 # ===================================================
 #   Add main, June 2024
 # ========================================
-if __name__ == "__main__":
-
+def main():
 
     args = get_args()
     
@@ -133,4 +132,9 @@ if __name__ == "__main__":
     sys.stdout.flush()
     os.system(cmd)
     
+    return
+
     # === END MAIN ===
+
+if __name__ == "__main__":
+    main()

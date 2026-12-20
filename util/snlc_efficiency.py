@@ -470,8 +470,7 @@ def fatal_error(msgerr):
 #      MAIN
 #
 # =====================================
-
-if __name__ == "__main__":
+def main():
 
     config      = Namespace()
     config.args = get_args()
@@ -497,4 +496,9 @@ if __name__ == "__main__":
     print(f"\n Done computing eff table for " \
           f"{nrow_eff} of {nrow_tot} MERGE.LOG rows.\n")
 
+    return
+
     # END
+
+if __name__ == "__main__":
+    main()

@@ -137,7 +137,7 @@ def create_symlink(args):
 # ======= MAIN ============
 # =========================
 
-if __name__ == "__main__":
+def main():
     
     # read command-line arguments
     args  = get_args()
@@ -149,3 +149,7 @@ if __name__ == "__main__":
     create_symlink(args)
 
     # end main
+
+# ============================
+if __name__ == "__main__":
+    main()

@@ -142,7 +142,7 @@ def print_inputs(args,config):
 #
 # =====================================
 
-if __name__ == "__main__":
+def main():
 
     command = ' '.join(sys.argv)
     print(f"# command: {command} ")
@@ -159,4 +159,9 @@ if __name__ == "__main__":
 
     print_inputs(args,config)
 
+    return
+
     # end main
+
+if __name__ == "__main__":
+    main()

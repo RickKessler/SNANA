@@ -460,8 +460,7 @@ class SNANA_OUTPUT_INFO:
 # ======= MAIN ============
 # =========================
 
-if __name__ == "__main__":
-
+def main():
 # parse input argument(s)
     if ( len(sys.argv) < 3 ):
         sys.exit("Must give inpDir and outDir arguents \n-->ABORT")
@@ -496,5 +495,8 @@ if __name__ == "__main__":
         print "\n Missing SNID in ", SMP_INFO.HEADFILE
         print "\t ", SNANA_INFO.SNID_MISSING
         
-# ========= END MAIN ===============
+    return
+    # ========= END MAIN ===============
 
+if __name__ == "__main__":
+    main()

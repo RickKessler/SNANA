@@ -187,19 +187,17 @@ def get_args():
 def which_program_class(config_yaml):
 
     # check YAML/input_file keys to determine which program class
-    # (sim,fit,bbc) will run
+    # (sim,fit,bbc) will run.
     #
     # Dec 20 2026: 
     #   minor global-vs-local fix after crach from using main() .
     #   Method arg is config_yaml, not config. 
 
     program_class = None
-    # xxx mark del input_file    = config['args'].input_file
     merge_flag    = config_yaml['args'].merge_flag  # .xyz
     CONFIG        = config_yaml['CONFIG']
 
-    # xxx mark del Dec 20 2026   if "GENVERSION_LIST" in config :
-    if "GENVERSION_LIST" in CONFIG :
+    if "GENVERSION_LIST" in config_yaml :
         from   submit_prog_sim      import Simulation
         program_class = Simulation
 
@@ -250,7 +248,7 @@ def which_program_class(config_yaml):
         from   submit_prog_covmat   import create_covmat
         program_class = create_covmat
         
-    elif "COMBINE_FITRES" in config:  # June 2025
+    elif "COMBINE_FITRES" in config_yaml:  # June 2025
         from   submit_prog_combine  import combine_fitres   
         program_class = combine_fitres
 

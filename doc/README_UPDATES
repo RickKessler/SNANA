@@ -24603,6 +24603,42 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
       
    Remove opsolete programs sntable_dump.c and sntable_combine.c
 
+   util/SIMSED_operations.py  [NEW, written with Claude]
+      One python script with 3 operations on SIMSED models (NON1ASED for --modify):
+        --check    diagnostic warnings on SED time series (was SIMSED_check.c)
+        --modify   cut/rebin DAY and LAM, early-time extrapolation, written to a new
+                   model directory (was SIMSED_rebin.c and simsed_modify.py)
+        --extract  extract an interpolated spectrum for given SED parameters and
+                   epoch(s), optional redshift, noise and SNANA format
+                   (was SIMSED_extractSpec.c)
+      Run SIMSED_operations.py -h for all options.
+      + --output <dir> is required for --modify and --extract.
+      + Safety: never writes under $SNDATA_ROOT, except under $SNDATA_ROOT/SIM;
+        never writes inside the input model dir, and never deletes anything.
+      + --extract: distance modulus is computed from --z and --cospar Om w0 wa
+        (default LCDM: 0.315 -1 0, H0=70) instead of giving --mu.
+        Options --gfile/--gfrac (galaxy contamination) and the aliases
+        --redshift, --dm, --iseed are removed.
+      + Differences from the removed C code:
+          - rebin keeps bins 0,N,2N... from the first bin of each range
+            (C kept the Nth bin and could drop all days after a rebin range)
+          - SEDs may have different DAY grids; each SED is interpolated on its own
+            grid (C used the grid of one SED for all corners)
+          - early_extrap ignores wavelengths with flux <= 0 (old script crashed)
+      + Test task SIMSED_extractSpec1 now runs SIMSED_operations.py;
+        old task kept as SIMSED_extractSpec1_obsolete. REF must be regenerated.
+
+   Remove obsolete programs SIMSED_check.c, SIMSED_rebin.c, SIMSED_extractSpec.c
+   and util/simsed_modify.py (replaced by SIMSED_operations.py), and remove them from
+   src/Makefile.am. To recover the old code:
+        last tag containing them:  v12_02h
+        last commit containing them: ce7204b  (git show ce7204b:src/SIMSED_check.c)
+
+   genmag_SIMSED.[ch], genmag_SEDtools.[ch], snlc_sim.h:
+      + remove OPTMASK_INIT_SIMSED_TESTMODE (only used by SIMSED_check.c)
+      + remove unused functions (no callers anywhere): dump_SIMSED_WGT,
+        read_simsed_info__, gridval_SIMSED, FLUX_SCALE_SEDMODEL, check_wavecor_SEDMODEL
+
 END:
 
 

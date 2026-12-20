@@ -2426,41 +2426,6 @@ int get_SEDMODEL_INDICES( int IPAR, double LUMIPAR,
 
 
 // ============================================================
-double gridval_SIMSED(int ipar, int ibin) {
-  
-  // Return PARVAL for ipar and bin 'ibin'.
-  // ibin = 0, 1, 2 ...
-  // If ibin exceeds NBIN for this ipar, then take fmod
-  // so that the parameter bin wraps around.
-
-  double BIN, XN, PMIN,  PMAX, PARVAL, xbin, x ;
-  //  char fnam[] = "gridval_SIMSED" ;
-
-  // ----------- BEGIN -------------
-
-  PMIN   = SEDMODEL.PARVAL_MIN[ipar] ;
-  PMAX   = SEDMODEL.PARVAL_MAX[ipar] ;
-  BIN    = SEDMODEL.PARVAL_BIN[ipar] ; 
-  XN     = (double)SEDMODEL.NBIN_PARVAL[ipar]  ;
-
-  xbin   = (double)ibin ; 
-  x      = fmod(xbin,XN) ;
-  PARVAL = PMIN + x*BIN;
-
-  if ( PARVAL <= PMIN ) { PARVAL = PMIN + 1.0E-6*(PMAX-PMIN) ; }
-  if ( PARVAL >= PMAX ) { PARVAL = PMAX - 1.0E-6*(PMAX-PMIN) ; }
-  
-  /*  
-  printf(" xxxx ibin = %2d  XN=%2.0f  x=%f  PARVAL=%f \n",
-	 ibin, XN, x, PARVAL );
-  */
-
-  return PARVAL ;
-
-} // end of gridval_SIMSED
-
-
-// ============================================================
 double nearest_gridval_SIMSED (int ipar, double lumipar ) {
 
   // Created  Jun 2010
@@ -3027,25 +2992,6 @@ void T0shiftExplode_SEDMODEL(int OPTMASK, SEDMODEL_FLUX_DEF *SEDFLUX,
 } // end T0shiftExplode_SEDMODEL
 
 
-// ======================================================
-void FLUX_SCALE_SEDMODEL(double SCALE, SEDMODEL_FLUX_DEF *SEDFLUX) {
-
-  // Apr 22 2019
-  // multiply every flux by SCALE
-
-  int NDAY  = SEDFLUX->NDAY;
-  int NLAM  = SEDFLUX->NLAM;
-  int NBTOT = NLAM * NDAY;
-  int jflux ;
-  // -------------- BEGIN -------------
-
-  for(jflux=0; jflux < NBTOT; jflux++ ) 
-    {  SEDFLUX->FLUX[jflux] *= SCALE ;   }
-  
-  return ;
-
-} // end FLUX_SCALE_SEDMODEL
-
 // ===============================================
 bool found_fluxerr_SEDMODEL(char *sedFile) {
 
@@ -3577,10 +3523,6 @@ void  compute_wavecor_info_SEDMODEL(int ifilt, double WAVECOR,
 } // end compute_wavecor_info_SEDMODEL
 
 
-
-void check_wavecor_SEDMODEL(double *wavecor) {
-
-}
 
 void get_ZP_MODEL_SEDMODEL(int ifilt, double wavecor, double *zp_model ) {
 

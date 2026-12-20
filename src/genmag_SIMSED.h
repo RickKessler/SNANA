@@ -13,7 +13,6 @@
 #define OPTMASK_INIT_SIMSED_BINARY    1  // make binary file(s) if not there
 #define OPTMASK_INIT_SIMSED_BINARY1   2  // force creation of SED.BINARY
 #define OPTMASK_INIT_SIMSED_BINARY2   4  // force create flux-table binary
-#define OPTMASK_INIT_SIMSED_TESTMODE  64 // used by SIMSED_check program
 #define OPTMASK_INIT_SIMSED_BATCH    128 // batch mode -> abort on stale binary
 #define OPTMASK_INIT_SIMSED_SKIP_KCOR_MATCH  256  // allow different KCOR_FILE
 
@@ -79,7 +78,6 @@ int  init_genmag_SIMSED(char *version, char *PATH_BINARY, char *SURVEY, char *FI
 			char *kcorFile, char *WGTMAP_FILE, int OPTMASK );
 
 int read_SIMSED_INFO(char *PATHMODEL );
-int read_simsed_info__(char *PATHMODEL );
 int count_SIMSED_INFO(char *PATHMODEL);
 
 void set_SIMSED_MXDAY(char *PATHMODEL, FILE *fpbin, 
@@ -88,7 +86,6 @@ void set_SIMSED_LOGZBIN(void);
 
 void set_SIMSED_WGT_SUM(char *WGTMAP_FILE);
 int  pick_SIMSED_BY_WGT(void);
-void dump_SIMSED_WGT(int NSED, char *msg);
 
 void dump_SIMSED_INFO(void);
 

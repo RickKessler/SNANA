@@ -19,6 +19,8 @@
 # Dec 20 2026 RK 
 #  - remove sntable_dump since sntable_dump.py no longer calls C-code
 #  - remove obsolete (unused) sntable_combine program
+#  - remove SIMSED_extractSpec, SIMSED_check, SIMSED_rebin programs;
+#    replaced by util/SIMSED_operations.py
 #
 # ===========================================================================
 
@@ -209,9 +211,6 @@ SNANA_EXECUTABLES = \
 	$(BIN)/wfit.exe \
 	$(BIN)/SALT2mu.exe \
 	$(BIN)/combine_fitres.exe \
-	$(BIN)/SIMSED_extractSpec.exe \
-	$(BIN)/SIMSED_check.exe \
-	$(BIN)/SIMSED_rebin.exe \
 	$(BIN)/simlib_coadd.exe  $(MERGE_ROOT_PROGRAM)
 
 # ---------------------------------------------------------------------------
@@ -219,7 +218,7 @@ SNANA_EXECUTABLES = \
 # Usage: make snlc_sim  OR  make wfit  etc.
 # ---------------------------------------------------------------------------
 .PHONY: snlc_sim snana snlc_fit psnid kcor wfit SALT2mu \
-        combine_fitres SIMSED_extractSpec SIMSED_check SIMSED_rebin simlib_coadd
+        combine_fitres simlib_coadd
 
 snlc_sim:        $(BIN)/snlc_sim.exe
 snana:           $(BIN)/snana.exe
@@ -231,9 +230,6 @@ SALT2mu:         $(BIN)/SALT2mu.exe
 combine_fitres:  $(BIN)/combine_fitres.exe
 #xxx mark sntable_dump:    $(BIN)/sntable_dump.exe
 #xxx mark sntable_combine: $(BIN)/sntable_combine.exe
-SIMSED_extractSpec: $(BIN)/SIMSED_extractSpec.exe
-SIMSED_check:    $(BIN)/SIMSED_check.exe
-SIMSED_rebin:    $(BIN)/SIMSED_rebin.exe
 simlib_coadd:    $(BIN)/simlib_coadd.exe
 
 if USE_ROOT
@@ -560,18 +556,6 @@ $(OBJ)/combine_fitres.o: $(SRC)/combine_fitres.c
 #	$(MKDIR_P) $(OBJ)
 #	(cd $(OBJ); $(CC) $(SNCFLAGS) $(IGSL) $(ICFITSIO) $(SRC)/sntable_combine.c)
 
-$(OBJ)/SIMSED_extractSpec.o: $(SRC)/SIMSED_extractSpec.c $(SRC)/genmag_SEDtools.c
-	$(MKDIR_P) $(OBJ)
-	(cd $(OBJ); $(CC) $(SNCFLAGS) $(IGSL) $(SRC)/SIMSED_extractSpec.c)
-
-$(OBJ)/SIMSED_check.o: $(SRC)/SIMSED_check.c $(SRC)/genmag_SEDtools.c
-	$(MKDIR_P) $(OBJ)
-	(cd $(OBJ); $(CC) $(SNCFLAGS) $(SRC)/SIMSED_check.c)
-
-$(OBJ)/SIMSED_rebin.o: $(SRC)/SIMSED_rebin.c $(SRC)/genmag_SEDtools.c
-	$(MKDIR_P) $(OBJ)
-	(cd $(OBJ); $(CC) $(SNCFLAGS) $(SRC)/SIMSED_rebin.c)
-
 $(OBJ)/simlib_coadd.o: $(SRC)/simlib_coadd.c $(SRC)/simlib_tools.c
 	$(MKDIR_P) $(OBJ)
 	(cd $(OBJ); $(CC) $(SNCFLAGS) $(SRC)/simlib_coadd.c)
@@ -695,58 +679,6 @@ $(BIN)/combine_fitres.exe: $(OBJ)/combine_fitres.o \
 #		$(LGSL) $(LROOT) $(LCFITSIO) -lm $(CPPLIB)
 #	cd $(OBJ); rm -f sntable_combine.o
 # xxxxxxxxx end mark 
-
-$(BIN)/SIMSED_extractSpec.exe: $(OBJ)/SIMSED_extractSpec.o \
-	$(OBJ)/sntools.o $(OBJ)/genmag_SEDtools.o \
-	$(OBJ)/sntools_table.o $(OBJ)/sntools_cosmology.o \
-	$(OBJ)/MWgaldust.o $(OBJ)/sntools_wgtmap.o $(OBJ)/sntools_gridmap.o
-	$(MKDIR_P) $(BIN)
-	$(FC) -o $@ $(SNLDFLAGS) \
-		$(OBJ)/SIMSED_extractSpec.o \
-		$(OBJ)/sntools.o \
-		$(OBJ)/sntools_table.o \
-		$(OBJ)/sntools_cosmology.o \
-		$(OBJ)/MWgaldust.o \
-		$(OBJ)/genmag_SEDtools.o \
-		$(OBJ)/genmag_detcor.o \
-		$(OBJ)/sntools_wgtmap.o \
-		$(OBJ)/sntools_gridmap.o \
-		-lm $(LCFITSIO) $(LGSL) $(LROOT) $(CPPLIB)
-	cd $(OBJ); rm -f SIMSED_extractSpec.o
-
-$(BIN)/SIMSED_check.exe: $(OBJ)/SIMSED_check.o \
-	$(OBJ)/sntools.o $(OBJ)/genmag_SEDtools.o $(OBJ)/genmag_SIMSED.o \
-	$(OBJ)/sntools_table.o $(OBJ)/sntools_cosmology.o \
-	$(OBJ)/sntools_wgtmap.o $(OBJ)/sntools_gridmap.o $(OBJ)/MWgaldust.o
-	$(MKDIR_P) $(BIN)
-	$(FC) -o $@ $(SNLDFLAGS) \
-		$(OBJ)/SIMSED_check.o \
-		$(OBJ)/sntools.o \
-		$(OBJ)/sntools_table.o \
-		$(OBJ)/sntools_cosmology.o \
-		$(OBJ)/sntools_wgtmap.o \
-		$(OBJ)/sntools_gridmap.o \
-		$(OBJ)/MWgaldust.o \
-		$(OBJ)/genmag_SEDtools.o \
-		$(OBJ)/genmag_detcor.o \
-		$(OBJ)/genmag_SIMSED.o \
-		-lm $(LCFITSIO) $(LGSL) $(LROOT) $(CPPLIB)
-	cd $(OBJ); rm -f SIMSED_check.o
-
-$(BIN)/SIMSED_rebin.exe: $(OBJ)/SIMSED_rebin.o \
-	$(OBJ)/sntools.o $(OBJ)/genmag_SEDtools.o \
-	$(OBJ)/sntools_table.o $(OBJ)/sntools_cosmology.o $(OBJ)/MWgaldust.o
-	$(MKDIR_P) $(BIN)
-	$(FC) -o $@ $(SNLDFLAGS) \
-		$(OBJ)/SIMSED_rebin.o \
-		$(OBJ)/sntools.o \
-		$(OBJ)/sntools_table.o \
-		$(OBJ)/sntools_cosmology.o \
-		$(OBJ)/MWgaldust.o \
-		$(OBJ)/genmag_SEDtools.o \
-		$(OBJ)/genmag_detcor.o \
-		-lm $(LCFITSIO) $(LGSL) $(LROOT) $(CPPLIB)
-	cd $(OBJ); rm -f SIMSED_rebin.o
 
 $(BIN)/simlib_coadd.exe: $(OBJ)/simlib_coadd.o $(OBJ)/MWgaldust.o \
 	$(OBJ)/sntools.o $(OBJ)/sntools_table.o $(OBJ)/sntools_cosmology.o

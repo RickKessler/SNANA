@@ -2390,7 +2390,6 @@ int init_primary_SEDMODEL(char *refname, int NLAM,
 
 int IFILTSTAT_SEDMODEL(int ifilt_obs, double z) ;
 
-double gridval_SIMSED(int ipar,  int ibin);
 double nearest_gridval_SIMSED (int ipar, double lumipar );
 
 void print_sim_help(void);

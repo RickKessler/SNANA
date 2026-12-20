@@ -142,7 +142,7 @@ int init_genmag_SIMSED(char *VERSION      // SIMSED version
   int NZBIN, IZSIZE, ifilt, ifilt_obs, ised, istat, IS_DIR, LENF;
   int retval = SUCCESS ;
 
-  bool USE_BINARY=false, USE_TESTMODE=false ;
+  bool USE_BINARY=false ;
   bool FORCE_SEDBINARY=false, FORCE_TABBINARY=false;
 
   char
@@ -167,7 +167,6 @@ int init_genmag_SIMSED(char *VERSION      // SIMSED version
 
   // get local logicals for bit-mask  options
   USE_BINARY      = ( OPTMASK &  OPTMASK_INIT_SIMSED_BINARY   ) > 0 ;
-  USE_TESTMODE    = ( OPTMASK &  OPTMASK_INIT_SIMSED_TESTMODE ) > 0 ;
   ISBATCH_SIMSED  = ( OPTMASK &  OPTMASK_INIT_SIMSED_BATCH    ) > 0 ;
 
   ISWGTMAP_SIMSED = ( strlen(WGTMAP_FILE) > 0 );
@@ -177,7 +176,7 @@ int init_genmag_SIMSED(char *VERSION      // SIMSED version
   if ( (OPTMASK & OPTMASK_INIT_SIMSED_BINARY2)> 0 )
     { FORCE_TABBINARY = true; USE_BINARY = true;  }
 
-  if ( NFILT_SEDMODEL == 0  && !USE_TESTMODE ) {
+  if ( NFILT_SEDMODEL == 0 ) {
     sprintf(c1err,"No filters defined ?!?!?!? " );
     sprintf(c2err,"Need to call init_filter_SEDMODEL");
     errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
@@ -185,7 +184,7 @@ int init_genmag_SIMSED(char *VERSION      // SIMSED version
 
 
   // get full path of kcor file ... as passed or in $SNDATA_ROOT/kcor
-  if ( BINARYFLAG_KCORFILENAME && !USE_TESTMODE ) {
+  if ( BINARYFLAG_KCORFILENAME ) {
     sprintf(kcorFile_gz, "%s.gz", kcorFile);
     bool ACCESS_KCOR = ( access(kcorFile,   F_OK) == 0 || 
 			 access(kcorFile_gz,F_OK) == 0 );
@@ -200,7 +199,7 @@ int init_genmag_SIMSED(char *VERSION      // SIMSED version
 
 
   // summarize filter info
-  if ( !USE_TESTMODE  ) {  filtdump_SEDMODEL(); }
+  filtdump_SEDMODEL();
 
   // ==========================================
   // construct path to SIMSED surfaces
@@ -296,10 +295,6 @@ int init_genmag_SIMSED(char *VERSION      // SIMSED version
   malloc_SEDFLUX_SEDMODEL(&TEMP_SEDMODEL,0,0,0, fnam);
   read_SIMSED_INFO(SIMSED_PATHMODEL);
   dump_SIMSED_INFO();
-
-  // - - - - - - - - - - - - - - - - - - - - 
-  if ( USE_TESTMODE ) { return(retval); } // July 28 2018
-  // - - - - - - - - - - - - - - - - - - - - 
 
 
   // determine SEDMODEL.MXDAY from ASCII or binary file
@@ -1020,12 +1015,6 @@ int read_SIMSED_INFO(char *PATHMODEL) {
 } // end of read_SIMSED_INFO
 
 
-// allow fortran call
-int read_simsed_info__(char *PATHMODEL ) { 
-  int NSED = read_SIMSED_INFO(PATHMODEL);
-  return(NSED);
-}
-
 // ===============================
 int IS_INDEX_SIMSED(char *parName) {
 
@@ -1303,23 +1292,6 @@ int pick_SIMSED_BY_WGT(void){
   return ISED; 
 
 } //end pick_SIMSED_BY_WGT
-
-// **********************************************
-void dump_SIMSED_WGT(int NSED, char *msg) {
-  int ISED;
-  double WGT;
-  char fnam[] = "dump_SIMSED_WGT";
-
-  // ---------- BEGIN --------
-
-  printf(" xxx %s: --------------------------- \n", fnam);
-  for ( ISED = 1; ISED <= NSED ; ISED++ ){
-    WGT = SEDMODEL.PARVAL[ISED][SEDMODEL.IPAR_WGT];
-    printf(" xxx %s: WGT[ISED=%d] = %f (%s)\n",
-	   fnam, ISED, WGT, msg);
-  }
-  fflush(stdout);
-} // end dump_SIMSED_WGT
 
 
 // **********************************************

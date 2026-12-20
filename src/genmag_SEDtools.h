@@ -368,7 +368,6 @@ void check_sedflux_bins(int ised, char *VARNAME,
 			int NBIN, double VAL0, double BINSIZE);
 void check_surveyDefined_SEDMODEL(void);
 
-double gridval_SIMSED(int ipar, int ibin);
 double nearest_gridval_SIMSED (int ipar, double lumipar );
 
 int NPAR_SEDMODEL(void);
@@ -395,7 +394,6 @@ double UVLAM_EXTRAP_RESTLAMMIN_FILTERCEN(double UVLAM);
 
 void print_ranges_SEDMODEL(char *NAME, SEDMODEL_FLUX_DEF *SEDFLUX);
 
-void FLUX_SCALE_SEDMODEL(double SCALE, SEDMODEL_FLUX_DEF *SEDFLUX);
 
 bool found_fluxerr_SEDMODEL(char *sedFile);
 

@@ -16,7 +16,9 @@
 #                  but not caught on Midway.
 #
 # Nov 20 2026 RK - add link to genmag_detcor.o
-# Dec 20 2026 RK - remove sntable_dump since sntable_dump.py no longer calls C-code
+# Dec 20 2026 RK 
+#  - remove sntable_dump since sntable_dump.py no longer calls C-code
+#  - remove obsolete (unused) sntable_combine program
 #
 # ===========================================================================
 
@@ -207,7 +209,6 @@ SNANA_EXECUTABLES = \
 	$(BIN)/wfit.exe \
 	$(BIN)/SALT2mu.exe \
 	$(BIN)/combine_fitres.exe \
-	$(BIN)/sntable_combine.exe \
 	$(BIN)/SIMSED_extractSpec.exe \
 	$(BIN)/SIMSED_check.exe \
 	$(BIN)/SIMSED_rebin.exe \
@@ -218,8 +219,7 @@ SNANA_EXECUTABLES = \
 # Usage: make snlc_sim  OR  make wfit  etc.
 # ---------------------------------------------------------------------------
 .PHONY: snlc_sim snana snlc_fit psnid kcor wfit SALT2mu \
-        combine_fitres sntable_combine \
-        SIMSED_extractSpec SIMSED_check SIMSED_rebin simlib_coadd
+        combine_fitres SIMSED_extractSpec SIMSED_check SIMSED_rebin simlib_coadd
 
 snlc_sim:        $(BIN)/snlc_sim.exe
 snana:           $(BIN)/snana.exe
@@ -230,7 +230,7 @@ wfit:            $(BIN)/wfit.exe
 SALT2mu:         $(BIN)/SALT2mu.exe
 combine_fitres:  $(BIN)/combine_fitres.exe
 #xxx mark sntable_dump:    $(BIN)/sntable_dump.exe
-sntable_combine: $(BIN)/sntable_combine.exe
+#xxx mark sntable_combine: $(BIN)/sntable_combine.exe
 SIMSED_extractSpec: $(BIN)/SIMSED_extractSpec.exe
 SIMSED_check:    $(BIN)/SIMSED_check.exe
 SIMSED_rebin:    $(BIN)/SIMSED_rebin.exe
@@ -556,9 +556,9 @@ $(OBJ)/combine_fitres.o: $(SRC)/combine_fitres.c
 #	(cd $(OBJ); $(CC) $(SNCFLAGS) $(IGSL) $(ICFITSIO) $(SRC)/sntable_dump.c)
 # xxxxxxxxxxxx
 
-$(OBJ)/sntable_combine.o: $(SRC)/sntable_combine.c $(SRC)/sntools_table.h
-	$(MKDIR_P) $(OBJ)
-	(cd $(OBJ); $(CC) $(SNCFLAGS) $(IGSL) $(ICFITSIO) $(SRC)/sntable_combine.c)
+#$(OBJ)/sntable_combine.o: $(SRC)/sntable_combine.c $(SRC)/sntools_table.h
+#	$(MKDIR_P) $(OBJ)
+#	(cd $(OBJ); $(CC) $(SNCFLAGS) $(IGSL) $(ICFITSIO) $(SRC)/sntable_combine.c)
 
 $(OBJ)/SIMSED_extractSpec.o: $(SRC)/SIMSED_extractSpec.c $(SRC)/genmag_SEDtools.c
 	$(MKDIR_P) $(OBJ)
@@ -684,17 +684,17 @@ $(BIN)/combine_fitres.exe: $(OBJ)/combine_fitres.o \
 #		$(OBJ_OUTPUT) \
 #		$(LGSL) $(LROOT) $(LCFITSIO) -lm $(CPPLIB)
 #	cd $(OBJ); rm -f sntable_dump.o
-# xxxxxxxx end mark xxxxxxx
-
-$(BIN)/sntable_combine.exe: $(OBJ)/sntable_combine.o \
-	$(OBJ)/sntools.o $(OBJ)/sntools_table.o
-	$(MKDIR_P) $(BIN)
-	$(CC) -o $@ $(SNLDFLAGS) \
-		$(OBJ)/sntable_combine.o \
-		$(OBJ)/sntools.o \
-		$(OBJ_OUTPUT) \
-		$(LGSL) $(LROOT) $(LCFITSIO) -lm $(CPPLIB)
-	cd $(OBJ); rm -f sntable_combine.o
+#
+#$(BIN)/sntable_combine.exe: $(OBJ)/sntable_combine.o \
+#	$(OBJ)/sntools.o $(OBJ)/sntools_table.o
+#	$(MKDIR_P) $(BIN)
+#	$(CC) -o $@ $(SNLDFLAGS) \
+#		$(OBJ)/sntable_combine.o \
+#		$(OBJ)/sntools.o \
+#		$(OBJ_OUTPUT) \
+#		$(LGSL) $(LROOT) $(LCFITSIO) -lm $(CPPLIB)
+#	cd $(OBJ); rm -f sntable_combine.o
+# xxxxxxxxx end mark 
 
 $(BIN)/SIMSED_extractSpec.exe: $(OBJ)/SIMSED_extractSpec.o \
 	$(OBJ)/sntools.o $(OBJ)/genmag_SEDtools.o \

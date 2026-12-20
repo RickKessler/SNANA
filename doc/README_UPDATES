@@ -24504,7 +24504,7 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
        See more details uncer misc below.
 
    snlc_sim.c
-     + lots of sim speed-up fixes, mainly reading SIMLIB_FILE; see SNANA issue 1853;
+     + sim speed-up fixes, mainly reading SIMLIB_FILE; see SNANA issue 1853;
        Speed-up is about x2.
 
      + sim/sntools_dataformat_fits.c, 
@@ -24524,7 +24524,7 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
       
          *****  USEFUL(v12_02h) *****
          
-   Finally fix sim to read gzipped SIMLIB_FILE #1852 ... but not yet tested.
+   Finally fixed sim to read gzipped SIMLIB_FILE #1852 ... but not yet tested.
 
          *****  MISCELLANEOUS(v12_02h) *****
 
@@ -24638,6 +24638,21 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
       + remove OPTMASK_INIT_SIMSED_TESTMODE (only used by SIMSED_check.c)
       + remove unused functions (no callers anywhere): dump_SIMSED_WGT,
         read_simsed_info__, gridval_SIMSED, FLUX_SCALE_SEDMODEL, check_wavecor_SEDMODEL
+
+
+# =============================================================
+         v12_02i (Dec 20 2026) <--- start date of git tag
+
+         ***** IMPORTANT(v12_02i) *****
+      
+         *****  USEFUL(v12_02i) *****
+
+   new util test_sntools_table.py to illustrate how to use sntools_table.
+         
+         *****  MISCELLANEOUS(v12_02i) *****
+
+    Begin using def main() in python codes.
+    [Finally read why this is better than writing code under if __name__ == "__main__":]
 
 END:
 

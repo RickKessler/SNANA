@@ -508,7 +508,7 @@ def list_variables(input_file, fmt, table_name):
 # ======= MAIN ============
 # =========================
 
-if __name__ == "__main__":
+def main():
 
     input_args = get_args()
     config     = Namespace()
@@ -569,6 +569,10 @@ if __name__ == "__main__":
     if input_args.VERBOSE:
         print_elapse_time(config.t0)
 
+    return
+
+if __name__ == "__main__":
+    main()
     sys.exit(0)
 
     # === END ===

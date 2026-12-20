@@ -236,8 +236,7 @@ def create_aux_files(version, survey, filters, args):
     # end create_aux_files
 
 # ==============================
-if __name__ == "__main__":
-
+def main():
     #print(f"HEADER_OVERRIDE_FILE = \n{HEADER_OVERRIDE_FILE}\n")
 
     setup_logging()
@@ -268,5 +267,9 @@ if __name__ == "__main__":
     logging.info(' Done')
     logging.info(' Remember to update README files')
 
-# === end ===
+    return
+
+    # === end ===
        
+if __name__ == "__main__":
+    main()

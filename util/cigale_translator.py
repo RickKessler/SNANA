@@ -661,8 +661,8 @@ def cigale_to_snana(args, config, mode):
     )
     print(f"Wrote {n_gal} galaxies ({n_rows} grid rows) to {output_path}", file=sys.stderr)
 
-
-if __name__ == "__main__":
+# =========================================
+def main():
 
     # Read command-line arguments
     args = get_args()
@@ -686,4 +686,10 @@ if __name__ == "__main__":
 
     print(f"DONE.", file=sys.stderr)
 
+    return
+
     # === END: ====
+
+# ===============================
+if __name__ == "__main__":
+    main()

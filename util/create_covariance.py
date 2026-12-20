@@ -3187,8 +3187,7 @@ def tracemalloc_snapshot(args,comment):
     return  # end tracemalloc_snapshot
 
 # ===================================================
-if __name__ == "__main__":
-
+def main():
 
     setup_logging()
     logging.info(f"# ========== BEGIN create_covariance {tnow} ===============")
@@ -3209,5 +3208,9 @@ if __name__ == "__main__":
 
 
     logging.info('Done.')
-
+    return
     # end main
+
+# =============================
+if __name__ == "__main__":
+    main()

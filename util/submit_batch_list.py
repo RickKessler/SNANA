@@ -352,9 +352,7 @@ def run_submit(infile_list, outdir_list, SUBMIT_INFO ):
 # ===================================
 # ============== MAIN ===============
 # ===================================
-
-if __name__ == "__main__":
-
+def main():
     setup_logging()
 
     job_string = ' '.join(sys.argv)
@@ -403,8 +401,10 @@ if __name__ == "__main__":
     logging.info(f"")
     logging.info(f"Done.")
     logging.info(f"All jobs reported {STRING_SUCCESS} in {ALL_DONE_FILE}")
-    sys.exit(0)
+    return
 
     # === END ===
 
-    
+if __name__ == "__main__":
+    main()
+    sys.exit(0)

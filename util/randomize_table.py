@@ -118,7 +118,7 @@ def is_rowkey(line):
 # =================================================
 # =================================================
 
-if __name__ == "__main__":
+def main():
     args   = get_args() 
 
     input_file  = args.input_table_file
@@ -132,4 +132,9 @@ if __name__ == "__main__":
     
     print(f'\n Done writing {nrow} randomizing table rows in {output_file}')
 
+    return
+
     # === end main ===
+
+if __name__ == "__main__":
+    main()

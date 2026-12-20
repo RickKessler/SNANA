@@ -2106,8 +2106,7 @@ def write_hostlib_files(args, config, df_cat):
 
 
 # ===================================================
-if __name__ == "__main__":
-
+def main():
     setup_logging()
     logging.info("# ========== BEGIN make_simsed_binaries ===============")
 
@@ -2159,5 +2158,11 @@ if __name__ == "__main__":
     
     logging.info("Done.")
     
+    return
+
+# =============================
+if __name__ == "__main__":
+    main()
+
     # === END: ===
     

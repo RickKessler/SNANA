@@ -70,8 +70,7 @@ def check_string_exist(args):
     return ierr
 
 # =============================================
-if __name__ == "__main__":
-    
+def main():
     args  = get_args()
     setup_logging()
 
@@ -102,8 +101,9 @@ if __name__ == "__main__":
 
     ierr = check_string_exist(args)
     logging.info(f"Return ierr={ierr}")
-
-
+    
     sys.exit(ierr)
     # ==== END: =====
 
+if __name__ == "__main__":
+    main()

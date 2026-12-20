@@ -327,8 +327,7 @@ def print_summary(args):
 # =============================================
 #       MAIN
 # =============================================
-if __name__ == "__main__":
-
+def main():
     # read command-line arguments
     args  = get_args()
 
@@ -363,6 +362,10 @@ if __name__ == "__main__":
     # - - - - - - 
     print_summary(args)
 
+    return
+
     # END main
 
-
+# ===========================
+if __name__ == "__main__":
+    main()

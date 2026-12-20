@@ -1821,8 +1821,7 @@ def compress_output(ISTAGE,config):
 #
 # =====================================
 
-if __name__ == "__main__":
-
+def main():
     setup_logging()
     cmd = ' '.join(sys.argv)
     logging.info(f"# ========== BEGIN ===============")
@@ -1906,5 +1905,8 @@ if __name__ == "__main__":
     ISTAGE += 1
     compress_output(ISTAGE,config)
 
-# === END ===
+    return
+    # === END ===
 
+if __name__ == "__main__":
+    main()

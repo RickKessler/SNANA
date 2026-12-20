@@ -472,7 +472,7 @@ def make_summary(info_dict):
     return
 
 # ===================================================
-if __name__ == "__main__":
+def main():
     try:
         setup_logging()
         logging.info("# ========== BEGIN make_simsed_binaries ===============")
@@ -517,6 +517,10 @@ if __name__ == "__main__":
     except Exception as e:
         logging.exception(e)
         raise e
+
+# =================================
+if __name__ == "__main__":
+    main()
 
 
 

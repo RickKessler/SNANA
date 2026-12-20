@@ -139,9 +139,7 @@ def check_Cflag(iflag):
 # =========================
 # ======= MAIN ============
 # =========================
-
-if __name__ == "__main__":
-
+def main():
     print('LIST_CFLAG = %s'%LIST_CFLAG )
     print('Number of C preproc flags: %s'%NCFLAG)
 
@@ -150,5 +148,8 @@ if __name__ == "__main__":
 
     print('\n Done.')
 
-# ========= END MAIN ================
+    # ========= END MAIN ================
+
+if __name__ == "__main__":
+    main()
 

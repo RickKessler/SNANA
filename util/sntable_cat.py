@@ -270,10 +270,14 @@ def exec_table_cat(INPUTS):
 # ============== MAIN ===============
 # ===================================
 
-if __name__ == "__main__":
-
+def main():
     INPUTS = parse_args()
 
     # Nov 24 2026: all python, works with gz or npz
     exec_table_cat(INPUTS)
+    
+    return
 
+
+if __name__ == "__main__":
+    main()

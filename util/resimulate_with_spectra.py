@@ -402,7 +402,7 @@ def print_verbose_main(config_dic, cids_mjd_rows):
 # =============================================
 #       MAIN
 # =============================================
-if __name__ == "__main__":
+def main():
     logging.basicConfig(format='%(levelname)s:%(message)s', level=logging.DEBUG)
     no_resim, verbose, perfect, config_dic, Help, extra_sim_args = get_args()
     cid_mjd_rows = config_dic['CID_MJD_LIST'] 
@@ -414,3 +414,9 @@ if __name__ == "__main__":
         cid = row.split()[0]
         mjds = row.split()[1:] 
         process_cid(cid, mjds, config_dic) 
+
+    return
+
+# ==============
+if __name__ == "__main__":
+    main()

@@ -114,8 +114,7 @@ def restore_SIM(info):
     return
 
 # ==================================================
-if __name__ == "__main__":
-
+def main():
     info = Namespace()
     info.install_tar_file = get_install_tar_file(SNDATA_ROOT_TOPDIR)
     
@@ -127,7 +126,11 @@ if __name__ == "__main__":
 
     print(f"\n Done with {STRING_SNDATA_ROOT} intall.")
     
+    return
+
     # == END: ===
     
  
+if __name__ == "__main__":
+    main()
 

@@ -564,9 +564,7 @@ def print_cov_results(args, results_dict):
 
 # ============================================================    
 # ============================================================    
-
-if __name__ == "__main__":
-
+def main():
     args = get_args()
     args = parse_cidpair(args)
     covinfo = read_covinfo(args)
@@ -596,4 +594,12 @@ if __name__ == "__main__":
     }
     print_cov_results(args, results_dict)
 
+    return
     # === END: ===
+
+# ================================
+if __name__ == "__main__":
+    main()
+
+
+

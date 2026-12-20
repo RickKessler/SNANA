@@ -518,8 +518,7 @@ def combine_all_plots(args, plot_info):
     return  False # end combine_all_plots
 
 # ===================================================
-if __name__ == "__main__":
-    
+def main():
     setup_logging()
     logging.info("# ========== BEGIN plot_simlib ===============")
     args   = get_args()
@@ -552,4 +551,9 @@ if __name__ == "__main__":
 
     logging.info(f"Done.")
     
+    return
+
     # == END: ===
+
+if __name__ == "__main__":
+    main()

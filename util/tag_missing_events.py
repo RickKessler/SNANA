@@ -100,8 +100,7 @@ def write_output(args, df):
     return
 
 # ===================================================
-if __name__ == "__main__":
-
+def main():
     setup_logging()
     logging.info(f"# ========== BEGIN tag_missing_events.py ===============")
 
@@ -170,4 +169,9 @@ if __name__ == "__main__":
         print(f"\n xxx ucid_index ({len(ucid_index)}) = \n{ucid_index[:20]}" )
         print(f"\n xxx n_rej(sorted/unsorted) = \n{n_reject_sorted}\n\n{n_reject}")
         
+    return
     # === END:
+
+# ===============
+if __name__ == "__main__":
+    main()

@@ -3608,8 +3608,7 @@ def  write_tf_cuts(args, key_name, plot_info, name_legend):
 # ===================================================
 #   Add main, June 2024
 # ========================================
-if __name__ == "__main__":
-
+def main():
     setup_logging()
     logging.info("# ========== BEGIN plot_table.py  ===============")
     logging.info(f"matliblib version: {matplotlib.__version__}")
@@ -3669,7 +3668,10 @@ if __name__ == "__main__":
 
     logging.info('Done making plots')
     
+    return
+
     # === END: ====
     
-
+if __name__ == "__main__":
+    main()
     

@@ -613,8 +613,7 @@ def get_fluxerr_frac(magerr):
     # end
 
 # =============================================
-if __name__ == "__main__":
-
+def main():
     # read command-line arguments
     args  = get_args()
 
@@ -629,6 +628,11 @@ if __name__ == "__main__":
     else:
         print_info(info_fitres)
 
+
+    return
     # end main
 
+# ============================
+if __name__ == "__main__":
+    main()
 

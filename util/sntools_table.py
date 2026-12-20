@@ -103,9 +103,9 @@ def print_table_header(table_file):
     #   #   KEY:         value             <- indented item in section
     #   #
     # Values are aligned in a single column. Works for text, gzipped text,
-    # and NPZ since get_table_header returns the same dictionary structure.
+    # and NPZ since read_table_header returns the same dictionary structure.
 
-    header = get_table_header(table_file)
+    header = read_table_header(table_file)
 
     if not header:
         print(f"# No header found in {table_file}")
@@ -145,7 +145,7 @@ def print_table_header(table_file):
 
     return
 
-def get_table_header(table_file):
+def read_table_header(table_file):
     if isfile_npz(table_file):
         header_dict = read_table_header_npz(table_file)
     else:
@@ -318,6 +318,9 @@ def isfile_npz(fname):
 
 def isfile_gz(fname):
     return str(fname).lower().endswith('.gz')
+
+def isfile_text(fname):
+    return str(fname).lower().endswith('text')
 
 def isfile_root(fname):
     return str(fname).lower().endswith('.root')

@@ -1192,7 +1192,7 @@ def printSummary(versionInfo):
 # ======= MAIN ============
 # =========================
 
-if __name__ == "__main__":
+def main():
 
     # parse input argument(s)
     args   = get_args() 
@@ -1274,5 +1274,10 @@ if __name__ == "__main__":
     
     print('\n Done.\n')
 
-# ========= END MAIN ================
+    return
 
+    # ========= END MAIN ================
+
+# =========================
+if __name__ == "__main__":
+    main()

@@ -202,7 +202,7 @@ def update_backup_log(backup_dict) :
 #
 # ==================================================
 # ==================================================
-if __name__ == "__main__":
+def main():
 
     print(f"\n")
     print(f" SNDATA_ROOT : {SNDATA_ROOT}")
@@ -228,7 +228,11 @@ if __name__ == "__main__":
           f"     {backup_dict['NEW_LOG_FILE']} \n")
 
     sys.stdout.flush()
-    exit(0)
 
+    return
     # end
 
+# ===================================
+if __name__ == "__main__":
+    main()
+    exit(0)

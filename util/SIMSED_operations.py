@@ -31,7 +31,8 @@
 #                        --z 0.05 --snr 20 100 --seed 123 --format snana --T0 58000 --output spec_dir
 #
 # SAFETY (hard rules, enforced in check_write_path()):
-#   1. nothing is ever written under $SNDATA_ROOT (public area);
+#   1. nothing is ever written under $SNDATA_ROOT (public area), except under
+#      $SNDATA_ROOT/SIM (open to everyone, excluded from the public release);
 #   2. input files are never overwritten: nothing is written inside the input
 #      model directory and the script never deletes anything.
 #
@@ -69,8 +70,11 @@ H0_DEFAULT   = 70.0
 
 PROGRAM_NAME = "SIMSED_operations"
 
+NMAX_WARN_PRINT = 20       # --check: print only the first NMAX_WARN_PRINT warnings
+NWARN_PRINTED   = 0        # (all warnings are still counted for the summary)
+
 # ---- globals used by the write-protection logic ----
-PROTECT = { 'sndata_root': None, 'model_dir': None, 'input_files': set() }
+PROTECT = { 'sndata_root': None, 'sim_dir': None, 'model_dir': None, 'input_files': set() }
 
 
 def abort(msg):
@@ -92,6 +96,9 @@ def init_write_protection(model_dir=None):
     snroot = os.environ.get('SNDATA_ROOT')
     if snroot:
         PROTECT['sndata_root'] = real(snroot)
+        # exception: $SNDATA_ROOT/SIM is writable by everyone and is excluded
+        # from the public distribution (see backup_SNDATA_ROOT.py)
+        PROTECT['sim_dir'] = real(os.path.join(snroot, 'SIM'))
     if model_dir:
         PROTECT['model_dir'] = real(model_dir)
 
@@ -99,8 +106,10 @@ def check_write_path(path):
     """ Abort unless it is safe to write to path (file or directory).
         Called before EVERY creation of a file or directory. """
     r = real(path)
-    if PROTECT['sndata_root'] and is_inside(r, PROTECT['sndata_root']):
-        abort(f"refuse to write under $SNDATA_ROOT (public area):\n"
+    if PROTECT['sndata_root'] and is_inside(r, PROTECT['sndata_root']) \
+       and not is_inside(r, PROTECT['sim_dir']):
+        abort(f"refuse to write under $SNDATA_ROOT (public area), "
+              f"except under $SNDATA_ROOT/SIM:\n"
               f"          {path}  ->  {r}\n"
               f"          Use --output to select a private directory.")
     if PROTECT['model_dir'] and is_inside(r, PROTECT['model_dir']):
@@ -159,9 +168,13 @@ def get_args():
                         "the current directory, e.g. under $SNDATA_ROOT, or by "
                         "parallel jobs into the same place). Never inside "
                         "$SNDATA_ROOT or inside the input model.")
+    P.add_argument("--verbose", "-v", action="store_true",
+                   help="--check: print one line per SED (default: progress every 10%%)")
     P.add_argument("--clobber", action="store_true",
                    help="allow re-using an existing --output; only files written "
-                        "by this script are overwritten, nothing is deleted")
+                        "by this script are overwritten (--extract: spectrum "
+                        "files are overwritten instead of appended); "
+                        "nothing is deleted")
 
     # ---- check
     g = P.add_argument_group("--check options")
@@ -451,9 +464,14 @@ def op_check(args, path_model):
             abort(f"no wavelengths of {sed} inside --lamrange")
         lam_use = lam[sel]
         fl      = flux[:, sel] * info['scale']
-        print(f"  {sed}  (ised {ised} of {nsed}):   "
-              f"{day[0]:.1f} < DAY < {day[-1]:.1f}     "
-              f"{lam_use[0]:.1f} < LAM < {lam_use[-1]:.1f}")
+        if args.verbose:
+            print(f"  {sed}  (ised {ised} of {nsed}):   "
+                  f"{day[0]:.1f} < DAY < {day[-1]:.1f}     "
+                  f"{lam_use[0]:.1f} < LAM < {lam_use[-1]:.1f}")
+        elif ised == 1 or ised == nsed or ised % max(1, nsed//10) == 0:
+            print(f"  Checked {ised} of {nsed} SEDs  (last: {sed};  "
+                  f"{day[0]:.1f} < DAY < {day[-1]:.1f},  "
+                  f"{lam_use[0]:.1f} < LAM < {lam_use[-1]:.1f})")
 
         nwarn_d2, nwarn_lp = check_one_sed(ised, day, lam_use, fl, args, lam)
         if nwarn_d2 > 0: nsedwarn['d2'] += 1
@@ -462,7 +480,9 @@ def op_check(args, path_model):
         nwarntot['lastpeak'] += nwarn_lp
 
     t_read = time.time() - t_start
-    print(f"\n WARNING SUMMARY")
+    print_warning_definitions(args)
+    print(f"\n WARNING SUMMARY  (printed {min(NWARN_PRINTED, NMAX_WARN_PRINT)} "
+          f"of {NWARN_PRINTED} warnings)")
     print(f" Number of SED files with: ")
     print(f"\t d^2MAG/d^2DAY warning: {nsedwarn['d2']} of {nsed} "
           f"(NwarnTOT={nwarntot['d2']})")
@@ -472,6 +492,43 @@ def op_check(args, path_model):
           f"memory per SED flux table: {nbytes/1.0e6:.1f} MB "
           f"(all SEDs would need {nsed*nbytes/1.0e6:.0f} MB)")
     print("\n Done.")
+
+
+def print_warning_definitions(args):
+    """ remind humans what each WARNING means (printed at end of --check) """
+    print(f"""
+ WARNING DEFINITIONS
+ (each SED is integrated into ~{args.box_width:.0f} A wide box filters; 
+  a WARNING is for one box filter of one SED; 'ised' is the SED number in SED.INFO.)
+
+ d^2MAG/d^2DAY :
+    Second derivative of the box-filter magnitude vs. DAY, computed from 3
+    consecutive DAY bins, is larger than {args.warn_d2mag} mag/day^2.
+    Meaning: the light curve is not smooth (bumps, noise, or too coarse DAY bins),
+    so interpolation between DAY bins can give wiggles in the simulated light curves.
+    Ignored: the rising part (mag decreasing), epochs with flux <= 0, and epochs
+    with flux < {args.peak_frac} x peak flux (faint tail is noisy and not important).
+    Printed: d^2 = [slope(day2-day3) - slope(day1-day2)] / [mean-day difference],
+    DAY of the first bin, and PeakFrac = flux(first bin)/flux(peak).
+
+ MAG(LAST)-MAG(PEAK) :
+    mag(last DAY) - mag(peak) is smaller than {args.warn_lastpeak} mag,
+    i.e. the flux at the last DAY bin is still above {10**(-0.4*args.warn_lastpeak):.1e} x peak flux.
+    Meaning: the SED time series ends too early (or truncates abruptly), so the
+    late-time light curve is cut off or must be extrapolated by the simulation.
+    Consider extending the model to later DAY, or check the extrapolation options.
+""")
+
+
+def print_warning(text):
+    """ print the first NMAX_WARN_PRINT warnings only; caller still counts all """
+    global NWARN_PRINTED
+    if NWARN_PRINTED < NMAX_WARN_PRINT:
+        print(text)
+    elif NWARN_PRINTED == NMAX_WARN_PRINT:
+        print(f"    ... further WARNINGs are not printed "
+              f"(NMAX_WARN_PRINT={NMAX_WARN_PRINT}); see summary for totals")
+    NWARN_PRINTED += 1
 
 
 def check_one_sed(ised, day, lam, flux, args, lam_full):
@@ -501,7 +558,7 @@ def check_one_sed(ised, day, lam, flux, args, lam_full):
         if flast <= 0.0: flast = 1.0E-30
         magdif = -2.5*math.log10(flast/fpeak)
         if magdif < args.warn_lastpeak:
-            print(f"    {wstr}: mag(Last)-mag(peak)={magdif:.1f} < {args.warn_lastpeak:.1f}")
+            print_warning(f"    {wstr}: mag(Last)-mag(peak)={magdif:.1f} < {args.warn_lastpeak:.1f}")
             nwarn_lp += 1
 
         # 2nd derivative of mag vs day
@@ -516,8 +573,8 @@ def check_one_sed(ised, day, lam, flux, args, lam_full):
             davg01 = 0.5*(day[i+1]+day[i]);  davg12 = 0.5*(day[i+2]+day[i+1])
             d2 = abs(s12 - s01)/(davg12 - davg01)
             if d2 > args.warn_d2mag:
-                print(f"  {wstr}: d^2 = {s12-s01:.2f}/{davg12-davg01:.2f} = {d2:.2f} "
-                      f"(DAY={day[i]:.2f}, PeakFrac={f0/fpeak:.2f})")
+                print_warning(f"  {wstr}: d^2 = {s12-s01:.2f}/{davg12-davg01:.2f} = {d2:.2f} "
+                              f"(DAY={day[i]:.2f}, PeakFrac={f0/fpeak:.2f})")
                 nwarn_d2 += 1
     return nwarn_d2, nwarn_lp
 
@@ -1020,9 +1077,19 @@ def write_spectrum(args, outdir, epochs, ep, e, lam, fl, fle, sel, errflag, z, d
     path   = spec_filename(args, outdir, epochs, ep)
     snana  = (args.format == "snana")
     nspec  = len(epochs)
-    # append if the file existed before this run, or was already written in this run
-    mode = "at" if os.path.exists(path) else "wt"
+    # First write to a file in this run: overwrite if --clobber, else append if the
+    # file exists (C behavior: header lines may be prepared beforehand).
+    # Later writes in this run (several epochs, same file) always append.
+    if path in done:
+        mode = "at"
+    elif args.clobber:
+        mode = "wt"
+    else:
+        mode = "at" if os.path.exists(path) else "wt"
+    done[path] = True
     word = "Append" if mode == "at" else "Write"
+    # (message printed BEFORE the file contents, so that --dump_lam lines come after it)
+    print(f" {word} extracted spectrum to : {path}")
     with open_write(path, mode) as f:
         if snana and ep == 1:
             f.write("#============\n# \n# Simulated spectra below.  \n# \n#============\n\n")
@@ -1051,7 +1118,6 @@ def write_spectrum(args, outdir, epochs, ep, e, lam, fl, fle, sel, errflag, z, d
             f.write(f"END_SPEC{ep:02d}:\n\n")
         if snana and ep == nspec:
             f.write("#END:\n")
-    print(f" {word} extracted spectrum to : {path}")
 
 # =====================================================
 #          MAIN

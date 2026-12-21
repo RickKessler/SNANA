@@ -24660,6 +24660,17 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
         causing a race condition where ITER1 BBC job crashes because the
         target sym link hasn't been created yet.
 
+      + in case 'mv -T' fails an another system, the user can manually set
+          ITER1_SYMLINKS_INPUTS_FITOPT = False (default = True) 
+        to replace sym link logic with hard copy of INPUT_FITOPT* files
+        in bith ITER1 and ITER2.
+
+    sntable_cat.py
+      + to avoid another race condition with BBC, implement another 
+        Claude fix descrived in
+          https://github.com/RickKessler/SNANA/issues/1864
+
+
 END:
 
 

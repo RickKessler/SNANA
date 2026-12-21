@@ -1372,8 +1372,16 @@ class BBC(Program):
                         output_dir_iter2 = f"{output_dir}/{v_dir}"  
                         input_ff_iter1   = f"{output_dir_iter1}/{input_ff}"
                         input_ff_iter2   = f"../../{output_dir_base}/{v_dir}/{input_ff}"  # relative path
-                        cat_command = f"mv {input_ff_iter1} {cat_file_out} ; " \
-                                      f"ln -s {input_ff_iter2} {input_ff_iter1}"
+                        # Dec 2026: replace 'mv; ln -s' with atomic python function
+                        # to avoid race with iter1 BBC jobs that may still be reading
+                        # input_ff_iter1. See util.move_file_leave_symlink.
+                        util_dir    = os.path.dirname(os.path.abspath(__file__))
+                        py_cmd      = f"import sys; sys.path.insert(0,'{util_dir}'); " \
+                                      f"import submit_util as util; " \
+                                      f"util.move_file_leave_symlink(" \
+                                      f"'{input_ff_iter1}','{cat_file_out}'," \
+                                      f"'{input_ff_iter2}')"
+                        cat_command = f'"{sys.executable}" -c "{py_cmd}"'
                     else:
                         cat_command    = f"{program_sntable_cat} \\\n " \
                                          f"  -i {cat_file_list} \\\n" \

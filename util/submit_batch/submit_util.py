@@ -204,6 +204,40 @@ def get_snana_version():
     snana_version = ret.stdout.replace('\n','')
     return snana_version
     
+def move_file_leave_symlink(file_src, file_dest, link_target):
+    # Dec 2026
+    # Move regular file file_src to file_dest, and leave a symbolic link at
+    # file_src (pointing to link_target, a path relative to dirname(file_src))
+    # such that file_src is never missing, even for an instant. Avoids the race
+    # of 'mv; ln -s' where another job (e.g. BBC iter1) opens file_src
+    # between the two commands.
+    #
+    # Steps: 1. hard link file_src -> file_dest  (both names, same inode)
+    #        2. create temp symlink next to file_src
+    #        3. os.replace(temp, file_src)  (atomic rename(2))
+    # Works on Linux and macOS (no GNU 'mv -T' needed). Only for files.
+    # If hard link fails (e.g. different file systems), fall back to
+    # non-atomic move + symlink.
+    tmp_link = os.path.join(os.path.dirname(file_src),
+                            f".{os.path.basename(file_src)}.tmp.{os.getpid()}")
+    try:
+        os.link(file_src, file_dest)
+    except OSError as e:
+        print(f" WARNING: hard link failed ({e}); using non-atomic mv + ln -s")
+        shutil.move(file_src, file_dest)
+        os.symlink(link_target, file_src)
+        return
+
+    try:
+        if os.path.lexists(tmp_link): os.unlink(tmp_link)
+        os.symlink(link_target, tmp_link)
+        os.replace(tmp_link, file_src)
+    except OSError:
+        if os.path.lexists(tmp_link): os.unlink(tmp_link)
+        raise
+
+    # end move_file_leave_symlink
+
 def replace_arg(arg_list, key, arg_new):
     # Created Aug 2022
     # replace key argument in arg_list with arg_new

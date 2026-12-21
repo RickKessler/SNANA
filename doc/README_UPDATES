@@ -24651,9 +24651,14 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
          
          *****  MISCELLANEOUS(v12_02i) *****
 
-    Begin using def main() in python codes.
+    Begin adding def main() in python codes.
     [Finally read why this is better than writing code under if __name__ == "__main__":]
     This change led to fixing subtle (but harmless) global-vs-logical bug in submit_batch_jobs.py
+
+    submit_prog_bbc.py
+      + let Claude improve "mv INPUT*.FITRES" between ITER1 and ITER2 without 
+        causing a race condition where ITER1 BBC job crashes because the
+        target sym link hasn't been created yet.
 
 END:
 

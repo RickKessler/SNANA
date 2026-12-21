@@ -145,6 +145,20 @@ def read_table(fname):
 
 # ===================================
 def write_table(df, fname, header, new_keys):
+    """Dec 21 2026: write to hidden temp file in same dir, then atomic rename.
+    Avoids partial output file under its final name; submit_prog_bbc.py
+    (and BBC jobs) start as soon as the final-name file exists, and previously
+    read truncated files ('gzip: unexpected end of file')."""
+    d, b = os.path.split(fname)
+    ftmp = os.path.join(d, f".{os.getpid()}.{b}")   # keep extension (.gz/.NPZ)
+    try:
+        _write_table_direct(df, ftmp, header, new_keys)
+        os.replace(ftmp, fname)
+    except BaseException:
+        if os.path.lexists(ftmp): os.unlink(ftmp)
+        raise
+
+def _write_table_direct(df, fname, header, new_keys):
     """header: {KEY: str} inherited keys. new_keys: {KEY: list or str}
     written after the inherited keys.
     Text: '# KEY: value', lists as one '#   - item' line per item.

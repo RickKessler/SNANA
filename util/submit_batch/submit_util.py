@@ -238,6 +238,27 @@ def move_file_leave_symlink(file_src, file_dest, link_target):
 
     # end move_file_leave_symlink
 
+def copy_file_keep_original(file_src, file_dest):
+    # Dec 2026
+    # Copy file_src to file_dest and leave file_src untouched, so that the
+    # file exists in both places (no symlink, no hard link). Copy goes to a
+    # hidden temp name in dirname(file_dest) and is then renamed (atomic), so
+    # file_dest never appears partially written.
+    # Uses rsync if available, else cp (portable fallback).
+    tmp_dest = os.path.join(os.path.dirname(file_dest),
+                            f".{os.getpid()}.{os.path.basename(file_dest)}")
+    if shutil.which('rsync') is not None:
+        cmd = ['rsync', '-a', file_src, tmp_dest]
+    else:
+        cmd = ['cp', '-p', file_src, tmp_dest]
+    try:
+        subprocess.run(cmd, check=True)
+        os.replace(tmp_dest, file_dest)
+    except BaseException:
+        if os.path.lexists(tmp_dest): os.unlink(tmp_dest)
+        raise
+    # end copy_file_keep_original
+
 def replace_arg(arg_list, key, arg_new):
     # Created Aug 2022
     # replace key argument in arg_list with arg_new

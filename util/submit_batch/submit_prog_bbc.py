@@ -206,6 +206,14 @@ FITOPT_STRING_NOREJECT = "NOREJECT" # optional part of FITOPT label
 OUTDIR_ITER1_SUFFIX    = "_ITER1"
 OUTDIR_ITER2_SUFFIX    = "_ITER2"
 
+# Dec 2026: how ITER2 gets the INPUT_FITOPT* files from ITER1.
+#  True  : hard link to ITER2 + atomic replace of ITER1 file by a symlink
+#          (fast, no copy; needs hard links + os.replace, same file system).
+#  False : desparation backup plan if mv -T fails (e.g., macOS?).
+#           copy (rsync, else cp) so INPUT_FITOPT* exist in both ITER1 and ITER2
+#           (slower, more disk, but works on any system). 
+ITER1_SYMLINKS_INPUTS_FITOPT = True
+
 
 KEYNAME_VARNAMES = "VARNAMES"
 TABLE_VARNAME_CID      = "CID"
@@ -1376,11 +1384,16 @@ class BBC(Program):
                         # to avoid race with iter1 BBC jobs that may still be reading
                         # input_ff_iter1. See util.move_file_leave_symlink.
                         util_dir    = os.path.dirname(os.path.abspath(__file__))
-                        py_cmd      = f"import sys; sys.path.insert(0,'{util_dir}'); " \
-                                      f"import submit_util as util; " \
-                                      f"util.move_file_leave_symlink(" \
+                        if ITER1_SYMLINKS_INPUTS_FITOPT :
+                            py_func = f"util.move_file_leave_symlink(" \
                                       f"'{input_ff_iter1}','{cat_file_out}'," \
                                       f"'{input_ff_iter2}')"
+                        else :
+                            # copy; ITER1 file is left in place
+                            py_func = f"util.copy_file_keep_original(" \
+                                      f"'{input_ff_iter1}','{cat_file_out}')"
+                        py_cmd      = f"import sys; sys.path.insert(0,'{util_dir}'); " \
+                                      f"import submit_util as util; {py_func}"
                         cat_command = f'"{sys.executable}" -c "{py_cmd}"'
                     else:
                         cat_command    = f"{program_sntable_cat} \\\n " \

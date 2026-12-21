@@ -36,7 +36,7 @@ extern"C" {
   int read_npz_factorized(char *npz_file, double **diag, double **U, int *K);
   int get_npz_filetype(char *npz_file);
 
-  // ---- table writer (buffered, spilled to compressed temp files, zipped at close)
+  // ---- table writer (buffered, compressed in memory, zipped at close)
   int  npz_table_create (char *fileName);
   int  npz_table_addcol (int h, char *varName, int icast, int strlen_max);
   void npz_table_append (int h, int icol, void *ptr);
@@ -1061,11 +1061,14 @@ int read_npz_factorized(char *npz_file, double **diag, double **U, int *K) {
 
 
 // =====================================================================
-//   NPZ table writer: buffer rows, deflate + spill to temp files every
+//   NPZ table writer: buffer rows, deflate into in-memory buffers every
 //   NFLUSH rows, assemble compressed .npz at close.
 //
 //   Handles tables > 4 GB (zip64 used only where needed).
 //   Env overrides:  SNANA_NPZ_NFLUSH (default 100)
+//                   SNANA_NPZ_MEMMAX_MB (default 1024): compressed data is held in RAM;
+//                     if a table exceeds this, it spills to <file>.tmp.<icol>.z files.
+//                     0 = always use temp files (old behavior).
 //                   SNANA_NPZ_LEVEL  (zlib 0-9, default 6; 0 = no compression)
 // =====================================================================
 #include <vector>
@@ -1082,18 +1085,21 @@ namespace {
   struct NPZCol {
     std::string name;  int icast;  int wsize;
     std::vector<char> buf;                 // at most NFLUSH rows
-    std::string tmpfile;  FILE *fp;        // compressed spill file
+    std::vector<char> comp;                // compressed stream, held in memory until the memory cap is hit
+    std::string tmpfile;  FILE *fp;  bool spilled;   // spill file; used only after the table exceeds its memory cap
     z_stream *zs;                          // persistent deflate stream (lazy init)
     uLong     crc;                         // crc32 of uncompressed data
     uint64_t  nraw, ncomp;                 // uncompressed / compressed byte counts
-    NPZCol() : icast(0), wsize(0), fp(NULL), zs(NULL), crc(0), nraw(0), ncomp(0) {}
+    NPZCol() : icast(0), wsize(0), fp(NULL), spilled(false), zs(NULL), crc(0), nraw(0), ncomp(0) {}
   };
 
   struct NPZTab {
     std::string file;  std::vector<NPZCol> col;
     size_t nrow, nbuf, nflush;  int level;  bool used;
+    uint64_t mem_used, mem_max;  bool spilled;   // compressed bytes held in RAM; cap; spilled to temp files?
     std::string header_json;  bool has_header;   // table header dictionary, stored as JSON
-    NPZTab() : nrow(0), nbuf(0), nflush(100), level(6), used(false), has_header(false) {}
+    NPZTab() : nrow(0), nbuf(0), nflush(100), level(6), used(false),
+            mem_used(0), mem_max((uint64_t)1024 << 20), spilled(false), has_header(false) {}
   };
   NPZTab NPZ_TAB[MXTABLE_NPZ];
 
@@ -1103,17 +1109,38 @@ namespace {
   void put32(std::vector<char> &v, uint32_t x) { for(int i=0;i<4;i++) v.push_back((char)((x>>(8*i))&0xFF)); }
   void putstr(std::vector<char> &v, const std::string &s) { v.insert(v.end(), s.begin(), s.end()); }
 
-  // deflate n bytes into this column's spill file. flushflag = Z_NO_FLUSH or Z_FINISH.
+  // deflate n bytes, appending to this column's in-memory compressed buffer. flushflag = Z_NO_FLUSH or Z_FINISH.
   // Input is fed in slices <= 1 GB because zlib's avail_in is 32-bit.
-  void col_deflate(NPZCol &c, int level, const char *in, size_t n, int flushflag) {
+  // Open column's spill file, move any in-memory compressed data into it.
+  void col_open_spill(NPZCol &c) {
+    c.spilled = true;
+    c.fp = fopen(c.tmpfile.c_str(), "wb");
+    if ( !c.fp ) { throw std::runtime_error("npz: cannot open " + c.tmpfile); }
+    if ( c.comp.size() > 0 && fwrite(c.comp.data(), 1, c.comp.size(), c.fp) != c.comp.size() )
+      { throw std::runtime_error("npz: write error " + c.tmpfile); }
+    std::vector<char>().swap(c.comp);
+  }
+
+  // Table exceeded its memory cap: move all compressed data to per-column temp files
+  // and write to files from here on.
+  void tab_spill(NPZTab &t) {
+    printf("  npz: %s exceeds %.1f MB compressed memory cap -> spilling to temp files\n",
+           t.file.c_str(), (double)t.mem_max/1048576.0);  fflush(stdout);
+    t.spilled = true;  t.mem_used = 0;
+    for (size_t i=0; i < t.col.size(); i++) {
+      if ( t.col[i].zs && !t.col[i].fp ) { col_open_spill(t.col[i]); }
+    }
+  }
+
+  void col_deflate(NPZTab &t, NPZCol &c, const char *in, size_t n, int flushflag) {
+    int level = t.level;
     if ( !c.zs ) {
       c.zs = new z_stream;  memset(c.zs, 0, sizeof(z_stream));
       // raw deflate (windowBits<0): zip stores raw streams.  memLevel 8 => ~256 KB/column
       if ( deflateInit2(c.zs, level, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY) != Z_OK )
         { throw std::runtime_error("npz: deflateInit2 failed"); }
-      c.fp = fopen(c.tmpfile.c_str(), "wb");
-      if ( !c.fp ) { throw std::runtime_error("npz: cannot open " + c.tmpfile); }
       c.crc = crc32(0L, Z_NULL, 0);
+      if ( t.spilled ) { col_open_spill(c); }
     }
     const size_t SLICE = (size_t)1 << 30;
     size_t done = 0;
@@ -1132,18 +1159,26 @@ namespace {
         int ret = deflate(c.zs, ff);
         if ( ret == Z_STREAM_ERROR ) { throw std::runtime_error("npz: deflate error"); }
         size_t have = ZOUT.size() - c.zs->avail_out;
-        if ( have && fwrite(ZOUT.data(), 1, have, c.fp) != have )
-          { throw std::runtime_error("npz: write error " + c.tmpfile); }
+        if ( have ) {
+          if ( c.fp ) {
+            if ( fwrite(ZOUT.data(), 1, have, c.fp) != have )
+              { throw std::runtime_error("npz: write error " + c.tmpfile); }
+          } else {
+            c.comp.insert(c.comp.end(), (char*)ZOUT.data(), (char*)ZOUT.data() + have);
+            t.mem_used += have;
+          }
+        }
         c.ncomp += have;
       } while ( c.zs->avail_out == 0 );
       done += m;
     } while ( done < n );
+    if ( flushflag != Z_FINISH && !t.spilled && t.mem_used > t.mem_max ) { tab_spill(t); }
   }
 
   void npz_flush(NPZTab &t) {
     if ( t.nbuf == 0 ) { return; }
     for (size_t i=0; i < t.col.size(); i++) {
-      col_deflate(t.col[i], t.level, t.col[i].buf.data(), t.col[i].buf.size(), Z_NO_FLUSH);
+      col_deflate(t, t.col[i], t.col[i].buf.data(), t.col[i].buf.size(), Z_NO_FLUSH);
       t.col[i].buf.clear();
     }
     t.nbuf = 0;
@@ -1191,6 +1226,8 @@ int npz_table_create(char *fileName) {
       const char *e;
       if ( (e = getenv("SNANA_NPZ_NFLUSH")) && atoi(e) > 0 ) 
 	{ NPZ_TAB[h].nflush = atoi(e); }
+      if ( (e = getenv("SNANA_NPZ_MEMMAX_MB")) && atof(e) >= 0 )
+	{ NPZ_TAB[h].mem_max = (uint64_t)(atof(e) * 1048576.0); }
       if ( (e = getenv("SNANA_NPZ_LEVEL"))  && atoi(e) >= 0 && atoi(e) <= 9 ) 
 	{ NPZ_TAB[h].level = atoi(e); }
 
@@ -1323,7 +1360,7 @@ void npz_table_putcol(int h, int icol, void *ptr, size_t nrow) {
   //          (strings: flat array of nrow*strlen_max bytes, NUL-padded)
   //   nrow : number of rows; must be the same for every column.
   //
-  // The data are compressed directly to the column's temp file; no 
+  // The data are compressed directly into the column's in-memory buffer; no 
   // copy of the column is made. All columns must be added (npz_table_addcol) 
   // before the first putcol.
   // ======================================================================
@@ -1338,7 +1375,7 @@ void npz_table_putcol(int h, int icol, void *ptr, size_t nrow) {
   t.nrow = nrow ;
 
   // when nrow=0, still create the (empty) stream so that the column is closed properly
-  col_deflate(c, t.level, (const char*)ptr, nrow * (size_t)c.wsize, Z_NO_FLUSH);
+  col_deflate(t, c, (const char*)ptr, nrow * (size_t)c.wsize, Z_NO_FLUSH);
 }
 
 void npz_table_endrow(int h) {
@@ -1350,12 +1387,12 @@ void npz_table_endrow(int h) {
   //            npz_table_append has been called for every column of that
   //            row. It is not per column and not per table.
   //
-  // Marks the current row as complete and decides whether to spill to disk:
+  // Marks the current row as complete and decides whether to compress buffered rows:
   //   - nrow : running total of rows. It is used at close time to write
   //            the .npy shape header (nrow) for every column.
   //   - nbuf : rows currently held in memory since the last flush.
   //   - every nflush rows (default 100; env SNANA_NPZ_NFLUSH overrides),
-  //     npz_flush() deflates each column buffer into its temp file and
+  //     npz_flush() deflates each column buffer into its in-memory compressed stream and
   //     empties the buffers, so memory stays bounded however many events
   //     are written.
   //
@@ -1378,7 +1415,7 @@ void npz_table_close(int h) {
   // Writes a zip archive.  Entries / end-of-file records use the zip64 format
   // only when a 32-bit field would overflow, so small tables stay plain zip32
   // (readable by any unzip) while tables > 4 GB work too (numpy/zipfile read zip64).
-  // On any failure, temp files and the partial .npz are removed, then the
+  // On any failure, buffers are freed and the partial .npz is removed, then the
   // exception propagates.
 
   // ---------- BEGIN ----------
@@ -1398,14 +1435,14 @@ void npz_table_close(int h) {
 
     std::vector<char> central;
     uint64_t offset = 0;                     // running offset in output file
-    std::vector<char> cp(1<<20);
+    std::vector<char> cp(1<<20);             // copy buffer (spill case only)
 
     for (size_t i=0; i < t.col.size(); i++) {
       NPZCol &c = t.col[i];
 
       // finish deflate stream with whatever is left in the buffer
-      col_deflate(c, t.level, c.buf.data(), c.buf.size(), Z_FINISH);
-      fclose(c.fp);  c.fp = NULL;
+      col_deflate(t, c, c.buf.data(), c.buf.size(), Z_FINISH);
+      if ( c.fp ) { fclose(c.fp);  c.fp = NULL; }
       deflateEnd(c.zs);  delete c.zs;  c.zs = NULL;
       c.buf.clear();  c.buf.shrink_to_fit();
 
@@ -1443,16 +1480,23 @@ void npz_table_close(int h) {
       fwrite(sb, 1, 5, fz);
       fwrite(hdr.data(), 1, hdr.size(), fz);
 
-      FILE *fi = fopen(c.tmpfile.c_str(), "rb");
-      if ( !fi ) { throw std::runtime_error("npz: cannot reopen " + c.tmpfile); }
-      size_t n;  uint64_t ncopy = 0;
-      while ( (n = fread(cp.data(), 1, cp.size(), fi)) > 0 ) {
-        if ( fwrite(cp.data(), 1, n, fz) != n ) { fclose(fi); throw std::runtime_error("npz: write error " + t.file); }
-        ncopy += n;
+      if ( c.spilled ) {            // copy from temp file
+        FILE *fi = fopen(c.tmpfile.c_str(), "rb");
+        if ( !fi ) { throw std::runtime_error("npz: cannot reopen " + c.tmpfile); }
+        size_t n;  uint64_t ncopy = 0;
+        while ( (n = fread(cp.data(), 1, cp.size(), fi)) > 0 ) {
+          if ( fwrite(cp.data(), 1, n, fz) != n ) { fclose(fi); throw std::runtime_error("npz: write error " + t.file); }
+          ncopy += n;
+        }
+        fclose(fi);
+        if ( ncopy != c.ncomp ) { throw std::runtime_error("npz: temp file size mismatch " + c.tmpfile); }
+        remove(c.tmpfile.c_str());
+      } else {                      // write from memory
+        if ( c.comp.size() != c.ncomp ) { throw std::runtime_error("npz: compressed size mismatch " + c.name); }
+        if ( fwrite(c.comp.data(), 1, c.comp.size(), fz) != c.comp.size() )
+          { throw std::runtime_error("npz: write error " + t.file); }
+        std::vector<char>().swap(c.comp);   // release this column's memory right away
       }
-      fclose(fi);
-      if ( ncopy != c.ncomp ) { throw std::runtime_error("npz: temp file size mismatch " + c.tmpfile); }
-      remove(c.tmpfile.c_str());
 
       // ---- central-directory entry ----
       // zip64 extra holds only the fields whose 32-bit slot is 0xFFFFFFFF, in this order:
@@ -1509,13 +1553,14 @@ void npz_table_close(int h) {
     fz = NULL;
   }
   catch (...) {
-    // cleanup: close streams/files, delete temp files and partial output
+    // cleanup: close streams/files, free buffers, delete partial output
     if ( fz ) { fclose(fz); }
     for (size_t i=0; i < t.col.size(); i++) {
       NPZCol &c = t.col[i];
       if ( c.zs ) { deflateEnd(c.zs); delete c.zs; c.zs = NULL; }
       if ( c.fp ) { fclose(c.fp); c.fp = NULL; }
-      remove(c.tmpfile.c_str());
+      if ( c.spilled ) { remove(c.tmpfile.c_str()); }
+      std::vector<char>().swap(c.comp);
     }
     remove(t.file.c_str());
     t = NPZTab();

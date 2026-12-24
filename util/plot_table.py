@@ -1160,7 +1160,7 @@ def arg_prep_axis(ndim,name_arg, arg_axis):
     return arg_axis
 
 
-def split_var_string(STRING, DELIM_LIST, FUNC_LIST):
+def split_var_string(args, STRING, DELIM_LIST, FUNC_LIST):
 
     # Created Aug 21 2024
     # This is a custom split that splits input string into list of
@@ -1286,13 +1286,13 @@ def translate_driver(args):
         var, do_stddev_yaxis = check_stddev_yaxis(var)
         args.stddev_yaxis.append(do_stddev_yaxis)
 
-        df_var, raw_plotvar_list = translate_VARIABLE(var)
+        df_var, raw_plotvar_list = translate_VARIABLE(args, var)
         args.var_list[ivar]      = df_var
         args.raw_plotvar_list   += raw_plotvar_list  # used to check existence of vars
     logging.info('')
     
     for icut, cut in enumerate(args.cut_list):
-        cut_list, raw_cutvar_list = translate_CUT(cut)  # add df. and df.loc as needed
+        cut_list, raw_cutvar_list = translate_CUT(args, cut)  # add df. and df.loc as needed
         args.cut_list[icut]       = cut_list
         args.raw_cutvar_list     += [v for v in raw_cutvar_list if v not in args.raw_plotvar_list] 
                                      
@@ -1316,7 +1316,7 @@ def translate_driver(args):
     
     return  # end translate_driver
 
-def translate_VARIABLE(VARIABLE):
+def translate_VARIABLE(args, VARIABLE):
     # add df. as needed to VARIABLE
     # assume that all df. have been provided by user, or none;
     # will not handle in-between cases.
@@ -1329,7 +1329,7 @@ def translate_VARIABLE(VARIABLE):
     # break down VARIABLE into a list of variables without any symbols
 
     split_list, strtype_list = \
-        split_var_string(VARIABLE, DELIMITER_VAR_LIST, NUMPY_FUNC_LIST)
+        split_var_string(args, VARIABLE, DELIMITER_VAR_LIST, NUMPY_FUNC_LIST)
 
     if args.DEBUG_FLAG_DUMP_TRANSLATE:
         print(f" xxx User input VARIABLE = {VARIABLE}")
@@ -1362,7 +1362,7 @@ def translate_VARIABLE(VARIABLE):
 
     # end translate_VARIABLE
     
-def translate_CUT(CUT):
+def translate_CUT(args, CUT):
 
     # add df.loc, df. and () as needed to input cut
     # Add "(df." in front of each var_list element that is NOT a number.
@@ -1406,7 +1406,7 @@ def translate_CUT(CUT):
         # append df. in from of each string to allow cutting on
         # math functions of variables.
         split_list, strtype_list = \
-            split_var_string(cut, DELIMITER_CUT_LIST, NUMPY_FUNC_LIST)
+            split_var_string(args, cut, DELIMITER_CUT_LIST, NUMPY_FUNC_LIST)
         
         cut_df = ''
         last_str_contains = False

@@ -4965,7 +4965,7 @@
        DO o=1,NOBS_STORE; SNLC_YPIX(o)=SNGL(DARRAY(o)); ENDDO
     ENDIF
 
-
+    print*,' xxx NPIX[X,Y] = ', SNLC_NXPIX, SNLC_NYPIX  ! xxx REMOVE
 ! - - - -
     CALL FETCH_SNDATA_WRAPPER("FIELD",  & 
             NOBS_STORE, STRFITS, DARRAY, OPT)

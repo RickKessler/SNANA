@@ -18499,6 +18499,8 @@ void SIMLIB_initGlobalHeader(void) {
   SIMLIB_GLOBAL_HEADER.SUBSURVEY_LIST[0]  = 0 ;
   SIMLIB_GLOBAL_HEADER.FILTERS[0]         = 0 ;
   SIMLIB_GLOBAL_HEADER.USERNAME[0]        = 0 ;
+  SIMLIB_GLOBAL_HEADER.NXPIX              = 0 ;
+  SIMLIB_GLOBAL_HEADER.NYPIX              = 0 ;
   SIMLIB_GLOBAL_HEADER.PIXSIZE            = 0.0 ;
   SIMLIB_GLOBAL_HEADER.SOLID_ANGLE        = 0.0 ;
   SIMLIB_GLOBAL_HEADER.NLIBID             = 0 ;
@@ -18548,6 +18550,7 @@ void SIMLIB_readGlobalHeader_TEXT(void) {
   //
   // Sep 3 2020: check REQUIRE_DOCANA
   // Nov 12 2021: read optional FIELD
+  // Dec 2026: read NXPIX and NYPIX; not sure how or when they got lost.
 
   char PATH_DEFAULT[3*MXPATHLEN];
   char *OPENFILE      = INPUTS.SIMLIB_OPENFILE;
@@ -18614,6 +18617,13 @@ void SIMLIB_readGlobalHeader_TEXT(void) {
       }
     }
     
+    else if ( strcmp(c_get,"NXPIX:") == 0 ) {      
+      readint(fp_SIMLIB, 1, &SIMLIB_GLOBAL_HEADER.NXPIX );
+    }
+    else if ( strcmp(c_get,"NYPIX:") == 0 ) {      
+      readint(fp_SIMLIB, 1, &SIMLIB_GLOBAL_HEADER.NYPIX );
+    }
+
     else if ( strcmp(c_get,"PIXSIZE:") == 0 ) {      
       readdouble(fp_SIMLIB, 1, &SIMLIB_GLOBAL_HEADER.PIXSIZE );
     }
@@ -18754,6 +18764,14 @@ void SIMLIB_prepGlobalHeader(void) {
   int NPE_SAT = SIMLIB_GLOBAL_HEADER.NPE_PIXEL_SATURATE;
   if ( NPE_SAT < 999999999  ) 
     { printf("\t SIMLIB Pixel Saturation: %d photoelectrons. \n", NPE_SAT); }
+
+  bool VALID_NPIX = (SIMLIB_GLOBAL_HEADER.NXPIX > 0) && (SIMLIB_GLOBAL_HEADER.NYPIX > 0);
+  if ( INPUTS.USE_SIMLIB_IDEXPT > 0 && !VALID_NPIX ) {
+    sprintf(c1err,"Invalid USE_SIMLIB_IDEXPT = %d with SIMLIB NXPIX=%d and NYPIX=%d",
+	    INPUTS.USE_SIMLIB_IDEXPT, SIMLIB_GLOBAL_HEADER.NXPIX, SIMLIB_GLOBAL_HEADER.NYPIX);
+    sprintf(c2err,"Either set USE_SIMLIB_IDEXPT=0 or define NXPIX and NYPIX in SIMLIB header");
+    errmsg(SEV_FATAL, 0, fnam, c1err, c2err); 
+  }
 
   fflush(stdout) ;
 
@@ -25772,6 +25790,8 @@ void snlc_to_SNDATA(int FLAG) {
   SNDATA.SIM_MJD_EXPLODE  = GENLC.MJD_EXPLODE;
 
   SNDATA.PIXSIZE          = SIMLIB_OBS_GEN.PIXSIZE[1];
+  SNDATA.NXPIX            = SIMLIB_GLOBAL_HEADER.NXPIX ;
+  SNDATA.NYPIX            = SIMLIB_GLOBAL_HEADER.NYPIX ;
   SNDATA.SIM_AV           = GENLC.AV ;
   SNDATA.SIM_RV           = GENLC.RV ;
 

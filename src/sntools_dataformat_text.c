@@ -93,7 +93,9 @@ void  wr_dataformat_text_HEADER(FILE *fp) {
   //  + add TRANSIENT_NAME
   //  + rename IAUC key to NAME_IAUC key
   //  + write NAME_IAUC and NAME_TRANSIENT only for real data.
-  
+  //
+  // Dec 2026: check to write NXPIX and NYPIX
+
   char COMMENT_FAKEFLAG[4][80] = {
     "data",
     "fakes overlaid on images",
@@ -161,6 +163,11 @@ void  wr_dataformat_text_HEADER(FILE *fp) {
 
   if ( SNDATA.PIXSIZE > 0.0 ) 
     { fprintf(fp,"PIXSIZE:  %.4f  # arcsec \n", SNDATA.PIXSIZE); }
+
+  if ( SNDATA.NXPIX > 0 ) {
+    fprintf(fp,"NXPIX:  %d  \n", SNDATA.NXPIX);
+    fprintf(fp,"NYPIX:  %d  \n", SNDATA.NYPIX);
+  }
 
   int FAKE = SNDATA.FAKE ;
   if ( FAKE < 0 ) {

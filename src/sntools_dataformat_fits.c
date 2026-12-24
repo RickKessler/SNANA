@@ -3565,6 +3565,8 @@ int RD_SNFITSIO_EVENT(int OPT, int isn) {
     j++ ;  NRD = RD_SNFITSIO_INT(isn, "NYPIX", &SNDATA.NYPIX,
 				 &SNFITSIO_READINDX_HEAD[j] ) ;
 
+    if ( SNDATA.NXPIX > 0 ) { SNDATA.WRFLAG_DETINFO = 1; } // Dec 2026 hack since DETINFO_FLAG may not be set
+
     j++ ;  NRD = RD_SNFITSIO_INT(isn, "SNTYPE", &SNDATA.SNTYPE,
 				 &SNFITSIO_READINDX_HEAD[j] ) ;
 

@@ -1587,6 +1587,7 @@ struct SIMLIB_GLOBAL_HEADER {
   char USERNAME[40];
   int  NLIBID, NLIBID_VALID ;
   double PIXSIZE, SOLID_ANGLE ;
+  int    NXPIX, NYPIX ;   // Dec 2026
 
   int  NPE_PIXEL_SATURATE;    // Jan 3, 2018
   int  PHOTFLAG_SATURATE ;

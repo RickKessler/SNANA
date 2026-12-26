@@ -2367,20 +2367,28 @@ class LightCurveFit(Program):
     def append_table_textfile(self,version_fitopt_dict, table_name, table_format ) :
 
         # Check option to extract and append variables from 
-        # external TEXT file. See CONFIG key APPEND_TABLE_TEXFILE
+        # external textfile(s). See CONFIG key APPEND_TABLE_TEXTFILE
+        #
+        # table_format = 'TEXT' or 'NPZ' for table to append.
+        # For NPZ, combine_fitres.exe requires that all input files are
+        # npz (mix of text and npz aborts), so external text files are
+        # first converted to temporary npz files; output is npz.
         #
         # Jun 27 2026; pass table_name = SNANA or FITRES
         # Oct 22 2026: fix bug by define snana_dir
+        # Dec 26 2026: work for table_format = NPZ
 
         submit_info_yaml      = self.config_prep['submit_info_yaml']
         merge_table_file_list = self.config_prep['merge_table_file_list']
         snana_dir             = self.config_yaml['args'].snana_dir
         script_dir            = submit_info_yaml['SCRIPT_DIR']
-        use_table_format      = submit_info_yaml['USE_TABLE_FORMAT']
         version_fitopt        = version_fitopt_dict['version_fitopt']
-        nevt_expect           = version_fitopt_dict[f'nevt_expect_{table_name}']
-        
-        if table_format == FORMAT_NPZ : return;  # xxx NEED TO FIX
+
+        # as for TEXT, only FITRES and SNANA tables can be appended
+        valid_table_list = [ SUFFIX_SNANA, SUFFIX_FITRES ]
+        if table_name not in valid_table_list: return
+
+        nevt_expect = version_fitopt_dict[f'nevt_expect_{table_name}']
 
         key  = KEY_APPEND_TABLE_TEXTFILE
         if key in submit_info_yaml :
@@ -2388,16 +2396,30 @@ class LightCurveFit(Program):
         else:
             return
 
-        orig_file = merge_table_file_list[ITABFMT_TEXT]  # file to append
+        is_npz = (table_format == FORMAT_NPZ)
+        itab   = ITABFMT_NPZ if is_npz else ITABFMT_TEXT
+
+        temp_npz_list = []
+        if is_npz:
+            # combine_fitres.exe aborts on a mix of npz and text, so convert
+            # each external non-npz file to a temporary npz file.
+            external_file_list, temp_npz_list = \
+                self.convert_external_to_npz(external_file_list, script_dir)
+
+        orig_file = merge_table_file_list[itab]  # file to append
         out_file  = "TEMP_" + orig_file
         log_file  = "TEMP_COMBINE.LOG"
 
         program_path  = util.get_SNANA_program_path(snana_dir, SNANA_SUBDIR_BIN, PROGRAM_COMBINE_FITRES)
 
+        if is_npz:
+            opt_out = f"-outfile_npz {out_file} "
+        else:
+            opt_out = f"-outfile_text {out_file} t "
+
         cddir = f"cd {script_dir}"
         cmd1  = f"{program_path} {orig_file} {external_file_list} "\
-                f"-outfile_text {out_file} " \
-                f"t " \
+                f"{opt_out}" \
                 f"-nullval_float {NULLVAL_COMBINE_FITRES} " \
                 f">& {log_file} " 
         cmd2  = f"mv {out_file} {orig_file}"
@@ -2407,12 +2429,61 @@ class LightCurveFit(Program):
 
         # finally, make sure that the number of rows still matches nevt_expect
         ORIG_FILE = f"{script_dir}/{orig_file}"
-        nevt_find, n_nan = util.nrow_table(ORIG_FILE,"SN:")
+        if is_npz:
+            import numpy as np
+            with np.load(ORIG_FILE, allow_pickle=False) as data:
+                nevt_find = len(data[data.files[0]]) if len(data.files) > 0 else 0
+        else:
+            nevt_find, n_nan = util.nrow_table(ORIG_FILE,"SN:")
         self.nevt_table_check(nevt_expect, nevt_find, orig_file, cmd)
 
-        #sys.exit('\n xxx DEBUG DIE xxxx ')
+        # remove temporary npz files converted from external text files
+        for temp_file in temp_npz_list:
+            if os.path.isfile(temp_file): os.remove(temp_file)
 
     # end append_table_textfile
+
+    def convert_external_to_npz(self, external_file_list, script_dir):
+
+        # Dec 26 2026
+        # Input external_file_list is a comma- or space-separated string
+        # of files. Each file that is not NPZ is read (text or text.gz) and
+        # written as TEMP_<name>.NPZ in script_dir. Returns the new
+        # space-separated list (base names for files in script_dir)
+        # and the list of full paths of temporary files to remove later.
+
+        PATH_SNANA_UTIL = os.path.expandvars(f"{self.config_yaml['args'].snana_dir or '$SNANA_DIR'}/util")
+        if PATH_SNANA_UTIL not in sys.path: sys.path.append(PATH_SNANA_UTIL)
+        import sntools_table as tb
+
+        delim = ',' if ',' in str(external_file_list) else None
+        new_list  = []
+        temp_list = []
+        for ext_file in str(external_file_list).split(delim):
+            ext_file = os.path.expandvars(ext_file.strip())
+            if not ext_file: continue
+            if ext_file.upper().endswith('.NPZ'):
+                new_list.append(ext_file)
+                continue
+
+            if '/' in ext_file:  full_file = ext_file
+            else:                full_file = f"{script_dir}/{ext_file}"
+
+            base = os.path.basename(ext_file)
+            for suf in ['.gz','.TEXT','.text','.FITRES','.fitres','.txt']:
+                if base.endswith(suf): base = base[:-len(suf)]
+            temp_file = f"{script_dir}/TEMP_{base}.NPZ"
+
+            logging.info(f"   convert external file to NPZ: {ext_file}")
+            df, header = tb.read_table_file(full_file)
+            tb.write_table_file(df, header, temp_file, verbose=False)
+            util.check_file_exists(temp_file,["Problem converting external file to NPZ"])
+            new_list.append(os.path.basename(temp_file))
+            temp_list.append(temp_file)
+
+        return ' '.join(new_list), temp_list
+    # end convert_external_to_npz
+
 
     def merge_table_ROOT(self, version_fitopt_dict):
 

@@ -467,7 +467,7 @@ def print_cpu_sum():
     return
     # end print_cpu_sum
 
-def print_HELP():
+def print_HELP(args):
     see_me = (f" !!! ************************************************ !!!")
     print(f"\n{see_me}\n{see_me}\n{see_me}")
     HELP_upcase = (args.HELP).upper()
@@ -528,7 +528,7 @@ def main():
 
     # check option for long HELP menus
     if args.HELP : 
-        print_HELP()
+        print_HELP(args)
 
     # check option to "purge" un-needed files with linux find and rm;
     # removes tarred script-dirs, root & hbook files, etc ...

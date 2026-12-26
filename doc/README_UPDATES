@@ -24665,6 +24665,10 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
         to replace sym link logic with hard copy of INPUT_FITOPT* files
         in bith ITER1 and ITER2.
 
+    submit_batch_jobs:
+      --snana_dir argument now applies also to primary jobname so that
+      JOBNAME key is not needed in addition to --snana_dir
+
     sntable_cat.py
       + to avoid another race condition with BBC, implement another 
         Claude fix descrived in

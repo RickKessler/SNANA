@@ -82,7 +82,12 @@ class Program:
         self.config        = None
         args        = config_yaml['args']
         msgerr      = []
-            
+
+        # Dec 2026: apply --snana_dir to program name
+        if args.snana_dir:
+            base_code_name = config_prep['program'] 
+            config_prep['program'] = util.get_program_name(base_code_name, args.snana_dir)
+
         CONFIG = config_yaml['CONFIG']
         if 'JOBNAME' in CONFIG :
             config_prep['program'] = CONFIG['JOBNAME']

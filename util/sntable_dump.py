@@ -157,6 +157,14 @@ def get_file_format(input_table_file):
     if not os.path.isfile(input_table_file):
         abort([f"Could not find table file", f"{input_table_file}"])
 
+    # Dec 26 2026: compressed ROOT file is not readable -> abort with
+    # informative message instead of failing later to read it as text.
+    if input_table_file.lower().endswith('.root.gz'):
+        unzipped = input_table_file[:-3]
+        abort([f"Cannot read compressed ROOT file: {input_table_file}",
+               f"Unzip it first:  gunzip -k {input_table_file}",
+               f"and then run on:  {unzipped}"])
+
     if tb.isfile_root(input_table_file):
         return FORMAT_ROOT
     elif tb.isfile_npz(input_table_file):

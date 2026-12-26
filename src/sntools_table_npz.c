@@ -221,6 +221,9 @@ namespace npzrd {
       { err = "unsupported dtype '" + d + "' in column " + c.name; return false; }
     c.kind  = d[1];
     c.wsize = atoi(d.c_str()+2);
+    // Dec 26 2026: numpy '<U<n>' is n CHARACTERS of 4 bytes each, whereas
+    // '|S<n>' is n bytes. Store wsize in bytes so row stride is correct.
+    if ( c.kind == 'U' ) { c.wsize *= 4; }
 
     k = h.find("fortran_order");
     k = h.find('(', k == std::string::npos ? 0 : k);

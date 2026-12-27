@@ -11,13 +11,16 @@ SNANA code moved from snana.uchicago.edu to Github (May 2019).
 SNANA tutorial:
   https://kicp.uchicago.edu/~kessler/SNANA_Tutorial/SNANA_Tutorial_2023-05.pdf
 
+After git clone on your compute system, define the following envs, preferably in a setup script:
+- $SNANA_DIR    = top directory of the SNANA code base
+- $SNDATA_ROOT  = location of https://zenodo.org/records/12655677 on your compute system.
 
 If 'git pull' results in  "detected dubious ownership" error on a compute cluster, try the following:  
    git config --global --add safe.directory <SNANA_DIR>  
    git pull  
 
 
-Using Autotools to build:
+Use Autotools to build C & fortran codes:
 ```
 autoreconf -fi   # -f=force -i = install
 ./configure

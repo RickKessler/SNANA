@@ -13729,10 +13729,10 @@ results in a significantly larger output file.
 For the SNANA table, an optional cut-mask on {\tt CUTFLAG\_SNANA} can
 be defined to select the following subsets,
 \begin{verbatim}
-    SNTABLE_LIST = 'SNANA(cutmask:0)'  ! write only events failing cuts
-    SNTABLE_LIST = 'SNANA(cutmask:1)'  ! write only events passing snana cuts
-    SNTABLE_LIST = 'SNANA(cutmask:2)'  ! write only events passing fit cuts
-    SNTABLE_LIST = 'SNANA(cutmask:3)'  ! default -> write all events
+    SNTABLE_LIST = 'SNANA(cutmask:0)'   ! write only events failing cuts
+    SNTABLE_LIST = 'SNANA(cutmask:1)'   ! write only events passing snana cuts
+    SNTABLE_LIST = 'SNANA(cutmask:2)'   ! write only events passing fit cuts
+    SNTABLE_LIST = 'SNANA(cutmask:63)'  ! default -> write all events
 \end{verbatim}
 
 

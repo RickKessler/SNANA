@@ -1392,18 +1392,19 @@
         ,NCUTBIT_SNLC          = CUTBIT_MJD_MARKER  & 
         ! SN-dependent cuts above
         !  MJD-dependent cuts below
-        ,CUTBIT_PSF          = CUTBIT_MJD_MARKER + 1   &  ! PSF cut
-        ,CUTBIT_ZP           = CUTBIT_MJD_MARKER + 2   &  ! ZP  cut (Feb 2018)
-        ,CUTBIT_ZPERR        = CUTBIT_MJD_MARKER + 3   &  ! ZPERR (Feb 2020)
-        ,CUTBIT_PHOTPROB     = CUTBIT_MJD_MARKER + 4  & 
-        ,CUTBIT_Trest        = CUTBIT_MJD_MARKER + 5  & 
-        ,CUTBIT_Tobs         = CUTBIT_MJD_MARKER + 6  & 
-        ,CUTBIT_MJD          = CUTBIT_MJD_MARKER + 7  & 
-        ,CUTBIT_TREST_TRUEFLUX2= CUTBIT_MJD_MARKER + 8  & 
-        ,CUTBIT_ERRTEST      = CUTBIT_MJD_MARKER + 9    & 
-        ,CUTBIT_SIM_PULL     = CUTBIT_MJD_MARKER + 10   &  ! Mar 2021
-        ,CUTBIT_OFFSET       = CUTBIT_SIM_PULL    & 
-        ,NCUTBIT             = CUTBIT_OFFSET 
+        ,CUTBIT_PSF             = CUTBIT_MJD_MARKER + 1    &  ! PSF cut
+        ,CUTBIT_ZP              = CUTBIT_MJD_MARKER + 2    &  ! ZP  cut (Feb 2018)
+        ,CUTBIT_ZPERR           = CUTBIT_MJD_MARKER + 3    &  ! ZPERR (Feb 2020)
+        ,CUTBIT_PHOTPROB        = CUTBIT_MJD_MARKER + 4    & 
+        ,CUTBIT_Trest           = CUTBIT_MJD_MARKER + 5    & 
+        ,CUTBIT_Tobs            = CUTBIT_MJD_MARKER + 6    & 
+        ,CUTBIT_MJD             = CUTBIT_MJD_MARKER + 7    & 
+        ,CUTBIT_AREAFRAC        = CUTBIT_MJD_MARKER + 8    &  ! Dec 2026
+        ,CUTBIT_TREST_TRUEFLUX2 = CUTBIT_MJD_MARKER + 9    & 
+        ,CUTBIT_ERRTEST         = CUTBIT_MJD_MARKER + 10   & 
+        ,CUTBIT_SIM_PULL        = CUTBIT_MJD_MARKER + 11   &  ! Mar 2021
+        ,CUTBIT_OFFSET          = CUTBIT_SIM_PULL          & 
+        ,NCUTBIT                = CUTBIT_OFFSET 
           
     ! Define cut-masks with 64-BIT integers
 
@@ -1512,26 +1513,27 @@
 !  Below are Epoch-dependent cuts
 !  -----------  epoch-dependent cut windows  ! I: --------------------------------
     REAL  & 
-         cutwin_psf(2)            &  ! I: PSF cut, FWHM, ARCSEC
-        ,cutwin_zp(2)             &  ! I: ZEROPT cut, ADU or NPE
-        ,cutwin_zpADU(2)          &  ! I: ZEROPT cut, ADU
-        ,cutwin_zpNPE(2)          &  ! I: ZEROPT cut, NPE
-        ,cutwin_ZPERR(2)          &  ! I: ZPERR cut
-        ,cutwin_photprob(2)       &  ! I: cut on PHOTPROB (e.g., real/bogus)
-        ,cutwin_errtest(2)        &  ! I: cut on ERRCALC/ERRTRUE
+         cutwin_psf(2)              &  ! I: PSF cut, FWHM, ARCSEC
+        ,cutwin_zp(2)               &  ! I: ZEROPT cut, ADU or NPE
+        ,cutwin_zpADU(2)            &  ! I: ZEROPT cut, ADU
+        ,cutwin_zpNPE(2)            &  ! I: ZEROPT cut, NPE
+        ,cutwin_ZPERR(2)            &  ! I: ZPERR cut
+        ,cutwin_photprob(2)         &  ! I: cut on PHOTPROB (e.g., real/bogus)
+        ,cutwin_errtest(2)          &  ! I: cut on ERRCALC/ERRTRUE
         ,cutwin_sim_pull(2)         &  ! I: cut on (F-Ftrue)/sigmaF
         ,cutwin_Trest_trueflux(2)   &  ! I: Trest range requiring valid true flux
         ,cutwin_Trest_trueflux2(2)  &  ! I: cut on logical flag
-        ,cutwin_Trest(2)          &  ! I: cut on all epochs, rest frame days
-        ,cutwin_Tobs(2)           &  ! I: cut on all epochs, obs-frame days
-        ,cutwin_MJD(2)            &  ! I: cut on MJD range
-        ,cutwin_mjd_exclude(2)    &  ! I: MJD window to exclude
-        ,cutwin_SEARCHEFF_MASK(2)        &  ! I: cut on SIM_SEARCHEFF_MASK
+        ,cutwin_Trest(2)            &  ! I: cut on all epochs, rest frame days
+        ,cutwin_Tobs(2)             &  ! I: cut on all epochs, obs-frame days
+        ,cutwin_MJD(2)              &  ! I: cut on MJD range
+        ,cutwin_AREAFRAC(2)         &  ! I: cut on areaFrac contained by XPIX, YPIX pixel coords
+        ,cutwin_mjd_exclude(2)      &  ! I: MJD window to exclude
+        ,cutwin_SEARCHEFF_MASK(2)          &  ! I: cut on SIM_SEARCHEFF_MASK
         ,cutwin_snrmin_filt(2,MXFILT_OBS)  &  ! filled from EPCUT_SNRMIN
         ,cutwin_restlam(2)                 &  ! I: cut on <LAMREST>, no cutBit
         ,cutwin_lamrest(2)                 &  ! I: same as above
         ,cutwin_lamobs(2)                  &  ! I: cut on <LAMOBS>, no cutBit
-        ,cutwin_snr_nodetect(2)    ! I: SNR cut for non-detections
+        ,cutwin_snr_nodetect(2)               ! I: SNR cut for non-detections
 
 
 ! define character strings to specify cuts and filters
@@ -1657,6 +1659,7 @@
          ,( cutwin_var(1,cutbit_Trest_trueflux2),cutwin_Trest_trueflux2)  & 
          ,( cutwin_var(1,cutbit_Tobs),      cutwin_Tobs )  & 
          ,( cutwin_var(1,cutbit_MJD),       cutwin_MJD   )  & 
+         ,( cutwin_var(1,cutbit_AREAFRAC),  cutwin_AREAFRAC  )  & 
          ,( cutwin_var(1,cutbit_peakmjd),   cutwin_peakmjd )  & 
          ,( cutwin_var(1,cutbit_nobs_predetect),cutwin_nobs_predetect)  & 
          ,( cutwin_var(1,cutbit_nseason_active),cutwin_nseason_active)  & 
@@ -1942,7 +1945,7 @@
          ,cutwin_TrestRange, cutwin_Trest, cutwin_Tobs  & 
          ,cutwin_Tgapmax,  cutwin_T0gapmax  & 
          ,cutwin_Tobsmin,  cutwin_Tobsmax  & 
-         ,cutwin_peakmjd,  cutwin_nobs_predetect, cutwin_mjd  & 
+         ,cutwin_peakmjd,  cutwin_nobs_predetect, cutwin_mjd, cutwin_areafrac  & 
 ! 
          ,cutwin_psf, cutwin_zp,  CUTWIN_ZPADU, CUTWIN_ZPNPE  & 
          ,cutwin_zperr, cutwin_photprob,  cutwin_errtest  & 
@@ -4893,7 +4896,7 @@
     INTEGER  SELECT_MJD_SNDATA
     EXTERNAL SELECT_MJD_SNDATA
 
-! ---------- BEGIN --------
+! ---------- BEGIN RDOBS_DRIVER --------
 
     FNAM = 'RDOBS_DRIVER'
     ! set MJD window for copy SNDATA obs
@@ -4965,7 +4968,6 @@
        DO o=1,NOBS_STORE; SNLC_YPIX(o)=SNGL(DARRAY(o)); ENDDO
     ENDIF
 
-    print*,' xxx NPIX[X,Y] = ', SNLC_NXPIX, SNLC_NYPIX  ! xxx REMOVE
 ! - - - -
     CALL FETCH_SNDATA_WRAPPER("FIELD",  & 
             NOBS_STORE, STRFITS, DARRAY, OPT)
@@ -7904,6 +7906,11 @@
                   2, iArg, ARGLIST) ) then
         READ(ARGLIST(1),*) CUTWIN_MJD_EXCLUDE(1)
         READ(ARGLIST(2),*) CUTWIN_MJD_EXCLUDE(2)
+
+      else if ( MATCH_NMLKEY('CUTWIN_AREAFRAC',  & 
+                  2, iArg, ARGLIST) ) then
+        READ(ARGLIST(1),*) CUTWIN_AREAFRAC(1)
+        READ(ARGLIST(2),*) CUTWIN_AREAFRAC(2)
 
 ! - - -
       else if ( MATCH_NMLKEY('CUTWIN_NOBS_PREDETECT',  & 
@@ -13194,7 +13201,8 @@
 ! OPT += 2 -> Apply only Trest cut (e.g, after SET_PEAKMJD)
 ! 
 ! OPT  = 3 -> apply all obs/epoch cuts
-
+!
+!
 
     USE SNDATCOM
     USE SNLCINP_NML
@@ -17164,48 +17172,47 @@
   END SUBROUTINE REDSHIFT_HD
 
 ! ============================================
-    SUBROUTINE SNRECON()
-! 
-! Created Feb 10, 2006 by R.Kessler
-! 
-! Miscellaneous reconstruction/computation of
-! useful variables for analysis.
-! 
-! Includes:
-! 
-!  * ISNLC_NFILT_TRESTMIN[MAX]
-!  * ISNLC_NFILT_TREST2
-!  * SNLC_TREST(epoch)        = MJD - MJDatPEAK(search) / 1+z
-!  * SNLC_TOBS(epoch)         = MJD - MJDatPEAK(search)
-!  *
-!  * SNLC_FLUXCAL_ERRCALC(ifilt,epoch,isn)  ! calc flux error
-!  * SNHOST_ZPHOT[_ERR]
-!  * SNLC_SNRMAX_FILT(ifilt)
-!  * SNLC_SNRMAX_SORT(rank)
-!  * SNLC_SNRMAX_IFILTDEF(ifilt)
-!  * SNLC_FLUXCALMAX_FILT(ifilt)
-!  * SNLC_FLUXCALMAX_FILT_ERR(ifilt)  ! Nov 2022
-!  * SNLC_FLUXCALMAX                  ! Sep 2026
-!  * correct SNLC_MAG and FLUXCAL for AB mag-offsets
-! 
-!  * erase filter-epochs with bad photometry flag
-! 
-! 
-! 
-! Feb 12 2018: for USE_SNHOST_ZPHOT=T, convert host zphot to host zcmb
-! Feb 16 2018: compute SNHOST_SBMAG(ifilt)
-! Mar 18 2017: fill SNLC_DTOBS[_SAMEFILT] = time since last obs
-! Sep 16 2018: compute NOBS_DETECT and TLIVE_DETECT
-! 
-! Nov 12 2018: check APPLY_FLUXCOR_BUG to apply bug of computing
-!              SNRMAX variables before EXEC_FUDGE_FLUXCAL()
-! 
-! Feb 08 2020: apply PSF, ZPERR, PHOTPROB cuts here so that USEFLAG is set.
-! Feb 12 2020: check MWEBV_FORCE
-! Nov 30 2020: compute SIM_EPCHI2FLUX for SNANA+EPOCHS table
-! Feb 9  2022: fix bug setting SUBSURVEY_NAME_LIST
-! -------------------------------------------
-
+  SUBROUTINE SNRECON()
+    ! 
+    ! Created Feb 10, 2006 by R.Kessler
+    ! 
+    ! Miscellaneous reconstruction/computation of
+    ! useful variables for analysis.
+    ! 
+    ! Includes:
+    ! 
+    !  * ISNLC_NFILT_TRESTMIN[MAX]
+    !  * ISNLC_NFILT_TREST2
+    !  * SNLC_TREST(epoch)        = MJD - MJDatPEAK(search) / 1+z
+    !  * SNLC_TOBS(epoch)         = MJD - MJDatPEAK(search)
+    !  *
+    !  * SNLC_FLUXCAL_ERRCALC(ifilt,epoch,isn)  ! calc flux error
+    !  * SNHOST_ZPHOT[_ERR]
+    !  * SNLC_SNRMAX_FILT(ifilt)
+    !  * SNLC_SNRMAX_SORT(rank)
+    !  * SNLC_SNRMAX_IFILTDEF(ifilt)
+    !  * SNLC_FLUXCALMAX_FILT(ifilt)
+    !  * SNLC_FLUXCALMAX_FILT_ERR(ifilt)  ! Nov 2022
+    !  * SNLC_FLUXCALMAX                  ! Sep 2026
+    !  * correct SNLC_MAG and FLUXCAL for AB mag-offsets
+    ! 
+    !  * erase filter-epochs with bad photometry flag
+    ! 
+    ! 
+    ! 
+    ! Feb 12 2018: for USE_SNHOST_ZPHOT=T, convert host zphot to host zcmb
+    ! Feb 16 2018: compute SNHOST_SBMAG(ifilt)
+    ! Mar 18 2017: fill SNLC_DTOBS[_SAMEFILT] = time since last obs
+    ! Sep 16 2018: compute NOBS_DETECT and TLIVE_DETECT
+    ! 
+    ! Nov 12 2018: check APPLY_FLUXCOR_BUG to apply bug of computing
+    !              SNRMAX variables before EXEC_FUDGE_FLUXCAL()
+    ! 
+    ! Feb 08 2020: apply PSF, ZPERR, PHOTPROB cuts here so that USEFLAG is set.
+    ! Feb 12 2020: check MWEBV_FORCE
+    ! Nov 30 2020: compute SIM_EPCHI2FLUX for SNANA+EPOCHS table
+    ! Feb 9  2022: fix bug setting SUBSURVEY_NAME_LIST
+    ! -------------------------------------------
 
     USE SNDATCOM
     USE SNLCINP_NML
@@ -17215,8 +17222,8 @@
 
     IMPLICIT NONE
 
-! local var
-
+    ! local var
+    
     INTEGER  & 
          newmjd, ifilt, ifilt_obs, LENLIST, LENNAME, INDEX_OVP  & 
         ,NBAND_SNRMAX, NBAND_SNRMAX2  & 
@@ -17241,15 +17248,15 @@
     CHARACTER SUBSTRING*60
     INTEGER  LENSUB
 
-! function
+    ! function
     REAL*8   DLMAG_REF
     EXTERNAL SORTFLOAT, modify_MWEBV_SFD, SET_AUTOSTORE_ROWRANGE
     INTEGER  ISTAT_REQUIRE_EPOCHS
 
-! ------------------ BEGIN SNRECON -----------------
+    ! ------------------ BEGIN SNRECON -----------------
 
-! check to increment SUBSURVEY_LIST
-! WARNING: If CFA follows CFA3, the code will think that CFA already exists as a survey
+    ! check to increment SUBSURVEY_LIST
+    ! WARNING: If CFA follows CFA3, the code will think that CFA already exists as a survey
     IF ( IDSURVEY .ne. IDSUBSURVEY ) THEN
       LENNAME = INDEX(SUBSURVEY_NAME,' ') - 1
       INDEX_OVP = INDEX(SUBSURVEY_NAME_LIST,SUBSURVEY_NAME(1:LENNAME))
@@ -17264,11 +17271,11 @@
       ENDIF
     ENDIF
 
-! - - - - - - - - -
-! prepare redshifts; e.g. use photo-z, apply systematic shifts, etc ...
+    ! - - - - - - - - -
+    ! prepare redshifts; e.g. use photo-z, apply systematic shifts, etc ...
     CALL SET_REDSHIFTS()
 
-! - - - - -
+    ! - - - - -
     Z    = SNLC_REDSHIFT
 
     if ( Z > 0.0 ) then
@@ -17293,11 +17300,11 @@
         MJD8  = SNLC8_MJD(EPMIN)
         IF( MJD8 .GT. SNLC8_MJDMAX ) SNLC8_MJDMAX = MJD8
         IF( MJD8 .LT. SNLC8_MJDMIN ) SNLC8_MJDMIN = MJD8
-     ENDDO
+      ENDDO
     ENDDO
 
-! Sep 21 2013: check option to modify MWEBV_SFD;
-! Note that MWEBV and MWEBV_ERR are modified if OPT_MWEBV > 0
+    ! Sep 21 2013: check option to modify MWEBV_SFD;
+    ! Note that MWEBV and MWEBV_ERR are modified if OPT_MWEBV > 0
     EBV8 = DBLE(SNLC_MWEBV) ; EBVERR8 = DBLE(SNLC_MWEBV_ERR)
 
     CALL modify_MWEBV_SFD(OPT_MWEBV, SNLC8_RA, SNLC8_DEC,  & 
@@ -17310,26 +17317,27 @@
        SNLC_MWEBV_ERR = 0.0
     ENDIF
 
-! compute Galactic extinction in each band
-! (Oct 11 2013: code moved from MAIN to here)
+    ! compute Galactic extinction in each band
+    ! (Oct 11 2013: code moved from MAIN to here)
     CALL MWEBV_FLUXCOR()
 
-! determine redshift for Hubble diagram (Oct 2013)
+    ! determine redshift for Hubble diagram (Oct 2013)
     CALL REDSHIFT_HD()
 
 #if defined(MINUIT)
-! get approx peakMJD
+    ! get approx peakMJD
     if ( OPT_SETPKMJD > 0 ) THEN
        CALL SET_PEAKMJD()
     endif
 #endif
 
-    CALL SET_LOGMASS(1, DBLE(SNLC_REDSHIFT), DBLE(SNLC_REDSHIFT_ERR)) ! update HOST_LOGMASS using per-galaxy logmass(z) grid
+    ! update HOST_LOGMASS using per-galaxy logmass(z) grid
+    CALL SET_LOGMASS(1, DBLE(SNLC_REDSHIFT), DBLE(SNLC_REDSHIFT_ERR)) 
 
     CALL SELECT_EPOCH_DRIVER(2) ! apply Trest cuts
 
-! -----------------------------------------------
-! pick host photoZ
+    ! -----------------------------------------------
+    ! pick host photoZ
 
     Zhost    = -9.0
     Zhosterr = -9.0
@@ -17355,8 +17363,8 @@
        endif
     endif
 
-! compute lumi-distance using "standard" cosmology
-! Useful as initial value for fits.
+    ! compute lumi-distance using "standard" cosmology
+    ! Useful as initial value for fits.
 
     IF ( Z .GT. 1.0E-5 ) THEN
        z8 = dble(z)
@@ -17379,15 +17387,15 @@
     NEP_SIM_MAGOBS =  0
     SUM_AREAFRAC   = 0.0
 
-! fill ISNLC_NFIELD with number of fields;
+    ! fill ISNLC_NFIELD with number of fields;
     CALL COUNTFIELDS()
 
-! init computation of PROB_TRUEFLUX
+    ! init computation of PROB_TRUEFLUX
     CALL PROB_TRUEFLUX_CALC(0)
 
-! = = = = = = = = = = = = = = = = = = = = = = = = = = = =
-! = = = = = = = = START LOOP OVER EPOCHS = = = = = = = =
-! = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    ! = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    ! = = = = = = = = START LOOP OVER EPOCHS = = = = = = = =
+    ! = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
     DO 200 NEWMJD = 1, ISNLC_NEWMJD_STORE
 
@@ -17412,7 +17420,7 @@
 
          CALL CHECK_DUPLICATE_MJDBAND(ep) ! Jun 13 2017
 
-! Feb 6 2020: fudge errors here before SNRMAX is computed
+         ! Feb 6 2020: fudge errors here before SNRMAX is computed
 
          CALL EXEC_FUDGE_FLUXCAL(ep)  ! flux and fluxerr fudges
 
@@ -17420,71 +17428,71 @@
 
          USE4SNRMAX = LFILTDEF_SNRMAX(ifilt_obs) ! Apr 2014
 
-! test filter mean only if KCOR file is read.
+         ! test filter mean only if KCOR file is read.
          LLAM = .TRUE.
 
-! Mar 22 2023 restore LLAM test that was mistakenly removed when
-!             fortran-KCOR code was replaced with C code.
-! 
-        LZ = ( Z > 0 .and. Z < 998 )
-        IF ( LZ .and. EXIST_CALIB_FILE ) THEN
-          LAMOBS = FILTOBS_LAMAVG(ifilt_obs)
-          LAMZ1  = LAMOBS / Z1
-          LLAM   =  & 
+         ! Mar 22 2023 restore LLAM test that was mistakenly removed when
+         !             fortran-KCOR code was replaced with C code.
+         
+         LZ = ( Z > 0 .and. Z < 998 )
+         IF ( LZ .and. EXIST_CALIB_FILE ) THEN
+            LAMOBS = FILTOBS_LAMAVG(ifilt_obs)
+            LAMZ1  = LAMOBS / Z1
+            LLAM   =  & 
                  LAMZ1  .GE. CUTWIN_LAMREST(1) .and.  & 
                  LAMZ1  .LE. CUTWIN_LAMREST(2) .and.  & 
                  LAMOBS .GE. CUTWIN_LAMOBS(1)  .and.  & 
                  LAMOBS .LE. CUTWIN_LAMOBS(2)
-        ENDIF
-        ! 
-        ! strip off local variables.
-        Fluxcal      = SNLC_FLUXCAL(ep)
-        Fluxcal_err  = SNLC_FLUXCAL_ERRTOT(ep)
-        mag          = SNLC_MAG(ep)
+         ENDIF
+         ! 
+         ! strip off local variables.
+         Fluxcal      = SNLC_FLUXCAL(ep)
+         Fluxcal_err  = SNLC_FLUXCAL_ERRTOT(ep)
+         mag          = SNLC_MAG(ep)
+         
+         ! Jan 3 2018: skip saturated mags
+         if ( FLUXCAL_ERR .GE. 0.9E8 .AND. LSIM_SNANA ) GOTO 201
+         
+         ! convert sim-mag to SIM_FLUXCA
+         IF ( ISJOB_SIM ) THEN
+            ZP        = ZP_FLUXCAL
+            SIM_MAG   = SIM_EPMAGOBS(ep)
+            if ( SIM_MAG < 90.0 ) then
+               NEP_SIM_MAGOBS = NEP_SIM_MAGOBS + 1 ! Nov 25 2019
+               ARG            = 0.4*(ZP - SIM_MAG)
+               TRUEFLUX       = 10.0**(ARG)
+            else
+               TRUEFLUX = 0.0
+            endif
+            SIM_EPFLUXCAL(ep) = TRUEFLUX
+            IF ( USESIM_TRUEFLUX ) SNLC_FLUXCAL(ep)=TRUEFLUX
 
-        ! Jan 3 2018: skip saturated mags
-        if ( FLUXCAL_ERR .GE. 0.9E8 .AND. LSIM_SNANA ) GOTO 201
-
-        ! convert sim-mag to SIM_FLUXCA
-        IF ( ISJOB_SIM ) THEN
-           ZP        = ZP_FLUXCAL
-           SIM_MAG   = SIM_EPMAGOBS(ep)
-           if ( SIM_MAG < 90.0 ) then
-             NEP_SIM_MAGOBS = NEP_SIM_MAGOBS + 1 ! Nov 25 2019
-             ARG            = 0.4*(ZP - SIM_MAG)
-             TRUEFLUX       = 10.0**(ARG)
-           else
-             TRUEFLUX = 0.0
-           endif
-           SIM_EPFLUXCAL(ep) = TRUEFLUX
-           IF ( USESIM_TRUEFLUX ) SNLC_FLUXCAL(ep)=TRUEFLUX
-
-           TMP  = (TRUEFLUX - FLUXCAL)/ FLUXCAL_ERR
-           SIM_EPCHI2FLUX(ep) = TMP * TMP  ! Nov 30 2020
-           SIM_EPPULL(ep)     = TMP        ! Mar 16 2021
-           CALL PROB_TRUEFLUX_CALC(ep)
-        ELSE
-           SIM_EPFLUXCAL(ep)  = -9.0
-           SIM_EPCHI2FLUX(ep) = -9.0
-           SIM_EPPULL(ep)     = -9.0
-        ENDIF
+            TMP  = (TRUEFLUX - FLUXCAL)/ FLUXCAL_ERR
+            SIM_EPCHI2FLUX(ep) = TMP * TMP  ! Nov 30 2020
+            SIM_EPPULL(ep)     = TMP        ! Mar 16 2021
+            CALL PROB_TRUEFLUX_CALC(ep)
+         ELSE
+            SIM_EPFLUXCAL(ep)  = -9.0
+            SIM_EPCHI2FLUX(ep) = -9.0
+            SIM_EPPULL(ep)     = -9.0
+         ENDIF
 
 #if defined(SNANA) || defined(SNFIT)
-        CALL FLUXERRCALC( ep, Fluxcal, Fluxcal_err )
+         CALL FLUXERRCALC( ep, Fluxcal, Fluxcal_err )
 #endif
 
-! compute significance.
-        Xnsig  = -999.0
-        LERR   = (Fluxcal_err > 0.0 )
-        LFLUX  = (abs(Fluxcal+9.0) > 1.0E-5 )  !  FLUXCAL != -9
-        if ( LERR .and. LFLUX ) then
-           Xnsig  = Fluxcal / Fluxcal_err
-        endif
-
-! ----------------
-! Correct MAG and FLUXCAL  for  MAGOFF_AB.
-! This correction is done AFTER Xsig = S/N is calculated
-
+         ! compute significance.
+         Xnsig  = -999.0
+         LERR   = (Fluxcal_err > 0.0 )
+         LFLUX  = (abs(Fluxcal+9.0) > 1.0E-5 )  !  FLUXCAL != -9
+         if ( LERR .and. LFLUX ) then
+            Xnsig  = Fluxcal / Fluxcal_err
+         endif
+         
+         ! ----------------
+         ! Correct MAG and FLUXCAL  for  MAGOFF_AB.
+         ! This correction is done AFTER Xsig = S/N is calculated
+         
          magoff = MAGOBS_SHIFT_ZP_FILT(ifilt_OBS)
          SNLC_MAG(ep) = SNLC_MAG(ep) + magoff
          FLUXSCALE_ZP_FILT(IFILT_OBS) = 10.0**(-0.4 * magoff)
@@ -17498,136 +17506,136 @@
          endif
 
 
-! Mar 2018: store time since last obs: all bands, and same band
-        IF ( MJD8_LASTALL > 0.0 ) THEN
-           SNLC_DTOBS(ep) = SNGL(MJD8 - MJD8_LASTALL)
-        ENDIF
-        IF ( MJD8_LASTFILT(ifilt) > 0.0 ) THEN
-           SNLC_DTOBS_SAMEFILT(ep) = SNGL(MJD8 - MJD8_LASTFILT(ifilt))
-        ENDIF
-        MJD8_LASTALL         = MJD8
-        MJD8_LASTFILT(ifilt) = MJD8
+         ! Mar 2018: store time since last obs: all bands, and same band
+         IF ( MJD8_LASTALL > 0.0 ) THEN
+            SNLC_DTOBS(ep) = SNGL(MJD8 - MJD8_LASTALL)
+         ENDIF
+         IF ( MJD8_LASTFILT(ifilt) > 0.0 ) THEN
+            SNLC_DTOBS_SAMEFILT(ep) = SNGL(MJD8 - MJD8_LASTFILT(ifilt))
+         ENDIF
+         MJD8_LASTALL         = MJD8
+         MJD8_LASTFILT(ifilt) = MJD8
 
-! ----------------
-! signal is accepted if it passes S/noise cut,
-! or it is within the Trest window.
+         ! ----------------
+         ! signal is accepted if it passes S/noise cut,
+         ! or it is within the Trest window.
+         
+         SNLC_SNR(ep) = Xnsig
 
-        SNLC_SNR(ep) = Xnsig
+         ! check MJD-exclude window to reject epochs (but keep LC)
+         LXMJD = MJD8 .GE. CUTWIN_MJD_EXCLUDE(1) .and.  & 
+              MJD8 .LE. CUTWIN_MJD_EXCLUDE(2)
 
-! check MJD-exclude window to reject epochs (but keep LC)
-        LXMJD = MJD8 .GE. CUTWIN_MJD_EXCLUDE(1) .and.  & 
-                  MJD8 .LE. CUTWIN_MJD_EXCLUDE(2)
+         ! Feb 2020: check PSF and ZPERR cuts here
+         PSF  = SNLC_PSF_FWHM_ARCSEC(EP)
+         LPSF = PSF .GE. CUTWIN_PSF(1) .and. PSF.LE.CUTWIN_PSF(2)
+         
+         ZPERR  = SNLC_ZEROPT_ERR(EP)
+         LZPERR = ZPERR .GE. CUTWIN_ZPERR(1) .and.  & 
+              ZPERR .LE. CUTWIN_ZPERR(2)
 
-! Feb 2020: check PSF and ZPERR cuts here
-        PSF  = SNLC_PSF_FWHM_ARCSEC(EP)
-        LPSF = PSF .GE. CUTWIN_PSF(1) .and. PSF.LE.CUTWIN_PSF(2)
-
-        ZPERR  = SNLC_ZEROPT_ERR(EP)
-        LZPERR = ZPERR .GE. CUTWIN_ZPERR(1) .and.  & 
-                   ZPERR .LE. CUTWIN_ZPERR(2)
-
-        PHOTPROB = SNLC_PHOTPROB(ep)
-        LPP  = (PHOTPROB > CUTWIN_PHOTPROB(1) .OR. PHOTPROB<-0.001)
-
-        ERRTEST = SNLC_FLUXCAL_ERRTEST(ep)
-        LERRTEST = ERRTEST .GE. CUTWIN_ERRTEST(1) .and.  &  ! Mar 2021
+         PHOTPROB = SNLC_PHOTPROB(ep)
+         LPP  = (PHOTPROB > CUTWIN_PHOTPROB(1) .OR. PHOTPROB<-0.001)
+         
+         ERRTEST = SNLC_FLUXCAL_ERRTEST(ep)
+         LERRTEST = ERRTEST .GE. CUTWIN_ERRTEST(1) .and.  &  ! Mar 2021
                      ERRTEST .LE. CUTWIN_ERRTEST(2)
 
-        LSIG = Xnsig .GE. cutwin_snrmin_filt(1,ifilt)  & 
-           .and. Tobs  .GE. cutwin_Tobs(1)  & 
-           .and. Tobs  .LE. cutwin_Tobs(2)  & 
-           .and. Trest .GE. cutwin_Trest(1)  & 
-           .and. Trest .LE. cutwin_Trest(2)  & 
-           .and. MJD8  .GE. cutwin_MJD(1)  & 
-           .and. MJD8  .LE. cutwin_MJD(2)  & 
-           .and. .not. LXMJD      &  ! Feb 2012
-           .and. LLAM             &  ! rest-frame lambda OK (7/08/08)
-           .and. LPSF .and. LZPERR .and. LPP     &  ! Feb 2020
-           .and. LERRTEST                        &  ! Mar 2021
-           .and. fluxcal_err >  0.0    ! flux err is > 0
+         LSIG = Xnsig .GE. cutwin_snrmin_filt(1,ifilt)  & 
+              .and. Tobs  .GE. cutwin_Tobs(1)  & 
+              .and. Tobs  .LE. cutwin_Tobs(2)  & 
+              .and. Trest .GE. cutwin_Trest(1)  & 
+              .and. Trest .LE. cutwin_Trest(2)  & 
+              .and. MJD8  .GE. cutwin_MJD(1)  & 
+              .and. MJD8  .LE. cutwin_MJD(2)  & 
+              .and. .not. LXMJD      &  ! Feb 2012
+              .and. LLAM             &  ! rest-frame lambda OK (7/08/08)
+              .and. LPSF .and. LZPERR .and. LPP     &  ! Feb 2020
+              .and. LERRTEST                        &  ! Mar 2021
+              .and. fluxcal_err >  0.0    ! flux err is > 0
+         
+         IF ( .NOT. LSIG ) GOTO 201 ! Nov 30, 2011
 
-        IF ( .NOT. LSIG ) GOTO 201 ! Nov 30, 2011
+         ! set use-flag for this epoch
+         ISNLC_SNRECON_USE(ep) = 1
 
-        ! set use-flag for this epoch
-        ISNLC_SNRECON_USE(ep) = 1
+         if ( USE4SNRMAX ) then
+            SNLC_SNRMAX_FILT(0)     =  & 
+                   MAX ( SNLC_SNRMAX_FILT(0), Xnsig )
+            SNLC_SNRMAX_FILT(ifilt) =  & 
+                   MAX ( SNLC_SNRMAX_FILT(ifilt), Xnsig )
+         endif
 
-        if ( USE4SNRMAX ) then
-           SNLC_SNRMAX_FILT(0)     =  & 
-                  MAX ( SNLC_SNRMAX_FILT(0), Xnsig )
-           SNLC_SNRMAX_FILT(ifilt) =  & 
-                  MAX ( SNLC_SNRMAX_FILT(ifilt), Xnsig )
-        endif
+         if ( Fluxcal > SNLC_FLUXCALMAX_FILT(ifilt) ) then
+            SNLC_FLUXCALMAX_FILT(ifilt)     = Fluxcal
+            SNLC_FLUXCALMAX_FILT_ERR(ifilt) = Fluxcal_err
+         endif
 
-        if ( Fluxcal > SNLC_FLUXCALMAX_FILT(ifilt) ) then
-           SNLC_FLUXCALMAX_FILT(ifilt)     = Fluxcal
-           SNLC_FLUXCALMAX_FILT_ERR(ifilt) = Fluxcal_err
-        endif
+         if ( Fluxcal > SNLC_FLUXCALMAX ) SNLC_FLUXCALMAX = Fluxcal  ! Sep 2026
 
-        if ( Fluxcal > SNLC_FLUXCALMAX ) SNLC_FLUXCALMAX = Fluxcal  ! Sep 2026
+         EXIST_FILT(ifilt) = .TRUE.
+         ISNLC_NEPOCH_USE  = ISNLC_NEPOCH_USE + 1
 
-        EXIST_FILT(ifilt) = .TRUE.
-        ISNLC_NEPOCH_USE  = ISNLC_NEPOCH_USE + 1
+         ! track number of filters that pass SNRMAX cut
+         LTEST = XNSIG .GE. CUTWIN_SNRMAX(1)
+         LTMP  = USE4SNRMAX .and. (.not. LSNRMAX(ifilt))
 
-! track number of filters that pass SNRMAX cut
-        LTEST = XNSIG .GE. CUTWIN_SNRMAX(1)
-        LTMP  = USE4SNRMAX .and. (.not. LSNRMAX(ifilt))
+         IF ( LTEST .and. LTMP ) THEN
+            NBAND_SNRMAX = NBAND_SNRMAX + 1
+            LSNRMAX(ifilt) = .TRUE.
+         ENDIF
 
-        IF ( LTEST .and. LTMP ) THEN
-           NBAND_SNRMAX = NBAND_SNRMAX + 1
-           LSNRMAX(ifilt) = .TRUE.
-        ENDIF
+         ! repeat for 2nd SNRMAX2 cut
+         LTEST = XNSIG .GE. CUTWIN_SNRMAX2(1)
+         LTMP  = USE4SNRMAX .and. (.not. LSNRMAX2(ifilt))
+         IF ( LTEST .and. LTMP ) THEN
+            NBAND_SNRMAX2 = NBAND_SNRMAX2 + 1
+            LSNRMAX2(ifilt) = .TRUE.
+         ENDIF
 
-! repeat for 2nd SNRMAX2 cut
-        LTEST = XNSIG .GE. CUTWIN_SNRMAX2(1)
-        LTMP  = USE4SNRMAX .and. (.not. LSNRMAX2(ifilt))
-        IF ( LTEST .and. LTMP ) THEN
-           NBAND_SNRMAX2 = NBAND_SNRMAX2 + 1
-           LSNRMAX2(ifilt) = .TRUE.
-        ENDIF
+         ! check PHOTPROB (Mar 2018)
+         PHOTPROB = SNLC_PHOTPROB(ep)
+         if ( PHOTPROB > -0.0001 ) then
+            SNLC_PHOTPROB_MIN = MIN(SNLC_PHOTPROB_MIN,PHOTPROB)
+            ISNLC_NEPOCH_PHOTPROB = ISNLC_NEPOCH_PHOTPROB + 1
+         endif
 
-! check PHOTPROB (Mar 2018)
-        PHOTPROB = SNLC_PHOTPROB(ep)
-        if ( PHOTPROB > -0.0001 ) then
-           SNLC_PHOTPROB_MIN = MIN(SNLC_PHOTPROB_MIN,PHOTPROB)
-           ISNLC_NEPOCH_PHOTPROB = ISNLC_NEPOCH_PHOTPROB + 1
-        endif
+         ! if PHOTFLAG detection bit is set by user, compute MJD of first & last detection
+         PHOTFLAG = ISNLC_PHOTFLAG(ep)
+         if ( IAND(PHOTFLAG,PHOTFLAG_DETECT) > 0 ) then
+            ISNLC_NOBS_DETECT = ISNLC_NOBS_DETECT + 1
+            if ( ISNLC_NOBS_DETECT == 1 ) then
+               SNLC8_MJD_DETECT_FIRST = MJD8
+            endif
+            SNLC8_MJD_DETECT_LAST = MJD8
+         endif
 
-! if PHOTFLAG detection bit is set by user, compute MJD of first & last detection
-        PHOTFLAG = ISNLC_PHOTFLAG(ep)
-        if ( IAND(PHOTFLAG,PHOTFLAG_DETECT) > 0 ) then
-           ISNLC_NOBS_DETECT = ISNLC_NOBS_DETECT + 1
-           if ( ISNLC_NOBS_DETECT == 1 ) then
-              SNLC8_MJD_DETECT_FIRST = MJD8
-           endif
-           SNLC8_MJD_DETECT_LAST = MJD8
-        endif
+         !print*,' xxx PHOTFLAG, MJD, LAST = ', PHOTFLAG, sngl(MJD8), SNLC8_MJD_DETECT_LAST
 
-        !print*,' xxx PHOTFLAG, MJD, LAST = ', PHOTFLAG, sngl(MJD8), SNLC8_MJD_DETECT_LAST
-
-! check for trigger bit set by survey (5.2019)
-        if ( IAND(PHOTFLAG,PHOTFLAG_TRIGGER) > 0 ) then
-           SNLC8_MJD_TRIGGER = MJD8
-        endif
+         ! check for trigger bit set by survey (5.2019)
+         if ( IAND(PHOTFLAG,PHOTFLAG_TRIGGER) > 0 ) then
+            SNLC8_MJD_TRIGGER = MJD8
+         endif
 
 #if defined(SNANA) || defined(SNFIT)
-        CALL CCD_AREAFRAC(ep)
-        IF ( SNLC_AREAFRAC(ep) > -0.001 ) then
-           SUM_AREAFRAC = SUM_AREAFRAC + SNLC_AREAFRAC(ep)
-        ENDIF
+         CALL CCD_AREAFRAC(ep)
+         IF ( SNLC_AREAFRAC(ep) > -0.001 ) then
+            SUM_AREAFRAC = SUM_AREAFRAC + SNLC_AREAFRAC(ep)
+         ENDIF
 #endif
 
-! Mar 2025 : count NOBS_PREDETECT
-        TMP = SNGL(MJD8 - SNLC8_MJD_DETECT_FIRST)  ! TMP < 0 for pre-detection
-        if ( TMP .GE.  CUTWIN_TOBS_PREDETECT(1) .and.  & 
-               TMP .LE.  CUTWIN_TOBS_PREDETECT(2)  ) then
-           ISNLC_NOBS_PREDETECT =  ISNLC_NOBS_PREDETECT + 1
-        endif
+         ! Mar 2025 : count NOBS_PREDETECT
+         TMP = SNGL(MJD8 - SNLC8_MJD_DETECT_FIRST)  ! TMP < 0 for pre-detection
+         if ( TMP .GE.  CUTWIN_TOBS_PREDETECT(1) .and.  & 
+                TMP .LE.  CUTWIN_TOBS_PREDETECT(2)  ) then
+            ISNLC_NOBS_PREDETECT =  ISNLC_NOBS_PREDETECT + 1
+         endif
 
-201     CONTINUE     ! come here of LSIG fails
+201   ENDDO     ! come here of LSIG fails
 
-200   CONTINUE  ! NEWMJD
+200 ENDDO     ! NEWMJD
 
-! - - - - - -  -
+    ! - - - - - -  -
 
     SNLC_TLIVE_DETECT =  & 
          SNGL(SNLC8_MJD_DETECT_LAST - SNLC8_MJD_DETECT_FIRST)
@@ -17637,47 +17645,47 @@
 
     ORDER = -1
     CALL SORTFLOAT( NFILTDEF_SURVEY, SNLC_SNRMAX_FILT(1),  & 
-                       ORDER, INDEX_SORT(1) )
-
+         ORDER, INDEX_SORT(1) )
+  
     DO isort  = 1, NFILTDEF_SURVEY
        ifilt  = INDEX_SORT(isort)
        SNRMAX = SNLC_SNRMAX_FILT(ifilt)
        SNLC_SNRMAX_SORT(isort) = SNRMAX
     ENDDO
 
-! -----------------------------------------
+    ! -----------------------------------------
     CALL GET_USERTAG(SNLC_CCID )
 
-! ----------------------------------------
-! Oct 2014: check for multi-season activity
+    ! ----------------------------------------
+    ! Oct 2014: check for multi-season activity
 
     CALL MULTISEASON(IFLAG_ANA)
 
-! check epochs above/below threshold
+    ! check epochs above/below threshold
     ISNLC_CUTFLAG_REQEP = ISTAT_REQUIRE_EPOCHS()
 
-! evalute cuts on PRIVATE & SIMVAR variables
+    ! evalute cuts on PRIVATE & SIMVAR variables
     CALL EVAL_PRIVATEVAR_CUTS()
     CALL EVAL_SIMVAR_CUTS()
-
-! check option to estimate LC width
+  
+    ! check option to estimate LC width
     CALL GET_SIM_LCWIDTH(1)
 
-! check option to compute PROB_TRUEFLUX_CALC per band
+    ! check option to compute PROB_TRUEFLUX_CALC per band
     CALL PROB_TRUEFLUX_CALC(-1)
 
-! May 2017: load ADDCOL arrays
+    ! May 2017: load ADDCOL arrays
     CALL TABLE_ADDCOL_LOAD()
 
     IF ( ISNLC_NEPOCH_USE > 0 ) then
-      SNLC_AREAFRAC_AVG = SUM_AREAFRAC/float(ISNLC_NEPOCH_USE)
+       SNLC_AREAFRAC_AVG = SUM_AREAFRAC/float(ISNLC_NEPOCH_USE)
     ENDIF
-
+  
     RETURN
   END SUBROUTINE SNRECON
 
 ! =============================
-    SUBROUTINE SET_REDSHIFTS()
+  SUBROUTINE SET_REDSHIFTS()
 ! 
 ! Created Jun 2021
 ! Called near beginning of SNRECON, this is a driver routine
@@ -21472,33 +21480,27 @@
       EPMAX = ISNLC_EPOCH_RANGE_NEWMJD(2,imjd)
 
       ! Dec 18 2017: replace cloudAVG with PSF cut. Note that cut is in ARCSEC
-       SNEP_CUTVAR(CUTBIT_PSF,imjd)  =  & 
-             SNLC_PSF_SIG1(EPMIN) * (SNLC_PIXSIZE * 2.355)
+       SNEP_CUTVAR(CUTBIT_PSF,imjd)  =  SNLC_PSF_SIG1(EPMIN) * (SNLC_PIXSIZE * 2.355)
 
-       SNEP_CUTVAR(CUTBIT_ZP,imjd) =  & 
-             SNLC_ZEROPT_forCUT(EPMIN)
+       SNEP_CUTVAR(CUTBIT_ZP,imjd) = SNLC_ZEROPT_forCUT(EPMIN)
 
-       SNEP_CUTVAR(CUTBIT_ZPERR,imjd) =  & 
-             SNLC_ZEROPT_ERR(EPMIN)      ! Feb 2020
+       SNEP_CUTVAR(CUTBIT_ZPERR,imjd) = SNLC_ZEROPT_ERR(EPMIN)     
 
        PHOTPROB = SNLC_PHOTPROB(EPMIN)
        IF ( PHOTPROB < 0.0 ) PHOTPROB = 1.0  ! undefined PHOTPROB passes cut
        SNEP_CUTVAR(CUTBIT_PHOTPROB,imjd)  = PHOTPROB
 
-       SNEP_CUTVAR(CUTBIT_ERRTEST,imjd)  =  & 
-             SNLC_FLUXCAL_ERRTEST(EPMIN)
+       SNEP_CUTVAR(CUTBIT_ERRTEST,imjd)  =  SNLC_FLUXCAL_ERRTEST(EPMIN)
 
-       SNEP_CUTVAR(CUTBIT_SIM_PULL,imjd)  =  & 
-             SIM_EPPULL(EPMIN)
+       SNEP_CUTVAR(CUTBIT_SIM_PULL,imjd)  =  SIM_EPPULL(EPMIN)
 
-       SNEP_CUTVAR(CUTBIT_TREST,imjd)  =  & 
-             SNLC_TREST(EPMIN)
+       SNEP_CUTVAR(CUTBIT_TREST,imjd)  =  SNLC_TREST(EPMIN)
 
-       SNEP_CUTVAR(CUTBIT_TOBS,imjd)  =  & 
-             SNLC_TOBS(EPMIN)
+       SNEP_CUTVAR(CUTBIT_TOBS,imjd)  =  SNLC_TOBS(EPMIN)
 
-       SNEP_CUTVAR(CUTBIT_MJD,imjd)  =  & 
-             SNGL( SNLC8_MJD(EPMIN) )
+       SNEP_CUTVAR(CUTBIT_MJD,imjd)  = SNGL( SNLC8_MJD(EPMIN) )
+
+       SNEP_CUTVAR(CUTBIT_AREAFRAC,imjd)  =  SNGL( SNLC_AREAFRAC(EPMIN) )  ! Dec 2026
 
        ! Requiring valid true flux is a little tricky.
        ! Motivation is for fake light curves on images where a few epochs
@@ -23324,10 +23326,10 @@
 
 ! ===========================================
   SUBROUTINE TABLE_SNANA(IDTABLE,IFLAG)
-! 
-! Apr 26 2017: check PRESCALE_TABLE
-! Nov 01 2026: use SNTABLE_CREATE_FORTRAN to clean up local string mess
-! ------------------------------
+    ! 
+    ! Apr 26 2017: check PRESCALE_TABLE
+    ! Nov 01 2026: use SNTABLE_CREATE_FORTRAN to clean up local string mess
+    ! ------------------------------
 
     USE SNPAR
     USE SNCUTS
@@ -23339,7 +23341,7 @@
     INTEGER IDTABLE  ! (I) table ID
     INTEGER IFLAG    ! (I) see IFLAG_XXX params
 
-! local var
+    ! local var
 
     LOGICAL   DO_FILL, LPS
     REAL*8    PS
@@ -23349,7 +23351,7 @@
 
     EXTERNAL  SNTABLE_FILL
 
-! -------------------- BEGIN -----------------
+    ! -------------------- BEGIN -----------------
     FNAM = 'TABLE_SNANA'
 
     IF ( IFLAG .EQ. IFLAG_INI ) THEN
@@ -23357,10 +23359,10 @@
        TEXTFMT  = TEXTFORMAT_TABLE(ITABLE_SNANA)
        CALL SNTABLE_CREATE_FORTRAN(IDTABLE, "SNANA", PROGRAM_NAME, TEXTFMT)
 
-! make table of scalars
+       ! make table of scalars
        CALL INIT_TABLE_SNANAVAR(IDTABLE, "SNANA", 1)
 
-! check option to store variables for each obs (for root file only ... obsolete ???)
+       ! check option to store variables for each obs (for root file only ... obsolete ???)
        IF ( OPT_TABLE(ITABLE_SNANA) .EQ. 2 ) THEN
          CALL INIT_TABLE_SNOBSVAR(IDTABLE, 'SNOBS')
        ENDIF
@@ -23369,52 +23371,52 @@
          CALL INIT_TABLE_SIM_MAGOBS(IDTABLE, 'MODELMAG')
        ENDIF
 
-! for sims ...
+       ! for sims ...
 
        CALL INIT_TABLE_SIMVAR(IDTABLE, 'SIM')
        CALL FLUSH(6)
        RETURN
     ENDIF
 
-! --------------------------
-! fill table.
+    ! --------------------------
+    ! fill table.
 
     DO_FILL = .FALSE.
 
     IF ( CUTMASK_SNANA_TABLE == 63 )  & 
-                DO_FILL = .TRUE.   ! default --> include everything
+         DO_FILL = .TRUE.   ! default --> include everything
 
-! check subset options
+    ! check subset options
     IF (CUTFLAG_SNANA == 0 .and. CUTMASK_SNANA_TABLE == 0 )  & 
-                DO_FILL = .TRUE.
+         DO_FILL = .TRUE.
     IF( IAND(CUTFLAG_SNANA,CUTMASK_SNANA_TABLE) > 0 )  & 
-                DO_FILL = .TRUE.
+         DO_FILL = .TRUE.
 
 
     IF ( DO_FILL ) THEN
 
-!       terminate strings for C table-functions (snana.F90 routine)
-      CALL TABLE_STRING_TERMINATION(+1)
+       ! terminate strings for C table-functions (snana.F90 routine)
+       CALL TABLE_STRING_TERMINATION(+1)
 
-! check option to store MODEL-MAG on epoch grid (Feb 2019)
-      IF ( OPT_TABLE(ITABLE_SNANA) .EQ. 4 ) THEN
-         CALL LOAD_TABLEVAR_SIM_MAGOBS()
-      ENDIF
+       ! check option to store MODEL-MAG on epoch grid (Feb 2019)
+       IF ( OPT_TABLE(ITABLE_SNANA) .EQ. 4 ) THEN
+          CALL LOAD_TABLEVAR_SIM_MAGOBS()
+       ENDIF
 
-      PS  = DBLE(PRESCALE_TABLE(ITABLE_SNANA))
-      LPS = REJECT_PRESCALE(NCALL_SNANA_DRIVER,PS)
-      IF ( .not. LPS ) THEN
-        CALL SNTABLE_FILL(IDTABLE)  ! generic C function
-      ENDIF
-
-      CALL TABLE_STRING_TERMINATION(-1)  ! remove termination
+       PS  = DBLE(PRESCALE_TABLE(ITABLE_SNANA))
+       LPS = REJECT_PRESCALE(NCALL_SNANA_DRIVER,PS)
+       IF ( .not. LPS ) THEN
+          CALL SNTABLE_FILL(IDTABLE)  ! generic C function
+       ENDIF
+       
+       CALL TABLE_STRING_TERMINATION(-1)  ! remove termination
     ENDIF
 
     RETURN
   END SUBROUTINE TABLE_SNANA
 
 ! =====================================
-    SUBROUTINE INIT_TABLE_SNANAVAR(ID,BLOCK,IFLAG)
+  SUBROUTINE INIT_TABLE_SNANAVAR(ID,BLOCK,IFLAG)
 ! 
 ! Created Feb 1, 2013
 ! 

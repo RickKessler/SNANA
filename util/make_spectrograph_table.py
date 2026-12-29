@@ -16,6 +16,7 @@ import pandas as pd
 import numpy  as np
 
 SNR_MIN = 0.1  # to write specbin, require SNR > SNR_MIN for all Texpose
+FWHM_TO_SIGMA = 2.0 * np.sqrt(2.0 * np.log(2.0))  # 2.354820045 (FWHM / sigma)
 
 tnow       = datetime.datetime.now()
 DATE_STAMP = ('%4.4d-%2.2d-%2.2d' % (tnow.year,tnow.month,tnow.day) )
@@ -338,7 +339,7 @@ def check_texpose(texpose_dict):
 
     unique_texpose_dict = {}
     for magref, texpose_list in texpose_dict.items():
-        unique_texpose_list = sorted(list(set(texpose_list)))
+        unique_texpose_list = sorted(list(set(texpose_list)), key=float)
         unique_texpose_dict[magref] = unique_texpose_list
 
     magref0 = magref_list[0]
@@ -399,7 +400,8 @@ def rebin_sedflux_tables(args, config, spectro_data):
         wave_list    = flux_dict['wave_list']
         flux_list    = flux_dict['flux_list']
         fluxerr_list = flux_dict['fluxerr_list']
-        fluxvar_list = [x*x for x in fluxerr_list]
+        inv_scale2   = 1.0 / (snr_scale * snr_scale) if snr_scale > 0 else 1.0
+        fluxvar_list = [x*x*inv_scale2 for x in fluxerr_list]
 
         key_unique         = str(magref) + '_' + str(texpose)
         flux_grid_array    = [ 0.0 ] * nbin_grid
@@ -407,7 +409,7 @@ def rebin_sedflux_tables(args, config, spectro_data):
         snr_grid_array     = [ 0.0 ] * nbin_grid         
         
         for wave, flux, fluxvar in zip(wave_list, flux_list, fluxvar_list):
-            ibin = int((wave - wave_min_grid)/wave_bin_size)
+            ibin = max(0, min(int((wave - wave_min_grid)/wave_bin_size), nbin_grid - 1))
             flux_grid_array[ibin]    += flux
             fluxvar_grid_array[ibin] += fluxvar
         snr_grid_array = [ x/np.sqrt(y) if y>0 else 0 for x, y in zip(flux_grid_array,fluxvar_grid_array) ]
@@ -480,9 +482,7 @@ def rebin_sedflux_tables(args, config, spectro_data):
     for j, flux_rebin_dict in enumerate(flux_rebin_dict_list):
         flux_list    = flux_rebin_dict['flux_list']
         fluxvar_list = flux_rebin_dict['fluxvar_list']
-        snr_scale    = flux_rebin_dict['snr_scale'] 
-        # xxx mark snr_list     = [ snr_scale*x/np.sqrt(y+1.0E-9) for x, y in zip(flux_list,fluxvar_list) ]
-        snr_list     = [ snr_scale*x/np.sqrt(y) if y>0 else 0 \
+        snr_list     = [ x/np.sqrt(y) if y>0 else 0 \
                          for x, y in zip(flux_list,fluxvar_list) ]        
         flux_rebin_dict_list[j]['snr_list'] = snr_list
 
@@ -583,8 +583,8 @@ def unique_mag_and_texpose(spectro_data):
         if texpose not in texpose_unique:
             texpose_unique.append(str(texpose))
 
-    spectro_data['magref_unique']  = magref_unique
-    spectro_data['texpose_unique'] = texpose_unique
+    spectro_data['magref_unique']  = sorted(magref_unique, key=float)
+    spectro_data['texpose_unique'] = sorted(texpose_unique, key=float)
     return
 
                  
@@ -638,7 +638,7 @@ def write_specbins(o_sim, o_tbl, args, config, spectro_data):
     for iwave, wave_lo in enumerate(wave_list) :
 
         wave_hi = wave_lo + wave_bin_size
-        wave_res = (wave_lo/wave_r)/2.235  # convert FWHM to sigma
+        wave_res = (0.5*(wave_lo + wave_hi)/wave_r)/FWHM_TO_SIGMA  # convert FWHM to sigma
         line = f"{KEYNAME_SPECBIN}:  {wave_lo:9.3f}  {wave_hi:9.3f}  {wave_res:6.2f}  "
 
         n_snr_cut = 0

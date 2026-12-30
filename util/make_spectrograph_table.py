@@ -198,8 +198,8 @@ def read_single_flux_table(flux_table, wave_scale ):
     wave_list     = df.iloc[:, 0].to_list()
     nbin          = len(wave_list)
     wave_list     = [wave * wave_scale for wave in wave_list]
-    wave_min      = wave_list[0]
-    wave_max      = wave_list[-1]
+    wave_min      = min(wave_list)  # table may be in descending order
+    wave_max      = max(wave_list)
 
     if found_flux :
         flux_list     = df.iloc[:, 1].to_list()
@@ -400,7 +400,7 @@ def rebin_sedflux_tables(args, config, spectro_data):
         wave_list    = flux_dict['wave_list']
         flux_list    = flux_dict['flux_list']
         fluxerr_list = flux_dict['fluxerr_list']
-        if snr_scale <= 0:
+        if not snr_scale > 0:  # also catches nan
             sys.exit(f"\n ERROR: snr_scale={snr_scale} must be > 0 for {flux_table_file}")
         inv_scale2   = 1.0 / (snr_scale * snr_scale)
         fluxvar_list = [x*x*inv_scale2 for x in fluxerr_list]

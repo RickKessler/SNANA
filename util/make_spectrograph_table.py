@@ -11,7 +11,7 @@
 #               This bug should explain why Spring 2025 Gemini & SOAR proposals were rejected.
 #
 
-import os, sys, yaml, argparse, logging, datetime
+import os, sys, math, yaml, argparse, logging, datetime
 import pandas as pd
 import numpy  as np
 
@@ -400,7 +400,9 @@ def rebin_sedflux_tables(args, config, spectro_data):
         wave_list    = flux_dict['wave_list']
         flux_list    = flux_dict['flux_list']
         fluxerr_list = flux_dict['fluxerr_list']
-        inv_scale2   = 1.0 / (snr_scale * snr_scale) if snr_scale > 0 else 1.0
+        if snr_scale <= 0:
+            sys.exit(f"\n ERROR: snr_scale={snr_scale} must be > 0 for {flux_table_file}")
+        inv_scale2   = 1.0 / (snr_scale * snr_scale)
         fluxvar_list = [x*x*inv_scale2 for x in fluxerr_list]
 
         key_unique         = str(magref) + '_' + str(texpose)
@@ -409,7 +411,9 @@ def rebin_sedflux_tables(args, config, spectro_data):
         snr_grid_array     = [ 0.0 ] * nbin_grid         
         
         for wave, flux, fluxvar in zip(wave_list, flux_list, fluxvar_list):
-            ibin = max(0, min(int((wave - wave_min_grid)/wave_bin_size), nbin_grid - 1))
+            ibin = math.floor((wave - wave_min_grid)/wave_bin_size)
+            if ibin < 0 or ibin >= nbin_grid:
+                continue  # outside wave grid; do not pollute edge bins
             flux_grid_array[ibin]    += flux
             fluxvar_grid_array[ibin] += fluxvar
         snr_grid_array = [ x/np.sqrt(y) if y>0 else 0 for x, y in zip(flux_grid_array,fluxvar_grid_array) ]

@@ -24666,14 +24666,18 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
         in bith ITER1 and ITER2.
 
     submit_batch_jobs:
-      --snana_dir argument now applies also to primary jobname so that
-      JOBNAME key is not needed in addition to --snana_dir
+      +  --snana_dir argument now applies also to primary jobname so that
+         JOBNAME key is not needed in addition to --snana_dir
+
+      +  abort if slurm partition does not exist (using sinfo)
 
     sntable_cat.py
       + to avoid another race condition with BBC, implement another 
         Claude fix descrived in
           https://github.com/RickKessler/SNANA/issues/1864
 
+   Dec 28 2026: AREAFRAC_AVG now averages only epochs passing
+     CUTWIN_AREAFRAC (previously included epochs later rejected by the cut).
 
 END:
 

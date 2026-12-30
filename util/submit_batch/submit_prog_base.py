@@ -290,8 +290,9 @@ class Program:
             else:
                 n_core = n_core_arg  # command-line override
 
+            self.check_slurm_partition(command, template)  # abort early if bad
             self.check_docker_image(template)
-                
+
             node_list   = [HOSTNAME] * n_core  # used for script file name
             submit_mode = SUBMIT_MODE_BATCH
             config_prep['batch_command']  = command
@@ -332,8 +333,64 @@ class Program:
         
     # end parse_batch_info
 
+    def check_slurm_partition(self, batch_command, sbatch_template):
+
+        # Dec 2026
+        # Abort immediately if the sbatch template does not exist, or if
+        # its "#SBATCH --partition" (or -p) is not a valid partition on this
+        # cluster (e.g., template for Midway2 used on Midway3).
+        # Skip the partition check if not using sbatch or if sinfo is missing.
+
+        if batch_command.split()[0] != SBATCH_COMMAND : return
+
+        msgerr = []
+        if not os.path.isfile(sbatch_template):
+            msgerr.append(f"Could not find batch template file:")
+            msgerr.append(f"   {sbatch_template}")
+            msgerr.append(f"Check BATCH_INFO in the CONFIG block.")
+            util.log_assert(False, msgerr)
+
+        if shutil.which('sinfo') is None : return
+
+        # find partition(s) in #SBATCH lines; accept "--partition=x",
+        # "--partition x", "-p x", "-px"; x can be comma-separated list.
+        pattern = re.compile(r'^\s*#SBATCH\s+(?:--partition(?:=|\s+)|-p\s*)(\S+)')
+        partition_list = []
+        for line in open(sbatch_template,'r').readlines():
+            m = pattern.match(line)
+            if m:
+                partition_list += m.group(1).strip('\'"').split(',')
+
+        for partition in partition_list:
+            if '$' in partition or not partition : continue  # unresolved variable
+
+            try:
+                ret = subprocess.run(['sinfo', '-h', '-p', partition, '-o', '%P'],
+                                     stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE,
+                                     universal_newlines=True, timeout=60)
+            except Exception:
+                return  # sinfo problem; do not block the submit
+
+            if ret.returncode != 0 and 'invalid partition' not in ret.stderr.lower():
+                return  # sinfo failed for another reason; do not block the submit
+
+            if ret.stdout.strip() == '' :
+                msgerr.append(f"Slurm partition '{partition}' does not exist "
+                              f"on this cluster ({HOSTNAME}).")
+                msgerr.append(f"It is set in batch template file:")
+                msgerr.append(f"   {sbatch_template}")
+                msgerr.append(f"Check BATCH_INFO in the CONFIG block; "
+                              f"you may be using a Midway2 template on Midway3 "
+                              f"(or vice versa).")
+                msgerr.append(f"Run 'sinfo -s' to see valid partitions.")
+                util.log_assert(False, msgerr)
+
+        return
+        # end check_slurm_partition
+
     def check_docker_image(self,sbatch_template):
-        
+
         # Created Apr 12 2022
         # check for docker image key "--image" in sbatch-template file
 

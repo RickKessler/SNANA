@@ -17234,7 +17234,7 @@
          Fluxcal, Fluxcal_err, TRUEFLUX, ERRTEST  & 
         ,Xnsig, MAG, SIM_MAG, magoff, ZP, PHOTPROB, TMP  & 
         ,Tobs, z1, z, Trest, scale, arg, PSF, ZPERR  & 
-        ,Zhost, Zhosterr, LAMOBS, LAMZ1,  SNRMAX, SUM_AREAFRAC
+        ,Zhost, Zhosterr, LAMOBS, LAMZ1,  SNRMAX, SUM_AREAFRAC, NSUM_AREAFRAC
 
     REAL*8  Z8, MJD8, EBV8, EBVERR8
     REAL*8  MJD8_LASTALL, MJD8_LASTFILT(MXFILT_ALL)
@@ -17386,6 +17386,7 @@
     MJD8_LASTALL  = -9.0
     NEP_SIM_MAGOBS =  0
     SUM_AREAFRAC   = 0.0
+    NSUM_AREAFRAC  = 0.0
 
     ! fill ISNLC_NFIELD with number of fields;
     CALL COUNTFIELDS()
@@ -17619,8 +17620,13 @@
 
 #if defined(SNANA) || defined(SNFIT)
          CALL CCD_AREAFRAC(ep)
-         IF ( SNLC_AREAFRAC(ep) > -0.001 ) then
-            SUM_AREAFRAC = SUM_AREAFRAC + SNLC_AREAFRAC(ep)
+         ! Dec 2026: average only epochs that pass CUTWIN_AREAFRAC
+         ! so that AREAFRAC_AVG is consistent with the epochs used in the fit.
+         IF ( SNLC_AREAFRAC(ep) > -0.001 .and.  & 
+              SNLC_AREAFRAC(ep) .GE. CUTWIN_AREAFRAC(1) .and.  & 
+              SNLC_AREAFRAC(ep) .LE. CUTWIN_AREAFRAC(2) ) then
+            SUM_AREAFRAC  = SUM_AREAFRAC  + SNLC_AREAFRAC(ep)
+            NSUM_AREAFRAC = NSUM_AREAFRAC + 1.0
          ENDIF
 #endif
 
@@ -17677,8 +17683,8 @@
     ! May 2017: load ADDCOL arrays
     CALL TABLE_ADDCOL_LOAD()
 
-    IF ( ISNLC_NEPOCH_USE > 0 ) then
-       SNLC_AREAFRAC_AVG = SUM_AREAFRAC/float(ISNLC_NEPOCH_USE)
+    IF ( NSUM_AREAFRAC > 0.5 ) then
+       SNLC_AREAFRAC_AVG = SUM_AREAFRAC/NSUM_AREAFRAC
     ENDIF
   
     RETURN

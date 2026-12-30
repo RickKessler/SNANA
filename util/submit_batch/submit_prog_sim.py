@@ -768,9 +768,7 @@ class Simulation(Program):
         #   (e.g, older code version)
         if KEY_JOBNAME in genopt:
             program, genopt  = self.extract_sim_jobname(genopt)
-            #program  = os.path.expandvars(genopt.split()[1])
-            #genopt   = ''
-        
+
         cddir         = f"cd {output_dir}"
         ngentot       = 0
         
@@ -797,10 +795,14 @@ class Simulation(Program):
         cmd_array = []     # for screen dump
         cmd_array.append(f"{cddir} ; ")
 
-        if snana_dir is None :
-            cmd_array.append(f"{program} {infile} ")
-        else:
-            cmd_array.append(f"{snana_dir}/bin/{program} {infile} ")
+        cmd_array.append(f"{program} {infile} ")
+
+        # xxxxxxxx mark delete Dec 29 2026 xxxxxxxxxx
+        #if snana_dir is None :
+        #    cmd_array.append(f"{program} {infile} ")
+        #else:
+        #    cmd_array.append(f"{snana_dir}/bin/{program} {infile} ")
+        # xxxxxxxxxxxx end mark xxxxxxxxxx
 
         cmd_array.append(f"{arg_list} ")
         cmd_array.append(f"> {log_file}")
@@ -1722,10 +1724,12 @@ class Simulation(Program):
         # May 2025
         # for input string genopt, find job name after JOBNAME key,
         # and return genopt_no_jobname = genopt with JOBNAME and its arg removed.
-        wdlist = genopt.split()
-        j      = wdlist.index(KEY_JOBNAME)
-        jobname        = wdlist[j+1]
-        jobname_expand = os.path.expandvars(jobname)
+        wdlist            = genopt.split()
+        j                 = wdlist.index(KEY_JOBNAME)
+        jobname           = wdlist[j+1]
+        jobname_expand    = os.path.expandvars(jobname)
+
+        #sys.exit(f"\n xxx wdlist = {wdlist} |  j={j}  jobname = {jobname}")
         genopt_no_jobname = genopt
         genopt_no_jobname = genopt_no_jobname.replace(KEY_JOBNAME,'')
         genopt_no_jobname = genopt_no_jobname.replace(jobname,'')

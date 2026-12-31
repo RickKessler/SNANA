@@ -24676,6 +24676,9 @@ TASK081_ZPHOT_SDSS_MLCS+HOST_5PAR       :  mis-match (REF != TEST)
         Claude fix descrived in
           https://github.com/RickKessler/SNANA/issues/1864
 
+   snlc_sim.c
+     + update SIMLIB_DUMP option to include XPIX and YPIX in OBS table.
+
    Dec 28 2026: AREAFRAC_AVG now averages only epochs passing
      CUTWIN_AREAFRAC (previously included epochs later rejected by the cut).
 

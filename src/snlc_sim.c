@@ -32089,6 +32089,7 @@ void SIMLIB_DUMP_DRIVER(void) {
   double  MJDGAP_IGNORE = 50.0 ; // ignore Gaps (days) longer than this
   int Nobs;
   char ctmp[40], FIELDNAME[60] ;
+  bool WR_XYPIX = false ;  // Dec 2026: add XPIX YPIX columns to OBS dump if in SIMLIB
 
 #define MXSIMLIB_CUTCHECK 10
 
@@ -32248,8 +32249,12 @@ void SIMLIB_DUMP_DRIVER(void) {
     write_docana_SIMLIB_DUMP(fpdmp1, SIMLIB_DUMPMASK_OBS);
    
    
+    // Dec 2026: XPIX,YPIX columns only if SIMLIB defines NXPIX and NYPIX
+    WR_XYPIX = ( SIMLIB_GLOBAL_HEADER.NXPIX > 0 && SIMLIB_GLOBAL_HEADER.NYPIX > 0 );
     fprintf(fpdmp1,"VARNAMES: ROW "
-	    "LIBID FIELD  RA DEC MJD BAND ZP_pe SKYMAG PSF M5SIG   MJD_DIF MJD_DIF_BAND\n");
+	    "LIBID FIELD  RA DEC MJD BAND ZP_pe SKYMAG PSF M5SIG   MJD_DIF MJD_DIF_BAND");
+    if ( WR_XYPIX ) { fprintf(fpdmp1," XPIX YPIX"); }
+    fprintf(fpdmp1,"\n");
     fprintf(fpdmp1,"\n");
   }
 
@@ -32386,9 +32391,14 @@ void SIMLIB_DUMP_DRIVER(void) {
 	NROW_MJD++ ;
 	sprintf(cfilt, "%c", FILTERSTRING[ifilt_obs] );
 	fprintf(fpdmp1,"ROW: %3d %4d %s %.4f %.4f %.4f  "
-		"%s  %.3f  %.3f  %.3f %.3f   %.4f %.4f\n",
+		"%s  %.3f  %.3f  %.3f %.3f   %.4f %.4f",
 		NROW_MJD, ID, FIELDNAME, RA, DEC, MJD, 
 		cfilt, ZPT_pe, SKYMAG, PSF,  M5SIG, MJD_DIF, MJD_DIF_FILTER );
+	if ( WR_XYPIX ) {
+	  fprintf(fpdmp1,"  %.1f %.1f", 
+		  SIMLIB_OBS_GEN.XPIX[iep], SIMLIB_OBS_GEN.YPIX[iep] );
+	}
+	fprintf(fpdmp1,"\n");
       }
 
       MJD_LAST = MJD;
